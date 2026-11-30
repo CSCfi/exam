@@ -40,7 +40,7 @@ SPDX-License-Identifier: EUPL-1.2
             }
             <!--chevron -->
             <button
-                class="btn btn-link p-0"
+                class="xm-btn xm-btn-link p-0"
                 (click)="toggleReviewExpanded()"
                 [ariaLabel]="reviewExpanded() ? ('i18n_collapse' | translate) : ('i18n_expand' | translate)"
             >
@@ -61,7 +61,7 @@ SPDX-License-Identifier: EUPL-1.2
                 {{ 'i18n_question_attachment' | translate }}:
                 <button
                     type="button"
-                    class="btn btn-link"
+                    class="xm-btn xm-btn-link"
                     (click)="downloadQuestionAttachment()"
                     [ariaLabel]="'i18n_download_attachment' | translate"
                 >
@@ -87,7 +87,7 @@ SPDX-License-Identifier: EUPL-1.2
         @if (sectionQuestion().essayAnswer?.attachment) {
             <div class="question-note">
                 <button
-                    class="pointer btn btn-success left-floater-for-section"
+                    class="pointer xm-btn xm-btn-primary left-floater-for-section"
                     (click)="downloadQuestionAnswerAttachment()"
                 >
                     {{ 'i18n_download_answer_attachment' | translate }}
@@ -130,7 +130,7 @@ SPDX-License-Identifier: EUPL-1.2
                         [max]="sectionQuestion().maxScore"
                     />
                     @if (scoreControl.invalid && isScorable()) {
-                        <small class="alert-danger">
+                        <small class="xm-text-danger">
                             <i class="bi-exclamation-circle"></i>&nbsp;{{ 'i18n_error_score_input' | translate }}
                         </small>
                     }

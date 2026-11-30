@@ -37,7 +37,7 @@ import { ToastService } from 'src/app/shared/toast/toast.service';
                     type="button"
                     [disabled]="!ownerForm.email().value() || ownerForm.email().invalid() || !user.isAdmin"
                     (click)="addOwner()"
-                    class="input-group-text btn btn-success"
+                    class="input-group-text xm-btn xm-btn-primary"
                 >
                     {{ 'i18n_add' | translate }}
                 </button>
@@ -48,7 +48,7 @@ import { ToastService } from 'src/app/shared/toast/toast.service';
                         <small>{{ owner.email }}</small>
                         <button
                             type="button"
-                            class="btn btn-outline-danger btn-sm"
+                            class="xm-btn xm-btn-danger xm-btn-outline xm-btn-sm"
                             (click)="removeOwner(owner.id)"
                             [hidden]="!user.isAdmin"
                             [ariaLabel]="owner.email"

@@ -18,7 +18,7 @@ import { WaitingEnrolment, WaitingReservation } from './waiting-room.component';
         <xm-page-header text="i18n_exam_is_about_to_begin" />
         <xm-page-content [content]="content" />
         <ng-template #content>
-            <div class="alert alert-secondary" [ariaLive]="'polite'">
+            <div class="xm-alert xm-alert-neutral" [ariaLive]="'polite'">
                 <i class="bi bi-exclamation-circle-fill me-2"></i>
                 <span [ariaLive]="'polite'">{{ 'i18n_you_are_early_for_examination' | translate }}</span>
                 @if (enrolment()) {

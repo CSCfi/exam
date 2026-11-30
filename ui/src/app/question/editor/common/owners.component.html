@@ -28,7 +28,7 @@ SPDX-License-Identifier: EUPL-1.2
             (selectItem)="setQuestionOwner($event)"
             [placeholder]="'i18n_add_question_owner' | translate"
         />
-        <button (click)="addQuestionOwner()" [disabled]="!newOwner?.id" class="btn btn-success input-group-text">
+        <button (click)="addQuestionOwner()" [disabled]="!newOwner?.id" class="xm-btn xm-btn-primary input-group-text">
             {{ 'i18n_add' | translate }}
         </button>
     </div>
@@ -37,7 +37,7 @@ SPDX-License-Identifier: EUPL-1.2
             <li>
                 <span>{{ user.firstName }} {{ user.lastName }} ({{ user.email }})</span>
                 <button
-                    class="btn btn-danger btn-sm"
+                    class="xm-btn xm-btn-danger xm-btn-sm"
                     (click)="removeOwner(user)"
                     [hidden]="currentOwners().length === 1"
                     [ariaLabel]="('i18n_remove' | translate) + ' ' + user.firstName + ' ' + user.lastName"

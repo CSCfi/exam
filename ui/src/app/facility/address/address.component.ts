@@ -73,7 +73,7 @@ import { ToastService } from 'src/app/shared/toast/toast.service';
                     [disabled]="
                         addressForm.street().invalid() || addressForm.zip().invalid() || addressForm.city().invalid()
                     "
-                    class="btn btn-success"
+                    class="xm-btn xm-btn-primary"
                 >
                     {{ 'i18n_save' | translate }}
                 </button>

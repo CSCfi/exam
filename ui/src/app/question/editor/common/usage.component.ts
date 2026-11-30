@@ -41,7 +41,7 @@ import { TranslateModule } from '@ngx-translate/core';
                             </ul>
                             @if (examNames().length > 5) {
                                 <div>
-                                    <button (click)="limitNames.set(!limitNames())" class="btn btn-secondary">
+                                    <button (click)="limitNames.set(!limitNames())" class="xm-btn xm-btn-secondary">
                                         {{
                                             !limitNames()
                                                 ? ('i18n_hide' | translate)

@@ -39,7 +39,7 @@ SPDX-License-Identifier: EUPL-1.2
             ) {
                 <dd>
                     <button
-                        class="btn btn-outline-secondary"
+                        class="xm-btn xm-btn-secondary"
                         (keydown.enter)="downloadScoreReport()"
                         (click)="downloadScoreReport()"
                     >
@@ -70,7 +70,7 @@ SPDX-License-Identifier: EUPL-1.2
         @if (assessment().examFeedback?.attachment) {
             <dt>{{ 'i18n_feedback_attachment' | translate }}:</dt>
             <dd>
-                <button class="btn btn-outline-secondary" (click)="downloadFeedbackAttachment()">
+                <button class="xm-btn xm-btn-secondary" (click)="downloadFeedbackAttachment()">
                     {{ assessment().examFeedback?.attachment?.fileName }}
                 </button>
             </dd>
@@ -87,7 +87,7 @@ SPDX-License-Identifier: EUPL-1.2
         @if (assessment().languageInspection?.statement?.attachment) {
             <dt>{{ 'i18n_statement_attachment' | translate }}:</dt>
             <dd>
-                <button class="btn btn-outline-secondary" (click)="downloadStatementAttachment()">
+                <button class="xm-btn xm-btn-secondary" (click)="downloadStatementAttachment()">
                     {{ assessment().languageInspection.statement.attachment?.fileName }}
                 </button>
             </dd>
@@ -107,7 +107,7 @@ SPDX-License-Identifier: EUPL-1.2
             <dt class="xm-details-wide xm-text-bold">{{ 'i18n_examination_answer' | translate }}</dt>
             <dd class="xm-details-wide">
                 @if (assessmentWithAnswers()) {
-                    <button class="btn btn-outline-secondary" (keydown.enter)="showAnswers()" (click)="showAnswers()">
+                    <button class="xm-btn xm-btn-secondary" (keydown.enter)="showAnswers()" (click)="showAnswers()">
                         {{ 'i18n_show' | translate }}
                     </button>
                 } @else {

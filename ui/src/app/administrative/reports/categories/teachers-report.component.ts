@@ -40,7 +40,7 @@ import { ToastService } from 'src/app/shared/toast/toast.service';
                         (updated)="answerEndDateChanged($event)"
                     ></xm-date-picker>
                 </div>
-                <button class="btn btn-success btn-sm xm-fields-action" (click)="getTeacherExamsByDate()">
+                <button class="xm-btn xm-btn-primary xm-btn-sm xm-fields-action" (click)="getTeacherExamsByDate()">
                     <i class="bi-file-earmark-excel xm-text-inverse pe-2"></i>{{ 'i18n_download' | translate }}
                 </button>
             </div>

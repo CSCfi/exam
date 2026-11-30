@@ -41,7 +41,7 @@ SPDX-License-Identifier: EUPL-1.2
             @if (selectedReview()!.question.defaultAnswerInstructions) {
                 <button
                     type="button"
-                    class="btn btn-link"
+                    class="xm-btn xm-btn-link"
                     (click)="toggleSelectedReviewExpanded()"
                     [ariaExpanded]="!!selectedReview()!.expanded"
                     [ariaLabel]="'i18n_instructions' | translate"
@@ -66,7 +66,7 @@ SPDX-License-Identifier: EUPL-1.2
         <div class="review-question-part">
             <button
                 type="button"
-                class="btn btn-link"
+                class="xm-btn xm-btn-link"
                 (click)="downloadQuestionAttachment()"
                 [ariaLabel]="'i18n_download_attachment' | translate"
             >
@@ -92,7 +92,7 @@ SPDX-License-Identifier: EUPL-1.2
             <li ngbNavItem>
                 <a ngbNavLink>
                     {{ 'i18n_unassessed_exams' | translate }}
-                    <span class="badge bg-danger">{{ getUnassessedAnswerCount() }}</span>
+                    <span class="xm-badge xm-badge-danger">{{ getUnassessedAnswerCount() }}</span>
                 </a>
                 <ng-template ngbNavContent>
                     <xm-essay-answers
@@ -107,7 +107,7 @@ SPDX-License-Identifier: EUPL-1.2
             <li ngbNavItem>
                 <a ngbNavLink>
                     {{ 'i18n_assessed_exams' | translate }}
-                    <span class="badge bg-danger">{{ getAssessedAnswerCount(false) }}</span>
+                    <span class="xm-badge xm-badge-danger">{{ getAssessedAnswerCount(false) }}</span>
                 </a>
                 <ng-template ngbNavContent>
                     <xm-essay-answers
@@ -122,7 +122,7 @@ SPDX-License-Identifier: EUPL-1.2
             <li ngbNavItem>
                 <a ngbNavLink>
                     {{ 'i18n_graded_logged_exams' | translate }}
-                    <span class="badge bg-danger">{{ getLockedAnswerCount() }}</span>
+                    <span class="xm-badge xm-badge-danger">{{ getLockedAnswerCount() }}</span>
                 </a>
                 <ng-template ngbNavContent>
                     <xm-essay-answers [answers]="lockedAnswers()" [editable]="false" actionText="i18n_grade_exams">
@@ -131,7 +131,7 @@ SPDX-License-Identifier: EUPL-1.2
             </li>
         </ul>
         <div class="review-tabs-actions">
-            <button class="btn btn-outline-secondary" (click)="toggleAllAnswers()">
+            <button class="xm-btn xm-btn-secondary" (click)="toggleAllAnswers()">
                 @if (allAnswersExpanded()) {
                     {{ 'i18n_collapse_all' | translate }}
                 } @else {

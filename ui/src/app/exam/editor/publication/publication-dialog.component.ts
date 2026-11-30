@@ -25,10 +25,10 @@ import type { Exam } from 'src/app/exam/exam.model';
             }
         </div>
         <div class="modal-footer">
-            <button class="btn btn-outline-secondary" (click)="activeModal.dismiss()">
+            <button class="xm-btn xm-btn-secondary" (click)="activeModal.dismiss()">
                 {{ 'i18n_button_cancel' | translate }}
             </button>
-            <button class="btn btn-success" (click)="activeModal.close()" autofocus>
+            <button class="xm-btn xm-btn-primary" (click)="activeModal.close()" autofocus>
                 {{ 'i18n_button_ok' | translate }}
             </button>
         </div>

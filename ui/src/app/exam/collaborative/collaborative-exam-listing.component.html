@@ -8,7 +8,7 @@ SPDX-License-Identifier: EUPL-1.2
 <xm-page-content [content]="content" />
 <ng-template #button>
     @if (user.isAdmin) {
-        <a class="btn btn-success" (click)="createExam()">
+        <a class="xm-btn xm-btn-primary" (click)="createExam()">
             {{ 'i18n_toolbar_new_exam' | translate }}
         </a>
     }
@@ -26,19 +26,19 @@ SPDX-License-Identifier: EUPL-1.2
             <li [ngbNavItem]="'PUBLISHED'">
                 <a ngbNavLink>
                     {{ 'i18n_published_joint_exams' | translate }}
-                    <span class="badge bg-secondary">{{ publishedCount() }}</span>
+                    <span class="xm-badge xm-badge-neutral">{{ publishedCount() }}</span>
                 </a>
             </li>
             <li [ngbNavItem]="'EXPIRED'">
                 <a ngbNavLink>
                     {{ 'i18n_expired_joint_exams' | translate }}
-                    <span class="badge bg-secondary">{{ expiredCount() }}</span>
+                    <span class="xm-badge xm-badge-neutral">{{ expiredCount() }}</span>
                 </a>
             </li>
             <li [ngbNavItem]="'DRAFTS'">
                 <a ngbNavLink>
                     {{ 'i18n_joint_exam_drafts' | translate }}
-                    <span class="badge bg-secondary">{{ draftsCount() }}</span>
+                    <span class="xm-badge xm-badge-neutral">{{ draftsCount() }}</span>
                 </a>
             </li>
         </ul>
@@ -56,7 +56,7 @@ SPDX-License-Identifier: EUPL-1.2
                 />
                 <div class="input-group-append bi-search search-append"></div>
             </div>
-            <button class="btn btn-success" type="button" disabled [hidden]="!loading()">
+            <button class="xm-btn xm-btn-primary" type="button" disabled [hidden]="!loading()">
                 <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
                 {{ 'i18n_searching' | translate }}...
             </button>

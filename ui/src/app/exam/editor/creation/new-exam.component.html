@@ -64,7 +64,7 @@ SPDX-License-Identifier: EUPL-1.2
         </div>
         @if (homeExaminationSupported() || sebExaminationSupported()) {
             <div>
-                <button class="btn btn-success" (click)="createExam()" [disabled]="!type()">
+                <button class="xm-btn xm-btn-primary" (click)="createExam()" [disabled]="!type()">
                     {{ 'i18n_create_new' | translate }}
                 </button>
             </div>

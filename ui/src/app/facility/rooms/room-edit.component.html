@@ -16,7 +16,7 @@ SPDX-License-Identifier: EUPL-1.2
                     {{ room()?.name || 'i18n_no_name' | translate }}
                     <button
                         type="button"
-                        class="btn btn-link btn-lg xm-text-body width-auto"
+                        class="xm-btn xm-btn-link xm-btn-lg xm-text-body width-auto"
                         (click)="toggleShowName()"
                         triggers="mouseenter:mouseleave"
                         popoverTitle="{{ 'i18n_instructions' | translate }}"
@@ -26,7 +26,7 @@ SPDX-License-Identifier: EUPL-1.2
                     </button>
                     <button
                         type="button"
-                        class="btn btn-link btn-lg width-auto"
+                        class="xm-btn xm-btn-link xm-btn-lg width-auto"
                         (click)="disableRoom()"
                         triggers="mouseenter:mouseleave"
                         popoverTitle="{{ 'i18n_instructions' | translate }}"
@@ -48,7 +48,7 @@ SPDX-License-Identifier: EUPL-1.2
                             (blur)="toggleShowName()"
                         />
                         <div class="input-group-append">
-                            <button type="button" class="btn btn-primary" (click)="toggleShowName()">
+                            <button type="button" class="xm-btn xm-btn-primary" (click)="toggleShowName()">
                                 <i class="bi-check"></i>
                             </button>
                         </div>
@@ -122,7 +122,7 @@ SPDX-License-Identifier: EUPL-1.2
                             />
                             <div class="input-group-append">
                                 <button
-                                    class="btn btn-success"
+                                    class="xm-btn xm-btn-primary"
                                     type="button"
                                     (click)="toggleInternalPasswordInputType()"
                                 >
@@ -144,7 +144,7 @@ SPDX-License-Identifier: EUPL-1.2
                             />
                             <div class="input-group-append">
                                 <button
-                                    class="btn btn-success"
+                                    class="xm-btn xm-btn-primary"
                                     type="button"
                                     (click)="toggleExternalPasswordInputType()"
                                 >
@@ -159,7 +159,11 @@ SPDX-License-Identifier: EUPL-1.2
                 </div>
 
                 <div class="form-actions">
-                    <button type="submit" [disabled]="roomDetailsForm.roomCode().invalid()" class="btn btn-success">
+                    <button
+                        type="submit"
+                        [disabled]="roomDetailsForm.roomCode().invalid()"
+                        class="xm-btn xm-btn-primary"
+                    >
                         {{ 'i18n_save' | translate }}
                     </button>
                 </div>
@@ -266,7 +270,9 @@ SPDX-License-Identifier: EUPL-1.2
             </div>
         </div>
         <div>
-            <button type="button" class="btn btn-success" (click)="updateRoom()">{{ 'i18n_save' | translate }}</button>
+            <button type="button" class="xm-btn xm-btn-primary" (click)="updateRoom()">
+                {{ 'i18n_save' | translate }}
+            </button>
         </div>
         <!-- Postal address-->
         <div>
@@ -317,7 +323,7 @@ SPDX-License-Identifier: EUPL-1.2
                 type="button"
                 [disabled]="roomDetailsForm.roomCode().invalid()"
                 (click)="saveRoom()"
-                class="btn btn-success"
+                class="xm-btn xm-btn-primary"
             >
                 {{ 'i18n_save' | translate }}
             </button>

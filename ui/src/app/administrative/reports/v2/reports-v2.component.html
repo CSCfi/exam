@@ -33,7 +33,7 @@ SPDX-License-Identifier: EUPL-1.2
                         [disabled]="student()"
                         placeholder="{{ 'i18n_search' | translate }}"
                     />
-                    <button class="btn btn-outline-secondary" type="reset" (click)="clearStudent()">
+                    <button class="xm-btn xm-btn-secondary" type="reset" (click)="clearStudent()">
                         {{ 'i18n_remove' | translate }}
                     </button>
                 </div>
@@ -53,7 +53,7 @@ SPDX-License-Identifier: EUPL-1.2
                         [disabled]="exam()"
                         placeholder="{{ 'i18n_search' | translate }}"
                     />
-                    <button class="btn btn-outline-secondary" type="reset" (click)="clearExam()">
+                    <button class="xm-btn xm-btn-secondary" type="reset" (click)="clearExam()">
                         {{ 'i18n_remove' | translate }}
                     </button>
                 </div>
@@ -125,7 +125,7 @@ SPDX-License-Identifier: EUPL-1.2
                         [disabled]="teacher()"
                         placeholder="{{ 'i18n_search' | translate }}"
                     />
-                    <button class="btn btn-outline-secondary" type="reset" (click)="clearTeacher()">
+                    <button class="xm-btn xm-btn-secondary" type="reset" (click)="clearTeacher()">
                         {{ 'i18n_remove' | translate }}
                     </button>
                 </div>
@@ -143,17 +143,17 @@ SPDX-License-Identifier: EUPL-1.2
             <div>
                 <label class="form-label">{{ 'i18n_visible_columns' | translate }}</label>
                 <div ngbDropdown #columnDropdown="ngbDropdown" autoClose="outside">
-                    <button ngbDropdownToggle class="btn btn-outline-secondary w-100" type="button">
+                    <button ngbDropdownToggle class="xm-btn xm-btn-secondary w-100" type="button">
                         {{ 'i18n_choose' | translate }}
                     </button>
                     <div ngbDropdownMenu class="xm-scrollable-menu" style="max-height: 300px; overflow-y: auto">
                         <div class="menu-row p-2 border-bottom sticky-top xm-bg-surface">
-                            <button type="button" class="btn btn-sm btn-link p-0" (click)="showAllColumns()">
+                            <button type="button" class="xm-btn xm-btn-sm xm-btn-link p-0" (click)="showAllColumns()">
                                 {{ 'i18n_show_all' | translate }}
                             </button>
                             <button
                                 type="button"
-                                class="btn btn-sm btn-link p-0 xm-text-danger"
+                                class="xm-btn xm-btn-sm xm-btn-link p-0 xm-text-danger"
                                 (click)="hideAllColumns()"
                             >
                                 {{ 'i18n_hide_all' | translate }}
@@ -171,7 +171,7 @@ SPDX-License-Identifier: EUPL-1.2
                 </div>
             </div>
             <button
-                class="btn btn-primary xm-fields-action"
+                class="xm-btn xm-btn-primary xm-fields-action"
                 [disabled]="!isAnyFilterActive()"
                 (click)="generateReportXlsx()"
             >

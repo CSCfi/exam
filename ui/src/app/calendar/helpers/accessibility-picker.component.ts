@@ -13,7 +13,7 @@ import { FilterableAccessibility } from 'src/app/calendar/calendar.model';
         <div class="xm-stack xm-gap-2">
             @if (!disabled()) {
                 <button
-                    class="btn btn-outline-secondary accs-toggle"
+                    class="xm-btn xm-btn-secondary accs-toggle"
                     (click)="showMenu.set(!showMenu())"
                     (keydown.enter)="showMenu.set(!showMenu())"
                     [ariaExpanded]="showMenu()"

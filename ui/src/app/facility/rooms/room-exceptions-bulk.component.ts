@@ -22,10 +22,13 @@ type SelectableRoom = ExamRoom & { selected: boolean; showBreaks: boolean };
         <ng-template #content>
             <div class="xm-stack xm-gap-2">
                 <div class="xm-cluster">
-                    <button (click)="addMultiRoomException(true)" class="btn btn-sm btn-outline-dark">
+                    <button (click)="addMultiRoomException(true)" class="xm-btn xm-btn-sm xm-btn-secondary">
                         {{ 'i18n_add_out_of_service_time' | translate }}
                     </button>
-                    <button (click)="addMultiRoomException(false)" class="btn btn-sm btn-outline-success">
+                    <button
+                        (click)="addMultiRoomException(false)"
+                        class="xm-btn xm-btn-sm xm-btn-primary xm-btn-outline"
+                    >
                         {{ 'i18n_add_extra_working_hour' | translate }}
                     </button>
                 </div>
@@ -81,10 +84,13 @@ type SelectableRoom = ExamRoom & { selected: boolean; showBreaks: boolean };
                 }
 
                 <div class="xm-cluster">
-                    <button (click)="addMultiRoomException(true)" class="btn btn-sm btn-outline-dark">
+                    <button (click)="addMultiRoomException(true)" class="xm-btn xm-btn-sm xm-btn-secondary">
                         {{ 'i18n_add_out_of_service_time' | translate }}
                     </button>
-                    <button (click)="addMultiRoomException(false)" class="btn btn-sm btn-outline-success">
+                    <button
+                        (click)="addMultiRoomException(false)"
+                        class="xm-btn xm-btn-sm xm-btn-primary xm-btn-outline"
+                    >
                         {{ 'i18n_add_extra_working_hour' | translate }}
                     </button>
                 </div>

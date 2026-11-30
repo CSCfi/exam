@@ -28,13 +28,13 @@ import { UserService } from 'src/app/shared/user/user.service';
                     [resultFormatter]="nameFormatter"
                 />
 
-                <button class="btn btn-success" (click)="addOwnerForSelected()">
+                <button class="xm-btn xm-btn-primary" (click)="addOwnerForSelected()">
                     {{ 'i18n_add' | translate }}
                 </button>
             </div>
         </div>
         <div class="modal-footer">
-            <button class="btn btn-secondary" (click)="close()" autofocus>
+            <button class="xm-btn xm-btn-secondary" (click)="close()" autofocus>
                 {{ 'i18n_close' | translate }}
             </button>
         </div>

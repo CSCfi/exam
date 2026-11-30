@@ -12,7 +12,7 @@ import { Option } from './select.model';
     template: `<div ngbDropdown #d="ngbDropdown" autoClose="outside" (openChange)="dropdownOpenChange.emit($event)">
         <button
             ngbDropdownToggle
-            class="btn btn-outline-secondary"
+            class="xm-btn xm-btn-secondary"
             [class.dropdown-select-full-width]="fullWidth()"
             type="button"
             [ariaHasPopup]="true"

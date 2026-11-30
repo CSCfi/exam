@@ -21,7 +21,7 @@ type InspectionComment = { comment: string; creator: User; created: Date };
             <div>{{ 'i18n_inspector_comments' | translate }}:</div>
             <div class="info-wide">
                 @if (addingVisible()) {
-                    <button class="btn btn-sm btn-outline-secondary me-2" (click)="addInspectionComment()">
+                    <button class="xm-btn xm-btn-sm xm-btn-secondary me-2" (click)="addInspectionComment()">
                         {{ 'i18n_inspection_comment_title' | translate }}
                     </button>
                 }

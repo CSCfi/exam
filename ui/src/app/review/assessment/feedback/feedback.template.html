@@ -37,7 +37,7 @@ SPDX-License-Identifier: EUPL-1.2
         <div class="attachment">
             <button
                 type="button"
-                class="btn btn-link"
+                class="xm-btn xm-btn-link"
                 (click)="downloadAttachment()"
                 [ariaLabel]="'i18n_download_attachment' | translate"
             >
@@ -58,10 +58,10 @@ SPDX-License-Identifier: EUPL-1.2
         </div>
         }
         <div class="footer">
-            <button type="button" class="btn btn-outline-secondary" (click)="selectFile()">
+            <button type="button" class="xm-btn xm-btn-secondary" (click)="selectFile()">
                 {{ 'i18n_attach_file' | translate }}
             </button>
-            <button class="btn btn-outline-success" (click)="save()">{{ 'i18n_save' | translate }}</button>
+            <button class="xm-btn xm-btn-primary xm-btn-outline" (click)="save()">{{ 'i18n_save' | translate }}</button>
         </div>
     </div>
 </div>

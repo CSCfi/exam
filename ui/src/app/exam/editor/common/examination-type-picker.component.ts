@@ -43,7 +43,7 @@ type ExamChoice = { type: string; examinationType: string };
                                         <button
                                             type="button"
                                             #link
-                                            class="btn btn-link"
+                                            class="xm-btn xm-btn-link"
                                             [class.selected-type]="selectedType() === type"
                                             [ariaCurrent]="selectedType() === type ? 'true' : 'false'"
                                             [ariaPressed]="selectedType() === type"
@@ -57,7 +57,7 @@ type ExamChoice = { type: string; examinationType: string };
                                         <button
                                             type="button"
                                             #link
-                                            class="btn btn-link"
+                                            class="xm-btn xm-btn-link"
                                             (click)="selectConfig(type.type)"
                                             (keydown)="onKeyDown($event, 0)"
                                         >
@@ -86,7 +86,7 @@ type ExamChoice = { type: string; examinationType: string };
                                     <button
                                         type="button"
                                         #link
-                                        class="btn btn-link"
+                                        class="xm-btn xm-btn-link"
                                         (click)="selectConfig(selectedType()!.type, et.type)"
                                         (keydown)="onKeyDown($event, 1)"
                                     >
@@ -102,7 +102,7 @@ type ExamChoice = { type: string; examinationType: string };
 
         @if (pendingChoice()) {
             <div class="modal-body border-top">
-                <div class="alert alert-warning mb-0" role="alert">
+                <div class="xm-alert xm-alert-warning mb-0" role="alert">
                     <i class="bi-exclamation-triangle me-2" aria-hidden="true"></i>
                     {{ 'i18n_optional_sections_lost_in_copy' | translate }}
                 </div>
@@ -111,11 +111,11 @@ type ExamChoice = { type: string; examinationType: string };
 
         <div class="modal-footer">
             @if (pendingChoice(); as choice) {
-                <button class="btn btn-primary" (click)="confirmChoice(choice)">
+                <button class="xm-btn xm-btn-primary" (click)="confirmChoice(choice)">
                     {{ 'i18n_button_accept' | translate }}
                 </button>
             }
-            <button class="btn btn-danger" (click)="cancel()">{{ 'i18n_button_cancel' | translate }}</button>
+            <button class="xm-btn xm-btn-danger" (click)="cancel()">{{ 'i18n_button_cancel' | translate }}</button>
         </div>
     `,
     styles: [
@@ -125,12 +125,12 @@ type ExamChoice = { type: string; examinationType: string };
                 font-weight: bold;
                 text-decoration: none;
             }
-            button.btn-link:focus-visible {
+            button.xm-btn-link:focus-visible {
                 outline: none;
                 font-weight: bold;
                 color: var(--xm-color-text);
             }
-            :host ::ng-deep .accordion-body button.btn-link {
+            :host ::ng-deep .accordion-body button.xm-btn-link {
                 display: block;
             }
         `,

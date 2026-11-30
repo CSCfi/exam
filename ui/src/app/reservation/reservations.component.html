@@ -35,7 +35,7 @@ SPDX-License-Identifier: EUPL-1.2
                     [disabled]="student()"
                     placeholder="{{ 'i18n_search' | translate }}"
                 />
-                <button class="btn btn-outline-secondary" type="reset" (click)="clearStudent()">
+                <button class="xm-btn xm-btn-secondary" type="reset" (click)="clearStudent()">
                     {{ 'i18n_remove' | translate }}
                 </button>
             </div>
@@ -55,7 +55,7 @@ SPDX-License-Identifier: EUPL-1.2
                     [disabled]="examId() || externalRef()"
                     placeholder="{{ 'i18n_search' | translate }}"
                 />
-                <button class="btn btn-outline-secondary" type="reset" (click)="clearExam()">
+                <button class="xm-btn xm-btn-secondary" type="reset" (click)="clearExam()">
                     {{ 'i18n_remove' | translate }}
                 </button>
             </div>
@@ -93,7 +93,7 @@ SPDX-License-Identifier: EUPL-1.2
                         [disabled]="owner()"
                         placeholder="{{ 'i18n_search' | translate }}"
                     />
-                    <button class="btn btn-outline-secondary" type="reset" (click)="clearOwner()">
+                    <button class="xm-btn xm-btn-secondary" type="reset" (click)="clearOwner()">
                         {{ 'i18n_remove' | translate }}
                     </button>
                 </div>

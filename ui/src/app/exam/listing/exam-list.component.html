@@ -7,7 +7,7 @@ SPDX-License-Identifier: EUPL-1.2
 <xm-page-header text="i18n_exams" [appendTemplate]="button" />
 <xm-page-content [content]="content" />
 <ng-template #button>
-    <button class="btn btn-success" (click)="newExam()">
+    <button class="xm-btn xm-btn-primary" (click)="newExam()">
         {{ 'i18n_toolbar_new_exam' | translate }}
     </button>
 </ng-template>
@@ -25,25 +25,29 @@ SPDX-License-Identifier: EUPL-1.2
             <li role="presentation" [ngbNavItem]="0">
                 <a ngbNavLink>
                     {{ 'i18n_published_exams' | translate }}
-                    <span class="badge bg-secondary">{{ filterByStateAndExpiration('PUBLISHED', false).length }}</span>
+                    <span class="xm-badge xm-badge-neutral">{{
+                        filterByStateAndExpiration('PUBLISHED', false).length
+                    }}</span>
                 </a>
             </li>
             <li role="presentation" [ngbNavItem]="1">
                 <a ngbNavLink>
                     {{ 'i18n_expired_exams' | translate }}
-                    <span class="badge bg-secondary">{{ filterByStateAndExpiration('PUBLISHED', true).length }}</span>
+                    <span class="xm-badge xm-badge-neutral">{{
+                        filterByStateAndExpiration('PUBLISHED', true).length
+                    }}</span>
                 </a>
             </li>
             <li role="presentation" [ngbNavItem]="2">
                 <a ngbNavLink>
                     {{ 'i18n_saved_exams' | translate }}
-                    <span class="badge bg-secondary">{{ filterByState('SAVED').length }}</span>
+                    <span class="xm-badge xm-badge-neutral">{{ filterByState('SAVED').length }}</span>
                 </a>
             </li>
             <li role="presentation" [ngbNavItem]="3">
                 <a ngbNavLink>
                     {{ 'i18n_draft_exams' | translate }}
-                    <span class="badge bg-secondary">{{ filterByState('DRAFT').length }}</span>
+                    <span class="xm-badge xm-badge-neutral">{{ filterByState('DRAFT').length }}</span>
                 </a>
             </li>
         </ul>
@@ -62,7 +66,7 @@ SPDX-License-Identifier: EUPL-1.2
         </div>
 
         @if (loader().loading) {
-            <button class="btn btn-success searching" type="button" disabled>
+            <button class="xm-btn xm-btn-primary searching" type="button" disabled>
                 <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
                 {{ 'i18n_searching' | translate }}...
             </button>

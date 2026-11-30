@@ -45,7 +45,7 @@ import { ToastService } from 'src/app/shared/toast/toast.service';
                         type="button"
                         (click)="addExaminationEvent()"
                         [disabled]="isPeriodOver()"
-                        class="btn btn-success"
+                        class="xm-btn xm-btn-primary"
                     >
                         {{ 'i18n_add_examination_event' | translate }}
                     </button>

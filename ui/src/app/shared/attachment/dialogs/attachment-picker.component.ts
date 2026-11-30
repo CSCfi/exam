@@ -27,7 +27,7 @@ import { FileService } from 'src/app/shared/file/file.service';
         <div class="modal-body">
             <div class="file-row">
                 <div>
-                    <label for="file-select" class="btn btn-success btn-file" aria-hidden="true"
+                    <label for="file-select" class="xm-btn xm-btn-primary btn-file" aria-hidden="true"
                         >{{ 'i18n_choose' | translate }}
                     </label>
                     <input
@@ -58,10 +58,10 @@ import { FileService } from 'src/app/shared/file/file.service';
             </div>
         </div>
         <div class="modal-footer">
-            <button class="btn btn-outline-secondary" (click)="activeModal.dismiss()">
+            <button class="xm-btn xm-btn-secondary" (click)="activeModal.dismiss()">
                 {{ 'i18n_button_cancel' | translate }}
             </button>
-            <button class="btn btn-success" (click)="confirmed()" [disabled]="!fileObject()">
+            <button class="xm-btn xm-btn-primary" (click)="confirmed()" [disabled]="!fileObject()">
                 {{ 'i18n_button_save' | translate }}
             </button>
         </div>

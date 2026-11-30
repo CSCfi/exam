@@ -34,7 +34,7 @@ import { RoomService } from 'src/app/facility/rooms/room.service';
         <div class="xm-cluster">
             @for (hour of examStartingHours(); track hour) {
                 <span
-                    class="badge pointer"
+                    class="xm-badge pointer"
                     [class.xm-bg-success]="hour.selected"
                     [class.bg-secondary]="!hour.selected"
                     (click)="toggleHourSelected(hour)"
@@ -45,7 +45,7 @@ import { RoomService } from 'src/app/facility/rooms/room.service';
         <div class="starting-actions">
             <div>
                 <button
-                    class="btn btn-sm btn-outline-dark"
+                    class="xm-btn xm-btn-sm xm-btn-secondary"
                     (click)="updateStartingHours()"
                     [disabled]="!anyStartingHoursSelected()"
                 >
@@ -58,7 +58,7 @@ import { RoomService } from 'src/app/facility/rooms/room.service';
                     [hidden]="!unsavedProgress()"
                 ></i>
             </div>
-            <button class="btn btn-outline-dark" (click)="toggleAllExamStartingHours()">
+            <button class="xm-btn xm-btn-secondary" (click)="toggleAllExamStartingHours()">
                 {{ 'i18n_add_remove_all' | translate }}
             </button>
         </div>

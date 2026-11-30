@@ -24,9 +24,10 @@ import { MaturityService } from './maturity.service';
                 ) {
                     @let warn = getAlternateState(getNextState().alternateState).warn;
                     <button
-                        class="btn"
-                        [class.btn-outline-danger]="warn"
-                        [class.btn-success]="!warn"
+                        class="xm-btn"
+                        [class.xm-btn-danger]="warn"
+                        [class.xm-btn-outline]="warn"
+                        [class.xm-btn-primary]="!warn"
                         (click)="proceed(true)"
                     >
                         {{ getAlternateState(getNextState().alternateState).text | translate }}
@@ -35,9 +36,10 @@ import { MaturityService } from './maturity.service';
                 @if (!isReadOnly() && !isDisabled()) {
                     @let warn = getNextState().warn;
                     <button
-                        class="btn"
-                        [class.btn-outline-danger]="warn"
-                        [class.btn-success]="!warn"
+                        class="xm-btn"
+                        [class.xm-btn-danger]="warn"
+                        [class.xm-btn-outline]="warn"
+                        [class.xm-btn-primary]="!warn"
                         (click)="proceed(false)"
                     >
                         {{ getNextState().text | translate }}
@@ -45,12 +47,12 @@ import { MaturityService } from './maturity.service';
                 }
                 <span [hidden]="isUnderLanguageInspection()">
                     @if (!isReadOnly()) {
-                        <button (click)="saveAssessment()" [disabled]="!valid()" class="btn btn-success">
+                        <button (click)="saveAssessment()" [disabled]="!valid()" class="xm-btn xm-btn-primary">
                             {{ 'i18n_save' | translate }}
                         </button>
                     } @else {
                         <button
-                            class="btn btn-secondary"
+                            class="xm-btn xm-btn-secondary"
                             [routerLink]="['/staff/exams', $safeNavigationMigration(exam().parent?.id), '5']"
                         >
                             {{ 'i18n_close' | translate }}

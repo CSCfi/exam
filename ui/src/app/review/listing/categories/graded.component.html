@@ -44,7 +44,7 @@ SPDX-License-Identifier: EUPL-1.2
                 <i class="input-group-text bi-search"></i>
             </div>
             @if (view()!.toggle && view()!.filtered.length > 0) {
-                <button class="btn btn-success" (click)="sendSelectedToRegistry()">
+                <button class="xm-btn xm-btn-primary" (click)="sendSelectedToRegistry()">
                     {{ 'i18n_send_results_to_registry' | translate }}
                 </button>
             }
@@ -54,7 +54,7 @@ SPDX-License-Identifier: EUPL-1.2
                 <thead>
                     <tr>
                         <th class="dropdown" ngbDropdown placement="bottom-start">
-                            <button class="btn btn-sm btn-outline-secondary" ngbDropdownToggle>
+                            <button class="xm-btn xm-btn-sm xm-btn-secondary" ngbDropdownToggle>
                                 <i class="bi-square"></i>
                             </button>
                             <ul ngbDropdownMenu role="menu" class="dropdown-menu-show">

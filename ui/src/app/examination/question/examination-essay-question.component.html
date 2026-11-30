@@ -56,7 +56,7 @@ SPDX-License-Identifier: EUPL-1.2
         @if (exam()?.implementation !== 'CLIENT_AUTH' && attachment()?.fileName) {
             <div class="xm-cluster">
                 <span>{{ $safeNavigationMigration(attachment()?.fileName) | uppercase }}</span>
-                <button class="btn btn-success" (click)="removeQuestionAnswerAttachment()">
+                <button class="xm-btn xm-btn-primary" (click)="removeQuestionAnswerAttachment()">
                     {{ 'i18n_remove_answer_attachment' | translate }}
                     <img src="/assets/images/icon_attachment.svg" alt="attachment" />
                 </button>
@@ -64,7 +64,7 @@ SPDX-License-Identifier: EUPL-1.2
         }
     </div>
     <div class="answer-row">
-        <button (click)="saveAnswer()" class="pointer btn btn-success" [disabled]="isPreview()">
+        <button (click)="saveAnswer()" class="pointer xm-btn xm-btn-primary" [disabled]="isPreview()">
             {{ 'i18n_save' | translate }}
         </button>
         @if (exam()?.implementation !== 'CLIENT_AUTH' && sq().essayAnswer) {
@@ -73,7 +73,7 @@ SPDX-License-Identifier: EUPL-1.2
                     {{ 'i18n_no_attachment' | translate }}
                 }
                 <button
-                    class="pointer btn btn-success"
+                    class="pointer xm-btn xm-btn-primary"
                     [disabled]="isPreview()"
                     (click)="selectFile()"
                     (keydown.enter)="selectFile()"

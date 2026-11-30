@@ -25,7 +25,7 @@ import { ToastService } from 'src/app/shared/toast/toast.service';
                 <button
                     [disabled]="participantForm.email().invalid()"
                     (click)="addPreParticipant()"
-                    class="input-group-text btn btn-success"
+                    class="input-group-text xm-btn xm-btn-primary"
                 >
                     {{ 'i18n_add' | translate }}
                 </button>
@@ -53,7 +53,7 @@ import { ToastService } from 'src/app/shared/toast/toast.service';
                             }
                         </small>
                         <button
-                            class="btn btn-outline-danger btn-sm"
+                            class="xm-btn xm-btn-danger xm-btn-outline xm-btn-sm"
                             (click)="removeParticipant(enrolment.id)"
                             [hidden]="exam().state === 'PUBLISHED'"
                             [ariaLabel]="renderParticipantLabel(enrolment)"

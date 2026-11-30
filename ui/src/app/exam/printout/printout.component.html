@@ -11,10 +11,10 @@ SPDX-License-Identifier: EUPL-1.2
 }
 
 <span class="ptoolbar">
-    <button class="btn btn-cancel" (click)="exitPreview()">{{ 'i18n_exit_preview' | translate }}</button>&nbsp;
-    <button class="btn btn-primary" (click)="print()">{{ 'i18n_print' | translate }}</button>&nbsp;
+    <button class="xm-btn xm-btn-secondary" (click)="exitPreview()">{{ 'i18n_exit_preview' | translate }}</button>&nbsp;
+    <button class="xm-btn xm-btn-primary" (click)="print()">{{ 'i18n_print' | translate }}</button>&nbsp;
     @if (exam()?.attachment) {
-        <button class="btn btn-primary" (click)="printAttachment()">
+        <button class="xm-btn xm-btn-primary" (click)="printAttachment()">
             {{ 'i18n_print_attachment' | translate }}
         </button>
     }

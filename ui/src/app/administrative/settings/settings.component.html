@@ -19,7 +19,7 @@ SPDX-License-Identifier: EUPL-1.2
                 (dataChange)="eulaChanged($event)"
             ></xm-ckeditor>
             <div class="xm-cluster xm-gap-3">
-                <button (click)="updateAgreement()" class="btn btn-success">
+                <button (click)="updateAgreement()" class="xm-btn xm-btn-primary">
                     {{ 'i18n_button_save' | translate }}
                 </button>
                 <div class="form-check">
@@ -52,7 +52,7 @@ SPDX-License-Identifier: EUPL-1.2
                     popoverTitle="{{ 'i18n_instructions' | translate }}"
                 />
             </div>
-            <button (click)="updateDeadline()" class="btn btn-success">
+            <button (click)="updateDeadline()" class="xm-btn xm-btn-primary">
                 {{ 'i18n_button_save' | translate }}
             </button>
         </div>
@@ -75,7 +75,7 @@ SPDX-License-Identifier: EUPL-1.2
                     triggers="mouseenter:mouseleave"
                 />
             </div>
-            <button (click)="updateReservationWindow()" class="btn btn-success">
+            <button (click)="updateReservationWindow()" class="xm-btn xm-btn-primary">
                 {{ 'i18n_button_save' | translate }}
             </button>
         </div>

@@ -14,7 +14,7 @@ import { ExamSection } from 'src/app/exam/exam.model';
     template: `
         <div class="xm-stack xm-gap-2">
             <button
-                class="btn btn-outline-secondary toggle"
+                class="xm-btn xm-btn-secondary toggle"
                 (click)="showSections.set(!showSections())"
                 [ariaExpanded]="showSections()"
             >

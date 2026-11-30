@@ -61,7 +61,7 @@ SPDX-License-Identifier: EUPL-1.2
         <div class="info-wide">
             <button
                 type="button"
-                class="btn btn-link"
+                class="xm-btn xm-btn-link"
                 (click)="downloadStatementAttachment()"
                 [ariaLabel]="'i18n_download_attachment' | translate"
             >
@@ -135,7 +135,7 @@ SPDX-License-Identifier: EUPL-1.2
         rows="3"
     ></textarea>
     <div>
-        <button class="btn btn-success" [disabled]="!exam().assessmentInfo" (click)="saveAssessmentInfo()">
+        <button class="xm-btn xm-btn-primary" [disabled]="!exam().assessmentInfo" (click)="saveAssessmentInfo()">
             {{ 'i18n_save' | translate }}
         </button>
     </div>

@@ -26,7 +26,7 @@ import { EssayAnswerComponent } from './essay-answer.component';
             }
             @if (answers().length > 0) {
                 <div class="assess-selected">
-                    <button class="btn btn-success" (click)="assessSelected()">
+                    <button class="xm-btn xm-btn-primary" (click)="assessSelected()">
                         {{ actionText() | translate }} ({{ countSelected() }})
                     </button>
                 </div>

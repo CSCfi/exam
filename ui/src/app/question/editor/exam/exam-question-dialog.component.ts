@@ -35,11 +35,11 @@ import { ExamQuestionComponent } from './exam-question.component';
                 "
                 (click)="examQuestionComponent.save()"
                 type="button"
-                class="btn btn-success"
+                class="xm-btn xm-btn-primary"
             >
                 {{ 'i18n_save' | translate }}
             </button>
-            <button (click)="examQuestionComponent.cancel()" type="button" class="btn btn-outline-secondary me-3">
+            <button (click)="examQuestionComponent.cancel()" type="button" class="xm-btn xm-btn-secondary me-3">
                 {{ 'i18n_button_cancel' | translate }}
             </button>
         </div>

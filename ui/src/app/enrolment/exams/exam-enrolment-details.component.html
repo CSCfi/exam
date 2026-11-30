@@ -24,7 +24,7 @@ SPDX-License-Identifier: EUPL-1.2
         </header>
         @if (!exam().alreadyEnrolled && !exam().noTrialsLeft) {
             <div class="xm-cluster xm-gap-3">
-                <button class="btn btn-success" [disabled]="getExpiration()" (click)="enrollForExam()">
+                <button class="xm-btn xm-btn-primary" [disabled]="getExpiration()" (click)="enrollForExam()">
                     {{ 'i18n_enroll_to_exam' | translate }}
                 </button>
                 @if (getExpiration()) {
@@ -71,7 +71,7 @@ SPDX-License-Identifier: EUPL-1.2
             }
         </dl>
         @if (!exam().reservationMade && exam().alreadyEnrolled && !exam().noTrialsLeft) {
-            <button class="btn btn-success reserve" (click)="makeReservation()">
+            <button class="xm-btn xm-btn-primary reserve" (click)="makeReservation()">
                 {{ 'i18n_student_new_reservation' | translate }}
             </button>
         }

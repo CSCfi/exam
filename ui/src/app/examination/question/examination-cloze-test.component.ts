@@ -23,7 +23,7 @@ import { ExaminationService } from 'src/app/examination/examination.service';
             }
             <div class="question-type-text">{{ sq().derivedMaxScore }} {{ 'i18n_unit_points' | translate }}</div>
             <div>
-                <button (click)="saveAnswer()" [disabled]="isPreview()" class="pointer btn btn-success">
+                <button (click)="saveAnswer()" [disabled]="isPreview()" class="pointer xm-btn xm-btn-primary">
                     {{ 'i18n_save' | translate }}
                 </button>
             </div>

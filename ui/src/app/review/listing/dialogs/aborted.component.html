@@ -111,7 +111,7 @@ SPDX-License-Identifier: EUPL-1.2
                                     <button
                                         [disabled]="review.examParticipation.exam.examEnrolments[0].retrialPermitted"
                                         (click)="permitRetrial(review.examParticipation.exam.examEnrolments[0])"
-                                        class="btn btn-sm btn-outline-primary"
+                                        class="xm-btn xm-btn-sm xm-btn-primary xm-btn-outline"
                                     >
                                         {{
                                             review.examParticipation.exam.examEnrolments[0].retrialPermitted
@@ -137,7 +137,7 @@ SPDX-License-Identifier: EUPL-1.2
     }
 </div>
 <div class="xm-dialog-actions">
-    <button class="btn btn-success" (click)="cancel()">
+    <button class="xm-btn xm-btn-primary" (click)="cancel()">
         {{ 'i18n_close' | translate }}
     </button>
 </div>

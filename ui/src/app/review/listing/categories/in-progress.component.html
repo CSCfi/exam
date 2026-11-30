@@ -44,7 +44,7 @@ SPDX-License-Identifier: EUPL-1.2
             </div>
             <div class="xm-cluster">
                 <a
-                    class="btn btn-success"
+                    class="xm-btn xm-btn-primary"
                     [hidden]="exam().executionType.type === 'MATURITY' || collaborative()"
                     [routerLink]="['/staff/assessments', exam().id, 'speedreview']"
                 >
@@ -52,7 +52,7 @@ SPDX-License-Identifier: EUPL-1.2
                 </a>
                 @if (!collaborative()) {
                     <button
-                        class="btn btn-success"
+                        class="xm-btn xm-btn-primary"
                         ngbPopover="{{ 'i18n_exam_review_attachment_description' | translate }}"
                         popoverTitle="{{ 'i18n_instructions' | translate }}"
                         triggers="mouseenter:mouseleave"

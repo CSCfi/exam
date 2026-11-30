@@ -7,7 +7,7 @@ SPDX-License-Identifier: EUPL-1.2
 @if (view()) {
     <div class="xm-paragraph-title">
         {{ 'i18n_exam_graded_logged' | translate }}
-        <button type="button" class="btn btn-link" (click)="toggleView()">
+        <button type="button" class="xm-btn xm-btn-link" (click)="toggleView()">
             @if (!view()!.toggle) {
                 <img src="/assets/images/icon_list_show_right.svg" />
             }
@@ -48,7 +48,7 @@ SPDX-License-Identifier: EUPL-1.2
             <thead>
                 <tr>
                     <th class="dropdown" ngbDropdown>
-                        <button class="btn btn-sm btn-outline-secondary" ngbDropdownToggle>
+                        <button class="xm-btn xm-btn-sm xm-btn-secondary" ngbDropdownToggle>
                             <i class="bi-square"></i>
                         </button>
                         <ul ngbDropdownMenu role="menu">
@@ -279,17 +279,17 @@ SPDX-License-Identifier: EUPL-1.2
     @if (view()!.toggle && view()!.filtered.length > 0) {
         <!-- Buttons -->
         <div class="category-actions">
-            <button type="button" class="btn btn-link" (click)="printSelected(false)">
+            <button type="button" class="xm-btn xm-btn-link" (click)="printSelected(false)">
                 {{ 'i18n_print_selected_to_file' | translate }}
             </button>
             @if (!collaborative()) {
-                <button type="button" class="btn btn-link" (click)="printSelected(true)">
+                <button type="button" class="xm-btn xm-btn-link" (click)="printSelected(true)">
                     {{ 'i18n_print_selected_to_excel' | translate }}
                 </button>
             }
 
             @if (!collaborative()) {
-                <button class="btn btn-success" (click)="archiveSelected()">
+                <button class="xm-btn xm-btn-primary" (click)="archiveSelected()">
                     {{ 'i18n_archive_selected' | translate }}
                 </button>
             }

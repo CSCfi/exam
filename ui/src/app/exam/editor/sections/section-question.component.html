@@ -46,7 +46,7 @@ SPDX-License-Identifier: EUPL-1.2
                 <span>
                     <button
                         type="button"
-                        class="btn btn-link xm-text-body"
+                        class="xm-btn xm-btn-link xm-text-body"
                         ngbPopover="{{ sectionQuestion().question.attachment?.fileName }}"
                         popoverTitle="{{ 'i18n_instructions' | translate }}"
                         triggers="mouseenter:mouseleave"
@@ -59,7 +59,7 @@ SPDX-License-Identifier: EUPL-1.2
             }
         </span>
         <div class="question-menu" (mousedown)="$event.stopPropagation()" ngbDropdown>
-            <button class="btn btn-outline-dark" ngbDropdownToggle>
+            <button class="xm-btn xm-btn-secondary" ngbDropdownToggle>
                 {{ 'i18n_settings' | translate }}
             </button>
             <div ngbDropdownMenu>
@@ -73,7 +73,11 @@ SPDX-License-Identifier: EUPL-1.2
         <!-- Question -->
         <div class="mw-100" [xmRichText]="sectionQuestion().question.question"></div>
         @if (sectionQuestion().answerInstructions || sectionQuestion().options.length > 0) {
-            <button (click)="toggleExpanded()" class="btn btn-outline-dark expand-toggle" [ariaExpanded]="expanded()">
+            <button
+                (click)="toggleExpanded()"
+                class="xm-btn xm-btn-secondary expand-toggle"
+                [ariaExpanded]="expanded()"
+            >
                 <span [hidden]="expanded()">{{ 'i18n_show_more' | translate }}</span>
                 <span [hidden]="!expanded()">{{ 'i18n_hide' | translate }}</span>
                 <i [hidden]="expanded()" class="bi bi-chevron-right ms-2" alt=""></i>

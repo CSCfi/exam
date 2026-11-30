@@ -64,12 +64,12 @@ import { TeacherListComponent } from 'src/app/shared/user/teacher-list.component
             </dl>
             <div>
                 @if (!exam().alreadyEnrolled) {
-                    <button class="btn btn-success" (click)="enrollForExam()" [disabled]="enrolling()">
+                    <button class="xm-btn xm-btn-primary" (click)="enrollForExam()" [disabled]="enrolling()">
                         {{ 'i18n_enroll_to_exam' | translate }}
                     </button>
                 }
                 @if (exam().alreadyEnrolled && !exam().reservationMade) {
-                    <button class="btn btn-success" (click)="makeReservation()">
+                    <button class="xm-btn xm-btn-primary" (click)="makeReservation()">
                         {{ 'i18n_student_new_reservation' | translate }}
                     </button>
                 }

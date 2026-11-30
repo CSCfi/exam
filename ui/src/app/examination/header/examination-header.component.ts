@@ -23,9 +23,9 @@ import { CourseCodeComponent } from 'src/app/shared/miscellaneous/course-code.co
                 }
             </div>
             <div class="language-selector">
-                <button class="btn btn-success btn-sm" (click)="switchLanguage('fi')">FI</button>
-                <button class="btn btn-success btn-sm" (click)="switchLanguage('sv')">SV</button>
-                <button class="btn btn-success btn-sm" (click)="switchLanguage('en')">EN</button>
+                <button class="xm-btn xm-btn-primary xm-btn-sm" (click)="switchLanguage('fi')">FI</button>
+                <button class="xm-btn xm-btn-primary xm-btn-sm" (click)="switchLanguage('sv')">SV</button>
+                <button class="xm-btn xm-btn-primary xm-btn-sm" (click)="switchLanguage('en')">EN</button>
             </div>
             @if (!isPreview()) {
                 <xm-examination-clock [examHash]="exam().hash" (timedOut)="notifyTimeout()"></xm-examination-clock>

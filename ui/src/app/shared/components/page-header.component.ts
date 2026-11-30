@@ -13,7 +13,7 @@ import { TranslateModule } from '@ngx-translate/core';
         <div class="page-header" [class.append-wide]="appendWide()">
             <div class="title-row">
                 @if (back()) {
-                    <button type="button" class="btn btn-link back" (click)="location.back()">
+                    <button type="button" class="xm-btn xm-btn-link back" (click)="location.back()">
                         <img src="/assets/images/icon_history.png" [alt]="'i18n_go_back' | translate" />
                     </button>
                 }

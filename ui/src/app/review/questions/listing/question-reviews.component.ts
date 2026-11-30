@@ -28,7 +28,11 @@ import { QuestionReviewComponent } from './question-review.component';
                 <strong class="question-review-toolbar-text"
                     >{{ selectedReviews().length }} {{ 'i18n_questions_selected' | translate }}</strong
                 >
-                <button [disabled]="selectedReviews().length === 0" class="btn btn-success" (click)="startReview()">
+                <button
+                    [disabled]="selectedReviews().length === 0"
+                    class="xm-btn xm-btn-primary"
+                    (click)="startReview()"
+                >
                     {{ 'i18n_review_selected' | translate }} ({{ selectedReviews().length }})
                 </button>
             </div>
@@ -51,7 +55,11 @@ import { QuestionReviewComponent } from './question-review.component';
                 <strong class="question-review-toolbar-text"
                     >{{ selectedReviews().length }} {{ 'i18n_questions_selected' | translate }}</strong
                 >
-                <button [disabled]="selectedReviews().length === 0" class="btn btn-success" (click)="startReview()">
+                <button
+                    [disabled]="selectedReviews().length === 0"
+                    class="xm-btn xm-btn-primary"
+                    (click)="startReview()"
+                >
                     {{ 'i18n_review_selected' | translate }} ({{ selectedReviews().length }})
                 </button>
             </div>

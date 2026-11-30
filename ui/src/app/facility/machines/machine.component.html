@@ -68,7 +68,7 @@ SPDX-License-Identifier: EUPL-1.2
             <div class="xm-cluster xm-gap-1">
                 @for (software of software(); track software) {
                     <span
-                        class="badge pointer"
+                        class="xm-badge pointer"
                         [class.xm-bg-success]="software.active"
                         [class.xm-bg-muted]="!software.active"
                         [class.xm-text-body]="!software.active"
@@ -105,7 +105,7 @@ SPDX-License-Identifier: EUPL-1.2
             <button
                 [disabled]="machineForm.name().invalid() || machineForm.ipAddress().invalid()"
                 (click)="updateMachineAndExit()"
-                class="btn btn-success"
+                class="xm-btn xm-btn-primary"
             >
                 {{ 'i18n_save' | translate }}
             </button>

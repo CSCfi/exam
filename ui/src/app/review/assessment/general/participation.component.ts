@@ -28,7 +28,7 @@ import { CommonExamService } from 'src/app/shared/miscellaneous/common-exam.serv
         </div>
         @if (!hideAnswerLink()) {
             <div class="xm-link">
-                <button type="button" class="btn btn-link" (click)="viewAnswers()">
+                <button type="button" class="xm-btn xm-btn-link" (click)="viewAnswers()">
                     {{ 'i18n_view_answers' | translate }}
                 </button>
             </div>

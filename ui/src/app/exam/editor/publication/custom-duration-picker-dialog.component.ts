@@ -54,11 +54,11 @@ import { Duration } from 'luxon';
             </div>
         </div>
         <div class="modal-footer">
-            <button class="btn btn-outline-secondary" (click)="activeModal.dismiss()">
+            <button class="xm-btn xm-btn-secondary" (click)="activeModal.dismiss()">
                 {{ 'i18n_button_cancel' | translate }}
             </button>
             <button
-                class="btn btn-success"
+                class="xm-btn xm-btn-primary"
                 (click)="activeModal.close({ hours: hours(), minutes: minutes() })"
                 [disabled]="!allowSaving()"
                 autofocus

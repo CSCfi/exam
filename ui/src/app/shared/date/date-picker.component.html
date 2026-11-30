@@ -26,7 +26,7 @@ SPDX-License-Identifier: EUPL-1.2
         />
         <div class="input-group-append">
             <button
-                class="btn btn-success rounded-0 rounded-end"
+                class="xm-btn xm-btn-primary rounded-0 rounded-end"
                 [disabled]="disabled()"
                 (click)="d.toggle()"
                 type="button"
@@ -40,10 +40,10 @@ SPDX-License-Identifier: EUPL-1.2
 </form>
 <ng-template #footerTemplate>
     <div class="date-picker-footer">
-        <button class="btn btn-primary btn-sm" (click)="setDate(today()); d.close()">
+        <button class="xm-btn xm-btn-primary xm-btn-sm" (click)="setDate(today()); d.close()">
             {{ 'i18n_today' | translate }}
         </button>
-        <button class="btn btn-secondary btn-sm" (click)="dateCleared(); d.close()">
+        <button class="xm-btn xm-btn-secondary xm-btn-sm" (click)="dateCleared(); d.close()">
             {{ 'i18n_clear' | translate }}
         </button>
     </div>

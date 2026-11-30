@@ -111,7 +111,7 @@ SPDX-License-Identifier: EUPL-1.2
         <span>{{ 'i18n_subject_to_language_inspection' | translate }}</span>
         <div class="xm-cluster">
             <button
-                class="btn selection-button-wide"
+                class="xm-btn selection-button-wide"
                 [class.btn-primary]="exam().subjectToLanguageInspection === true"
                 [disabled]="exam().state === 'PUBLISHED'"
                 (click)="setSubjectToLanguageInspection(true)"
@@ -119,7 +119,7 @@ SPDX-License-Identifier: EUPL-1.2
                 {{ 'DIALOGS_YES' | translate }}
             </button>
             <button
-                class="btn selection-button-wide"
+                class="xm-btn selection-button-wide"
                 [class.btn-primary]="exam().subjectToLanguageInspection === false"
                 [disabled]="exam().state === 'PUBLISHED'"
                 (click)="setSubjectToLanguageInspection(false)"
@@ -154,13 +154,13 @@ SPDX-License-Identifier: EUPL-1.2
                 </sup>
             </span>
             <div class="xm-cluster">
-                <button type="button" class="btn btn-success" (click)="selectAttachmentFile()">
+                <button type="button" class="xm-btn xm-btn-primary" (click)="selectAttachmentFile()">
                     {{ 'i18n_attach_file' | translate }}
                 </button>
                 @if (exam().attachment) {
                     <button
                         type="button"
-                        class="btn btn-link"
+                        class="xm-btn xm-btn-link"
                         (click)="downloadExamAttachment()"
                         [ariaLabel]="'i18n_download_attachment' | translate"
                     >
@@ -226,14 +226,16 @@ SPDX-License-Identifier: EUPL-1.2
     <!-- Buttons -->
     <div class="editor-actions">
         @if (showDelete()) {
-            <button class="btn btn-outline-danger" (click)="removeExam()">{{ 'i18n_exam_remove' | translate }}</button>
+            <button class="xm-btn xm-btn-danger xm-btn-outline" (click)="removeExam()">
+                {{ 'i18n_exam_remove' | translate }}
+            </button>
         }
-        <button class="btn btn-success" (click)="updateExam()" [disabled]="examNameForm.name().invalid()">
+        <button class="xm-btn xm-btn-primary" (click)="updateExam()" [disabled]="examNameForm.name().invalid()">
             {{ 'i18n_save' | translate }}
         </button>
     </div>
     <div class="editor-footer">
-        <button class="btn btn-outline-secondary next" (click)="nextTab()">
+        <button class="xm-btn xm-btn-secondary next" (click)="nextTab()">
             {{ 'i18n_questions' | translate }} &raquo;
         </button>
     </div>

@@ -33,7 +33,7 @@ SPDX-License-Identifier: EUPL-1.2
                     [inputFormatter]="nameFormat"
                 />
                 <button
-                    class="input-group-text btn btn-success"
+                    class="input-group-text xm-btn xm-btn-primary"
                     (click)="addTag()"
                     [disabled]="!newTag || newTag.name.length < 2"
                 >
@@ -44,7 +44,7 @@ SPDX-License-Identifier: EUPL-1.2
                 <span>
                     {{ tag.name }}
                     <button
-                        class="btn btn-sm btn-link"
+                        class="xm-btn xm-btn-sm xm-btn-link"
                         ngbPopover="{{ 'i18n_remove' | translate }}"
                         popoverTitle="{{ 'i18n_instructions' | translate }}"
                         triggers="mouseenter:mouseleave"

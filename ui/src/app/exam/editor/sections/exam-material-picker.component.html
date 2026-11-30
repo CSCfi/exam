@@ -25,17 +25,17 @@ SPDX-License-Identifier: EUPL-1.2
             [resultFormatter]="nameFormat"
             [editable]="false"
         />
-        <button (click)="addMaterial()" class="btn btn-success">
+        <button (click)="addMaterial()" class="xm-btn xm-btn-primary">
             {{ 'i18n_add' | translate }}
         </button>
-        <button class="btn btn-sm btn-outline-secondary" (click)="openMaterialEditor()">
+        <button class="xm-btn xm-btn-sm xm-btn-secondary" (click)="openMaterialEditor()">
             {{ 'i18n_modify_materials' | translate }}
         </button>
     </div>
     <div class="xm-cluster">
         @for (material of section().examMaterials; track material) {
             <button
-                class="btn btn-sm btn-light px-0"
+                class="xm-btn xm-btn-sm xm-btn-secondary px-0"
                 (click)="removeMaterial(material)"
                 [ariaLabel]="'i18n_remove' | translate"
                 title="{{ 'i18n_remove' | translate }}"

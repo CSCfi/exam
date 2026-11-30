@@ -7,10 +7,10 @@ SPDX-License-Identifier: EUPL-1.2
 <xm-page-header text="i18n_dashboard" [appendTemplate]="buttons" />
 <xm-page-content [content]="content" />
 <ng-template #buttons>
-    <a [routerLink]="['/staff/exams']" class="btn btn-success">
+    <a [routerLink]="['/staff/exams']" class="xm-btn xm-btn-primary">
         {{ 'i18n_toolbar_new_exam' | translate }}
     </a>
-    <a [routerLink]="['/staff/questions/new']" [queryParams]="{ nextState: 'teacher' }" class="btn btn-success">
+    <a [routerLink]="['/staff/questions/new']" [queryParams]="{ nextState: 'teacher' }" class="xm-btn xm-btn-primary">
         {{ 'i18n_toolbar_new_question' | translate }}
     </a>
 </ng-template>
@@ -28,7 +28,7 @@ SPDX-License-Identifier: EUPL-1.2
                 <a ngbNavLink class="xm-cluster">
                     <span>{{ 'i18n_active_exams_title' | translate }}</span>
                     @if (activeExams().length > 0) {
-                        <span class="badge rounded-pill text-bg-danger">
+                        <span class="xm-badge xm-badge-pill xm-badge-danger">
                             {{ filteredActive().length }}
                         </span>
                     }
@@ -46,7 +46,7 @@ SPDX-License-Identifier: EUPL-1.2
             <li [ngbNavItem]="2">
                 <a ngbNavLink class="xm-cluster">
                     <span>{{ 'i18n_finished_exams_title' | translate }}</span>
-                    <span class="badge rounded-pill text-bg-danger">
+                    <span class="xm-badge xm-badge-pill xm-badge-danger">
                         {{ filteredFinished().length }}
                     </span>
                 </a>
@@ -64,7 +64,7 @@ SPDX-License-Identifier: EUPL-1.2
             <li [ngbNavItem]="3">
                 <a ngbNavLink class="xm-cluster">
                     <span>{{ 'i18n_archived_teacher_exams_title' | translate }}</span>
-                    <span class="badge rounded-pill text-bg-danger">
+                    <span class="xm-badge xm-badge-pill xm-badge-danger">
                         {{ filteredArchived().length }}
                     </span>
                 </a>
@@ -82,7 +82,7 @@ SPDX-License-Identifier: EUPL-1.2
             <li [ngbNavItem]="4">
                 <a ngbNavLink class="xm-cluster">
                     <span>{{ 'i18n_draft_exams' | translate }}</span>
-                    <span class="badge rounded-pill text-bg-danger">
+                    <span class="xm-badge xm-badge-pill xm-badge-danger">
                         {{ filteredDrafts().length }}
                     </span>
                 </a>

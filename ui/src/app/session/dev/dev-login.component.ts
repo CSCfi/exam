@@ -39,7 +39,7 @@ import { PageHeaderComponent } from 'src/app/shared/components/page-header.compo
                         (keydown.enter)="login($event, true)"
                     />
                 </div>
-                <button type="submit" class="btn btn-success login-button" id="submit">
+                <button type="submit" class="xm-btn xm-btn-primary login-button" id="submit">
                     {{ 'i18n_login' | translate }}
                 </button>
             </form>

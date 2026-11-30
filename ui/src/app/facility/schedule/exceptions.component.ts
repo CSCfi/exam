@@ -33,7 +33,10 @@ import { ExceptionDeleteDialogComponent } from './exception-delete-dialog.compon
                     {{ exception.outOfService ? ('i18n_room_out_of_service' | translate) : '' }}
                 </div>
                 <div>
-                    <button class="btn btn-sm btn-outline-danger pointer" (click)="deleteException(exception)">
+                    <button
+                        class="xm-btn xm-btn-sm xm-btn-danger xm-btn-outline pointer"
+                        (click)="deleteException(exception)"
+                    >
                         {{ 'i18n_exam_remove' | translate }}
                     </button>
                 </div>
@@ -41,10 +44,10 @@ import { ExceptionDeleteDialogComponent } from './exception-delete-dialog.compon
         }
         @if (!hideButton()) {
             <div class="xm-cluster add-exception">
-                <button (click)="addExceptionClosed()" class="btn btn-sm btn-outline-dark">
+                <button (click)="addExceptionClosed()" class="xm-btn xm-btn-sm xm-btn-secondary">
                     {{ 'i18n_add_out_of_service_time' | translate }}
                 </button>
-                <button (click)="addExceptionOpen()" class="btn btn-sm btn-outline-success">
+                <button (click)="addExceptionOpen()" class="xm-btn xm-btn-sm xm-btn-primary xm-btn-outline">
                     {{ 'i18n_add_extra_working_hour' | translate }}
                 </button>
             </div>

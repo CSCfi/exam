@@ -13,12 +13,12 @@ SPDX-License-Identifier: EUPL-1.2
 <ng-template #content>
     <div class="xm-stack">
         @if (delayCounter() !== undefined) {
-            <div class="alert alert-info">
+            <div class="xm-alert xm-alert-info">
                 <i class="bi bi-exclamation-circle-fill me-2"></i>
                 {{ delayCounter() }} {{ 'i18n_seconds_until_examination_starts' | translate }}
             </div>
         } @else if (isUpcoming()) {
-            <div class="alert alert-secondary" [ariaLive]="'polite'">
+            <div class="xm-alert xm-alert-neutral" [ariaLive]="'polite'">
                 <i class="bi bi-exclamation-circle-fill me-2"></i>
                 <span [ariaLive]="'polite'">{{ 'i18n_redirect_to_exam_notice' | translate }}</span>
             </div>

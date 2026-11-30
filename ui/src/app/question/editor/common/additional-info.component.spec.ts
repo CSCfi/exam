@@ -156,14 +156,14 @@ describe('AdditionalInfoComponent attachment states', () => {
     it('should render a pending pick as plain text and a saved one as a download link', () => {
         const question = makeQuestion(savedAttachment());
         init(question);
-        expect(fixture.nativeElement.querySelector('#attachment .btn-link')).toBeTruthy();
+        expect(fixture.nativeElement.querySelector('#attachment .xm-btn-link')).toBeTruthy();
 
         pick('new.pdf');
         component.selectFile();
         fixture.detectChanges();
 
         const attachmentArea = fixture.nativeElement.querySelector('#attachment');
-        expect(attachmentArea.querySelector('.btn-link')).toBeNull();
+        expect(attachmentArea.querySelector('.xm-btn-link')).toBeNull();
         expect(attachmentArea.textContent).toContain('new.pdf');
         expect(attachmentArea.textContent).toContain('i18n_attachment_pending_save');
     });

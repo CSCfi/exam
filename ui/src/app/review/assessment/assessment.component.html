@@ -9,7 +9,7 @@ SPDX-License-Identifier: EUPL-1.2
     <xm-page-content [content]="content" />
 }
 <ng-template #printButton>
-    <button (click)="print()" class="btn btn-success">
+    <button (click)="print()" class="xm-btn xm-btn-primary">
         {{ 'i18n_print' | translate }}<i class="bi bi-printer ps-2"></i>
     </button>
 </ng-template>
@@ -19,7 +19,7 @@ SPDX-License-Identifier: EUPL-1.2
             <xm-course-code [course]="exam()!.course!"></xm-course-code> -
         }
         {{ exam()?.name }}
-        <button class="pointer btn btn-link" (click)="hideGeneralInfo.set(!hideGeneralInfo())">
+        <button class="pointer xm-btn xm-btn-link" (click)="hideGeneralInfo.set(!hideGeneralInfo())">
             @if (hideGeneralInfo()) {
                 <img src="/assets/images/icon_list_show_right.svg" alt="" />
             }
@@ -56,7 +56,7 @@ SPDX-License-Identifier: EUPL-1.2
     <!-- Grading -->
     <h4 class="grading-heading">
         {{ 'i18n_grading_info' | translate }}
-        <button class="btn btn-link" (click)="hideGradeInfo.set(!hideGradeInfo())">
+        <button class="xm-btn xm-btn-link" (click)="hideGradeInfo.set(!hideGradeInfo())">
             @if (hideGradeInfo()) {
                 <img src="/assets/images/icon_list_show_right.svg" alt="" />
             }

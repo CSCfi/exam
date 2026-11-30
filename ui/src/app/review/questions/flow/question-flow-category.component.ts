@@ -16,11 +16,11 @@ import { SessionService } from 'src/app/session/session.service';
             <span>
                 <strong>{{ categoryTitle() | translate | uppercase }}</strong
                 >&nbsp;
-                <span class="badge bg-danger">{{ reviews().length }}</span>
+                <span class="xm-badge xm-badge-danger">{{ reviews().length }}</span>
             </span>
             <button
                 type="button"
-                class="btn btn-link p-0"
+                class="xm-btn xm-btn-link p-0"
                 [hidden]="reviews().length === 0"
                 (click)="toggleHideCategory()"
                 [ariaExpanded]="!hideCategory()"

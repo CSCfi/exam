@@ -84,18 +84,6 @@
     padding: 0 calc(10px + #{grid.$col-padding}) var(--xm-space-2);
 }
 
-.btn-cancel {
-    color: var(--xm-color-text-inverse) !important;
-    background-color: var(--xm-grey-500) !important;
-    border-color: var(--xm-grey-500) !important;
-}
-
-.btn-cancel:hover {
-    color: var(--xm-color-text-inverse) !important;
-    background-color: var(--xm-grey-500) !important;
-    border-color: var(--xm-grey-500) !important;
-}
-
 .question-option-radio {
     font-size: var(--xm-font-size-xl);
     margin-right: 30px;

@@ -28,7 +28,7 @@ import { Question } from 'src/app/question/question.model';
         }
         <div class="modal-footer">
             <div class="xm-dialog-button-cancel">
-                <button class="btn btn-success" (click)="activeModal.dismiss()">
+                <button class="xm-btn xm-btn-primary" (click)="activeModal.dismiss()">
                     {{ 'i18n_close' | translate }}
                 </button>
             </div>

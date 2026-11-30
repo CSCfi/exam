@@ -16,7 +16,9 @@ import { ExaminationStatusService } from 'src/app/examination/examination-status
                 <h1 class="display-5 xm-text-bold">{{ 'i18n_end_of_exam' | translate }}</h1>
                 <p class="xm-text-2xl" aria-live="polite">{{ reasonPhrase | translate }}</p>
                 @if (quitLink()) {
-                    <a [href]="quitLink()!" class="btn btn-primary btn-lg">{{ 'i18n_quit_seb' | translate }} </a>
+                    <a [href]="quitLink()!" class="xm-btn xm-btn-primary xm-btn-lg"
+                        >{{ 'i18n_quit_seb' | translate }}
+                    </a>
                 }
             </div>
         </div>

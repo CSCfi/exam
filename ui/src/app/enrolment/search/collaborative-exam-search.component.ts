@@ -42,7 +42,7 @@ interface LoadingState {
                     <div class="input-group-append bi-search search-append"></div>
                 </div>
                 <div ngbDropdown>
-                    <button class="btn btn-outline-secondary" type="button" ngbDropdownToggle aria-expanded="true">
+                    <button class="xm-btn xm-btn-secondary" type="button" ngbDropdownToggle aria-expanded="true">
                         {{ 'i18n_set_ordering' | translate }}:
                         @switch (filterOrdering()) {
                             @case ('name') {

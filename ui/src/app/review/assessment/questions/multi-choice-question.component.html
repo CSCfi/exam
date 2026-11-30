@@ -44,7 +44,7 @@ SPDX-License-Identifier: EUPL-1.2
                     / {{ getCorrectClaimChoiceOptionScore() }} {{ 'i18n_unit_points' | translate }}
                 </span>
             }
-            <button class="btn btn-link p-0" (click)="toggleReviewExpanded()">
+            <button class="xm-btn xm-btn-link p-0" (click)="toggleReviewExpanded()">
                 @if (!reviewExpanded()) {
                     <img src="/assets/images/icon_list_show_right.svg" alt="" />
                 }
@@ -61,7 +61,7 @@ SPDX-License-Identifier: EUPL-1.2
             {{ 'i18n_question_attachment' | translate }}:
             <button
                 type="button"
-                class="btn btn-link"
+                class="xm-btn xm-btn-link"
                 (click)="downloadQuestionAttachment()"
                 [ariaLabel]="'i18n_download_attachment' | translate"
             >
@@ -103,7 +103,7 @@ SPDX-License-Identifier: EUPL-1.2
                         [max]="sectionQuestion().maxScore || calculateWeightedMaxPoints()"
                     />
                     @if (scoreControl.invalid) {
-                        <small class="alert-danger">
+                        <small class="xm-text-danger">
                             <i class="bi-exclamation-circle"></i>&nbsp;{{ 'i18n_error_score_input' | translate }}
                         </small>
                     }

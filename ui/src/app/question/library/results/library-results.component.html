@@ -118,7 +118,7 @@ SPDX-License-Identifier: EUPL-1.2
                         <div>
                             @if (!disableLinks()) {
                                 <a
-                                    class="pointer btn btn-link btn-sm"
+                                    class="pointer xm-btn xm-btn-link xm-btn-sm"
                                     [routerLink]="[question.id, 'edit']"
                                     [queryParams]="{ nextState: 'questions' }"
                                 >
@@ -175,7 +175,7 @@ SPDX-License-Identifier: EUPL-1.2
                     <td>
                         @if (question.attachment) {
                             <button
-                                class="btn btn-link btn-sm"
+                                class="xm-btn xm-btn-link xm-btn-sm"
                                 (click)="downloadQuestionAttachment(question)"
                                 [ariaLabel]="'i18n_download_attachment' | translate"
                             >
@@ -196,7 +196,7 @@ SPDX-License-Identifier: EUPL-1.2
                     </td>
                     <td class="td-center-align">
                         @if (question.allowedToRemove) {
-                            <button (click)="deleteQuestion(question)" class="btn btn-link xm-text-body">
+                            <button (click)="deleteQuestion(question)" class="xm-btn xm-btn-link xm-text-body">
                                 <i
                                     class="bi-trash"
                                     popoverTitle="{{ 'i18n_instructions' | translate }}"
@@ -207,7 +207,7 @@ SPDX-License-Identifier: EUPL-1.2
                         }
                     </td>
                     <td class="td-center-align">
-                        <button (click)="copyQuestion(question)" class="btn btn-link xm-text-body">
+                        <button (click)="copyQuestion(question)" class="xm-btn xm-btn-link xm-text-body">
                             <i
                                 class="bi-files"
                                 popoverTitle="{{ 'i18n_instructions' | translate }}"

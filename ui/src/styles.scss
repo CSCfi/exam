@@ -11,6 +11,9 @@
 @use 'highlight.js/styles/github.css';
 
 @use './app/shared/definitions.scss' as shared;
+// Components before layout: the layout primitives (xm-stack spacing) win over a component's
+// own margins at equal specificity
+@use './app/shared/components.scss';
 @use './app/shared/layout.scss';
 @use './app/shared/colors.scss';
 @use './app/shared/type.scss';
@@ -33,17 +36,15 @@ html {
 * {
     font-family: var(--xm-font-family);
 }
-/* Minimum type sizes. Bootstrap sizes these three in em, so they shrink again for every
-   nesting level inside an already-reduced container (a .badge inside .small inside a
-   de-emphasised row compounds down fast). max() keeps the intended "smaller than my
-   context" behaviour where there is room for it, but never renders below the floor. */
+/* Minimum type sizes. Bootstrap sizes these in em, so they shrink again for every nesting
+   level inside an already-reduced container (small text inside .small inside a de-emphasised
+   row compounds down fast). max() keeps the intended "smaller than my context" behaviour
+   where there is room for it, but never renders below the floor. The badge has its own floor
+   (shared/components.scss). */
 small,
 .small,
 .form-text {
     font-size: max(0.875em, 0.8125rem);
-}
-.badge {
-    font-size: max(0.75em, 0.75rem);
 }
 :focus:not(:focus-visible) {
     outline: none;
@@ -248,18 +249,20 @@ textarea.ng-invalid {
     left: auto;
     z-index: 999;
 }
+/* Focus ring of the menu links and of Bootstrap's buttons that remain inside ng-bootstrap
+   widgets (datepicker, timepicker); the app's own buttons are .xm-btn (shared/components.scss) */
 .important-clear-focus:focus-visible,
 .btn:focus-visible {
     box-shadow:
-        0px 0px 0px 1.5px rgb(255, 255, 255),
-        0px 0px 0px 4px rgb(68, 120, 247) !important;
+        0px 0px 0px 1.5px var(--xm-color-surface),
+        0px 0px 0px 4px var(--xm-color-focus) !important;
 }
 .search-append {
     border: var(--xm-color-border) 1px solid;
     border-radius: 5px;
     padding: 6px;
 }
-/* Link-like buttons alignment */
+/* Link-like Bootstrap buttons inside ng-bootstrap widgets */
 .btn-link {
     vertical-align: baseline;
     &:focus-visible {

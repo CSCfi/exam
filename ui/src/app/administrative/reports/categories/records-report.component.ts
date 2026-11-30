@@ -24,7 +24,7 @@ import { FileService } from 'src/app/shared/file/file.service';
                     <label for="records-report-end">{{ 'i18n_end_time' | translate }}</label>
                     <xm-date-picker inputId="records-report-end" (updated)="endDateChanged($event)"></xm-date-picker>
                 </div>
-                <button class="btn btn-success btn-sm xm-fields-action" (click)="getExamRecords()">
+                <button class="xm-btn xm-btn-primary xm-btn-sm xm-fields-action" (click)="getExamRecords()">
                     <i class="bi-file-earmark-excel xm-text-inverse pe-2"></i>{{ 'i18n_download' | translate }}
                 </button>
             </div>

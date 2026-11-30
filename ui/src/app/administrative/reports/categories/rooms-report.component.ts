@@ -36,7 +36,7 @@ import { ToastService } from 'src/app/shared/toast/toast.service';
                     <label for="rooms-report-end">{{ 'i18n_end_time' | translate }}</label>
                     <xm-date-picker inputId="rooms-report-end" (updated)="endDateChanged($event)"></xm-date-picker>
                 </div>
-                <button class="btn btn-success btn-sm xm-fields-action" (click)="getRoomReservationsByDate()">
+                <button class="xm-btn xm-btn-primary xm-btn-sm xm-fields-action" (click)="getRoomReservationsByDate()">
                     <i class="bi-file-earmark-excel xm-text-inverse pe-2"></i>{{ 'i18n_download' | translate }}
                 </button>
             </div>

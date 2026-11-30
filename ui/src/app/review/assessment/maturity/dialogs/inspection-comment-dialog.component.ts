@@ -27,10 +27,10 @@ import { TranslateModule } from '@ngx-translate/core';
             </form>
         </div>
         <div class="xm-dialog-actions">
-            <button class="btn btn-outline-secondary" (click)="cancel()">
+            <button class="xm-btn xm-btn-secondary" (click)="cancel()">
                 {{ 'i18n_button_cancel' | translate }}
             </button>
-            <button class="btn btn-success" [disabled]="commentForm.comment().invalid()" (click)="ok()">
+            <button class="xm-btn xm-btn-primary" [disabled]="commentForm.comment().invalid()" (click)="ok()">
                 {{ 'i18n_add' | translate }}
             </button>
         </div>

@@ -1,0 +1,186 @@
+/*
+ * SPDX-FileCopyrightText: The members of the EXAM Consortium
+ *
+ * SPDX-License-Identifier: EUPL-1.2
+ */
+
+// The app's own visual components, built on the colour and type tokens. Loaded once globally
+// from styles.scss. They replace the matching Bootstrap components in templates.
+
+// Badge: a short label or count. <span class="xm-badge xm-badge-danger">3</span>
+// Without a colour modifier it has no background, for chips whose colour comes from state
+// (class="xm-badge" [class.xm-bg-success]="selected").
+.xm-badge {
+    display: inline-block;
+    padding: 0.35em 0.65em;
+    // Sized relative to its context, but never below the smallest type size
+    font-size: max(0.75em, var(--xm-font-size-xs));
+    font-weight: 700;
+    line-height: 1;
+    color: var(--xm-color-text-inverse);
+    text-align: center;
+    white-space: nowrap;
+    vertical-align: baseline;
+    border-radius: 0.375rem;
+
+    &:empty {
+        display: none;
+    }
+}
+.xm-badge-neutral {
+    background-color: var(--xm-grey-500);
+}
+.xm-badge-success {
+    background-color: var(--xm-color-success);
+}
+.xm-badge-danger {
+    background-color: var(--xm-color-danger);
+}
+// Round ends, for counts
+.xm-badge-pill {
+    border-radius: 50rem;
+}
+
+// Alert: a notice box above or inside the content. <div class="xm-alert xm-alert-warning">
+// The modifier sets the accent colour; the background and border are tints of it.
+.xm-alert {
+    --xm-alert-accent: var(--xm-grey-500);
+
+    padding: var(--xm-space-3);
+    margin-bottom: var(--xm-space-3);
+    color: var(--xm-color-text);
+    background-color: color-mix(in srgb, var(--xm-alert-accent) 12%, var(--xm-color-surface));
+    border: 1px solid color-mix(in srgb, var(--xm-alert-accent) 35%, var(--xm-color-surface));
+    border-radius: 0.375rem;
+}
+.xm-alert-info {
+    --xm-alert-accent: var(--xm-color-info);
+}
+.xm-alert-warning {
+    --xm-alert-accent: var(--xm-color-warning);
+}
+.xm-alert-danger {
+    --xm-alert-accent: var(--xm-color-danger);
+}
+// .xm-alert alone is the neutral (grey) notice; .xm-alert-neutral says so explicitly
+.xm-alert-neutral {
+    --xm-alert-accent: var(--xm-grey-500);
+}
+
+// Button. <button class="xm-btn xm-btn-primary">. Roles: primary (the main action), secondary
+// (cancel, other actions), danger (delete), link (looks like a link). xm-btn-outline turns
+// primary or danger into an outlined button; xm-btn-sm and xm-btn-lg change the size. The
+// metrics match the form controls, so buttons line up with fields and input groups.
+.xm-btn {
+    --xm-btn-color: var(--xm-color-text);
+    --xm-btn-bg: transparent;
+    --xm-btn-border: transparent;
+    --xm-btn-hover-color: var(--xm-btn-color);
+    --xm-btn-hover-bg: var(--xm-btn-bg);
+    --xm-btn-hover-border: var(--xm-btn-border);
+
+    display: inline-block;
+    padding: 0.375rem 0.75rem;
+    font-family: inherit;
+    font-size: var(--xm-font-size-md);
+    font-weight: 400;
+    line-height: 1.5;
+    color: var(--xm-btn-color);
+    text-align: center;
+    text-decoration: none;
+    vertical-align: middle;
+    cursor: pointer;
+    user-select: none;
+    background-color: var(--xm-btn-bg);
+    border: 1px solid var(--xm-btn-border);
+    border-radius: 0.375rem;
+    transition:
+        color 0.15s ease-in-out,
+        background-color 0.15s ease-in-out,
+        border-color 0.15s ease-in-out,
+        box-shadow 0.15s ease-in-out;
+
+    &:hover,
+    &:active {
+        color: var(--xm-btn-hover-color);
+        background-color: var(--xm-btn-hover-bg);
+        border-color: var(--xm-btn-hover-border);
+    }
+    &:focus-visible {
+        outline: 0;
+        box-shadow:
+            0 0 0 1.5px var(--xm-color-surface),
+            0 0 0 4px var(--xm-color-focus);
+    }
+    &:disabled,
+    &.disabled,
+    fieldset:disabled & {
+        opacity: 0.65;
+        pointer-events: none;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        transition: none;
+    }
+}
+// Filled buttons
+.xm-btn-primary {
+    --xm-btn-accent: var(--xm-color-brand);
+}
+.xm-btn-danger {
+    --xm-btn-accent: var(--xm-color-danger);
+}
+.xm-btn-primary,
+.xm-btn-danger {
+    --xm-btn-color: var(--xm-color-text-inverse);
+    --xm-btn-bg: var(--xm-btn-accent);
+    --xm-btn-border: var(--xm-btn-accent);
+    --xm-btn-hover-color: var(--xm-color-text-inverse);
+    --xm-btn-hover-bg: color-mix(in srgb, var(--xm-btn-accent) 85%, var(--xm-black));
+    --xm-btn-hover-border: var(--xm-btn-hover-bg);
+}
+// Outlined buttons: secondary always, primary and danger with xm-btn-outline. Defined after the
+// filled ones so the modifier wins.
+.xm-btn-secondary {
+    --xm-btn-accent: var(--xm-grey-500);
+}
+.xm-btn-secondary,
+.xm-btn-outline {
+    --xm-btn-color: var(--xm-btn-accent);
+    --xm-btn-bg: transparent;
+    --xm-btn-border: var(--xm-btn-accent);
+    --xm-btn-hover-color: var(--xm-color-text-inverse);
+    --xm-btn-hover-bg: var(--xm-btn-accent);
+    --xm-btn-hover-border: var(--xm-btn-accent);
+}
+.xm-btn-link {
+    --xm-btn-color: var(--xm-color-link);
+    --xm-btn-hover-color: color-mix(in srgb, var(--xm-color-link) 80%, var(--xm-black));
+
+    text-decoration: underline;
+    // Sits on the text line when used inside running text
+    vertical-align: baseline;
+
+    &:focus-visible {
+        color: var(--xm-color-info);
+    }
+}
+.xm-btn-sm {
+    padding: 0.25rem 0.5rem;
+    font-size: var(--xm-font-size-sm);
+    border-radius: 0.25rem;
+}
+.xm-btn-lg {
+    padding: 0.5rem 1rem;
+    font-size: var(--xm-font-size-xl);
+    border-radius: 0.5rem;
+}
+// Joined to a field in an input group, above the field's border (as Bootstrap's .btn)
+.input-group > .xm-btn {
+    position: relative;
+    z-index: 2;
+
+    &:focus {
+        z-index: 5;
+    }
+}

@@ -28,10 +28,10 @@ type FileResult = { errorCount: number; successCount: number };
         <xm-page-header text="i18n_library_new" [appendWide]="true" [appendTemplate]="buttons" />
         <xm-page-content [content]="content" />
         <ng-template #buttons>
-            <button (click)="import()" class="btn btn-success">
+            <button (click)="import()" class="xm-btn xm-btn-primary">
                 {{ 'i18n_toolbar_import_questions' | translate }}
             </button>
-            <button [routerLink]="['new']" [queryParams]="{ nextState: 'questions' }" class="btn btn-success">
+            <button [routerLink]="['new']" [queryParams]="{ nextState: 'questions' }" class="xm-btn xm-btn-primary">
                 {{ 'i18n_toolbar_new_question' | translate }}
             </button>
         </ng-template>
@@ -55,7 +55,7 @@ type FileResult = { errorCount: number; successCount: number };
                     <div class="xm-cluster">
                         <span ngbDropdown [autoClose]="'outside'">
                             <button
-                                class="btn btn-outline-secondary btn-sm"
+                                class="xm-btn xm-btn-secondary xm-btn-sm"
                                 type="button"
                                 id="dropDownMenu1"
                                 ngbDropdownToggle

@@ -157,7 +157,7 @@ SPDX-License-Identifier: EUPL-1.2
                             </td>
                             <td>
                                 <button
-                                    class="btn xm-link btn-outline-secondary"
+                                    class="xm-btn xm-link xm-btn-secondary"
                                     [disabled]="!isAllowedToGrade(review)"
                                     (click)="showFeedbackEditor(review)"
                                 >
@@ -191,7 +191,7 @@ SPDX-License-Identifier: EUPL-1.2
     <!-- Buttons -->
     <div class="speed-review-actions">
         <div class="speed-review-csv">
-            <button type="button" class="btn btn-link" (click)="importGrades()">
+            <button type="button" class="xm-btn xm-btn-link" (click)="importGrades()">
                 {{ 'i18n_import_grades_from_csv' | translate }}
             </button>
             <sup
@@ -204,7 +204,7 @@ SPDX-License-Identifier: EUPL-1.2
         </div>
 
         <div class="speed-review-csv">
-            <button type="button" class="btn btn-link" (click)="createGradingTemplate()">
+            <button type="button" class="xm-btn xm-btn-link" (click)="createGradingTemplate()">
                 {{ 'i18n_create_grading_template' | translate }}
             </button>
             <sup
@@ -216,10 +216,10 @@ SPDX-License-Identifier: EUPL-1.2
             </sup>
         </div>
         <div class="speed-review-buttons">
-            <a class="btn btn-outline-secondary" [routerLink]="['/staff/exams/', examId(), '5']">
+            <a class="xm-btn xm-btn-secondary" [routerLink]="['/staff/exams/', examId(), '5']">
                 {{ 'i18n_button_return' | translate }}
             </a>
-            <button class="btn btn-success" [disabled]="!hasModifications()" (click)="gradeExams()">
+            <button class="xm-btn xm-btn-primary" [disabled]="!hasModifications()" (click)="gradeExams()">
                 {{ 'i18n_grade_exams' | translate }}
             </button>
         </div>

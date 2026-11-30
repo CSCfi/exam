@@ -98,7 +98,7 @@ SPDX-License-Identifier: EUPL-1.2
         ></textarea>
     </div>
     <div>
-        <button class="btn btn-success" [disabled]="!exam().assessmentInfo" (click)="saveAssessmentInfo()">
+        <button class="xm-btn xm-btn-primary" [disabled]="!exam().assessmentInfo" (click)="saveAssessmentInfo()">
             {{ 'i18n_save' | translate }}
         </button>
     </div>
@@ -124,7 +124,7 @@ SPDX-License-Identifier: EUPL-1.2
         ></textarea>
     </div>
     <div>
-        <button class="btn btn-success" (click)="sendEmailMessage()">
+        <button class="xm-btn xm-btn-primary" (click)="sendEmailMessage()">
             {{ 'i18n_send' | translate }}
         </button>
     </div>
@@ -151,7 +151,7 @@ SPDX-License-Identifier: EUPL-1.2
         <div class="info-wide">
             <button
                 type="button"
-                class="btn btn-link"
+                class="xm-btn xm-btn-link"
                 (click)="downloadFeedbackAttachment()"
                 [ariaLabel]="'i18n_download_attachment' | translate"
             >

@@ -9,7 +9,12 @@ SPDX-License-Identifier: EUPL-1.2
     <form class="xm-stack xm-gap-2 indented">
         <label for="new-accessibility-name" class="form-label">{{ 'i18n_name' | translate }}</label>
         <input type="text" id="new-accessibility-name" class="form-control" [formField]="newItemForm.name" />
-        <button type="button" [disabled]="newItemForm.name().invalid()" (click)="add()" class="btn btn-primary create">
+        <button
+            type="button"
+            [disabled]="newItemForm.name().invalid()"
+            (click)="add()"
+            class="xm-btn xm-btn-primary create"
+        >
             {{ 'i18n_create_new' | translate }}
         </button>
     </form>

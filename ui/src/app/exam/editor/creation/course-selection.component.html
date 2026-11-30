@@ -66,11 +66,11 @@ SPDX-License-Identifier: EUPL-1.2
             }
         </div>
         <div class="editor-actions">
-            <button class="btn btn-outline-secondary" (click)="cancelNewExam()" [hidden]="exam()?.state !== 'DRAFT'">
+            <button class="xm-btn xm-btn-secondary" (click)="cancelNewExam()" [hidden]="exam()?.state !== 'DRAFT'">
                 {{ 'i18n_button_cancel' | translate }}
             </button>
             <button
-                class="btn btn-success"
+                class="xm-btn xm-btn-primary"
                 [disabled]="!exam()?.course || !exam()?.name || (exam()?.examLanguages?.length ?? 0) < 1"
                 (click)="continueToExam()"
             >

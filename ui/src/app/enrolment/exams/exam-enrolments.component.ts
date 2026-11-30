@@ -17,7 +17,7 @@ import { EnrolmentDetailsComponent } from './exam-enrolment-details.component';
     template: `
         <div class="xm-stack">
             @if (exam()?.noTrialsLeft) {
-                <div class="alert-danger">
+                <div class="xm-text-danger">
                     <h1>{{ 'i18n_no_trials_left' | translate }}</h1>
                 </div>
             }

@@ -60,10 +60,10 @@ import { ToastService } from 'src/app/shared/toast/toast.service';
             </form>
         </div>
         <div class="modal-footer">
-            <button class="btn btn-outline-secondary" (click)="cancel()">
+            <button class="xm-btn xm-btn-secondary" (click)="cancel()">
                 {{ 'i18n_button_cancel' | translate }}
             </button>
-            <button class="btn btn-success" [disabled]="descriptionForm.description().invalid()" (click)="ok()">
+            <button class="xm-btn xm-btn-primary" [disabled]="descriptionForm.description().invalid()" (click)="ok()">
                 {{ 'i18n_button_save' | translate }}
             </button>
         </div>

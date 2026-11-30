@@ -26,13 +26,13 @@ import { ToastService } from 'src/app/shared/toast/toast.service';
                     [inputFormatter]="nameFormatter"
                     [resultFormatter]="nameFormatter"
                 />
-                <button class="btn btn-success" (click)="addTagForSelected()">
+                <button class="xm-btn xm-btn-primary" (click)="addTagForSelected()">
                     {{ 'i18n_add' | translate }}
                 </button>
             </div>
         </div>
         <div class="modal-footer">
-            <button class="btn btn-secondary" (click)="close()" autofocus>
+            <button class="xm-btn xm-btn-secondary" (click)="close()" autofocus>
                 {{ 'i18n_close' | translate }}
             </button>
         </div>

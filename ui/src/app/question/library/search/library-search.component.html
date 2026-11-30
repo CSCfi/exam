@@ -62,7 +62,11 @@ SPDX-License-Identifier: EUPL-1.2
 @if (getFilters().length > 0) {
     <div class="xm-cluster xm-gap-1 search-filters">
         @for (filter of getFilters(); track filter) {
-            <span class="badge text-bg-secondary" (click)="applyFilter(filter)" title="{{ 'i18n_remove' | translate }}">
+            <span
+                class="xm-badge xm-badge-neutral"
+                (click)="applyFilter(filter)"
+                title="{{ 'i18n_remove' | translate }}"
+            >
                 {{ filter.name }}
             </span>
         }

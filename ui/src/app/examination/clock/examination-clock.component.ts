@@ -30,7 +30,7 @@ import { Subject, filter, interval, map, startWith, switchMap, take, timer } fro
             </div>
             <button
                 (click)="toggleShowRemainingTime()"
-                class="btn btn-sm btn-success flex-shrink-0"
+                class="xm-btn xm-btn-sm xm-btn-primary flex-shrink-0"
                 [title]="'i18n_show_hide_clock' | translate"
                 [attr.aria-label]="'i18n_show_hide_clock' | translate"
             >

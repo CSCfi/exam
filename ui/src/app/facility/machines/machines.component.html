@@ -21,7 +21,7 @@ SPDX-License-Identifier: EUPL-1.2
                 popoverTitle="{{ 'i18n_instructions' | translate }}"
                 ngbPopover="{{ 'i18n_status_machine_available' | translate }}"
             >
-                <span class="badge bg-success">
+                <span class="xm-badge xm-badge-success">
                     {{ room().examMachines.length - countMachineAlerts() - countMachineNotices() }}
                 </span>
             </span>
@@ -30,7 +30,7 @@ SPDX-License-Identifier: EUPL-1.2
                 popoverTitle="{{ 'i18n_instructions' | translate }}"
                 ngbPopover="{{ 'i18n_status_inservice' | translate }}"
             >
-                <span class="badge bg-danger">
+                <span class="xm-badge xm-badge-danger">
                     {{ countMachineAlerts() }}
                 </span>
             </span>

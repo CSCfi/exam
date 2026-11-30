@@ -37,12 +37,16 @@ SPDX-License-Identifier: EUPL-1.2
             </p>
             <div>
                 @if (!exam().autoEvaluationConfig) {
-                    <button class="btn btn-success" name="enableAutoEvaluation" (click)="toggleEnabled()">
+                    <button class="xm-btn xm-btn-primary" name="enableAutoEvaluation" (click)="toggleEnabled()">
                         {{ 'i18n_use' | translate }}
                     </button>
                 }
                 @if (exam().autoEvaluationConfig) {
-                    <button class="btn btn-outline-danger" name="disableAutoEvaluation" (click)="toggleEnabled()">
+                    <button
+                        class="xm-btn xm-btn-danger xm-btn-outline"
+                        name="disableAutoEvaluation"
+                        (click)="toggleEnabled()"
+                    >
                         {{ 'i18n_do_not_use' | translate }}
                     </button>
                 }
@@ -59,7 +63,7 @@ SPDX-License-Identifier: EUPL-1.2
         (ngSubmit)="save()"
     >
         @if (form.get('gradeEvaluations')?.hasError('nonUniqueValue')) {
-            <div class="alert alert-danger">
+            <div class="xm-alert xm-alert-danger">
                 {{ 'i18n_autoevaluation_percentages_not_unique' | translate }}
             </div>
         }
@@ -116,7 +120,7 @@ SPDX-License-Identifier: EUPL-1.2
             {{ 'i18n_autoevaluation_release_type' | translate }}:
             <div ngbDropdown #releaseTypeDropdown="ngbDropdown">
                 <button
-                    class="btn btn-outline-dark"
+                    class="xm-btn xm-btn-secondary"
                     [disabled]="!exam().autoEvaluationConfig"
                     type="button"
                     ngbDropdownToggle

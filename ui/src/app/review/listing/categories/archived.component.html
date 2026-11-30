@@ -34,7 +34,7 @@ SPDX-License-Identifier: EUPL-1.2
                 <thead>
                     <tr>
                         <th class="dropdown" ngbDropdown>
-                            <button class="btn btn-sm btn-outline-secondary" ngbDropdownToggle>
+                            <button class="xm-btn xm-btn-sm xm-btn-secondary" ngbDropdownToggle>
                                 <i class="bi-square"></i>
                             </button>
                             <ul ngbDropdownMenu role="menu">
@@ -215,7 +215,7 @@ SPDX-License-Identifier: EUPL-1.2
         <!-- Buttons -->
         @if (!collaborative()) {
             <div class="category-actions">
-                <button class="btn btn-sm btn-outline-primary" (click)="printSelected()">
+                <button class="xm-btn xm-btn-sm xm-btn-primary xm-btn-outline" (click)="printSelected()">
                     {{ 'i18n_print_selected_to_excel' | translate }}
                 </button>
             </div>

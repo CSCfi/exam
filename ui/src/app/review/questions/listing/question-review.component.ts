@@ -56,7 +56,7 @@ import { RichTextDirective } from 'src/app/shared/rich-text/rich-text.directive'
             @if (review().question.defaultAnswerInstructions) {
                 <button
                     type="button"
-                    class="btn btn-link p-0"
+                    class="xm-btn xm-btn-link p-0"
                     (click)="toggleExpanded()"
                     [ariaExpanded]="!!review().expanded"
                     [ariaLabel]="'i18n_instructions' | translate"

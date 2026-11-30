@@ -6,7 +6,7 @@ SPDX-License-Identifier: EUPL-1.2
 
 <div class="xm-study-item-container">
     @if (answer().question.question !== answer().question.parent?.question) {
-        <div class="alert alert-warning question-differs" role="alert">
+        <div class="xm-alert xm-alert-warning question-differs" role="alert">
             <i class="bi-exclamation-triangle"></i>&nbsp;{{ 'i18n_question_differs' | translate }}
         </div>
     }
@@ -23,7 +23,7 @@ SPDX-License-Identifier: EUPL-1.2
             </a>
             <button
                 type="button"
-                class="btn btn-link ms-1"
+                class="xm-btn xm-btn-link ms-1"
                 (click)="toggleExpanded()"
                 [ariaExpanded]="!!answer().expanded"
                 [ariaLabel]="'i18n_exam_answer' | translate"
@@ -47,7 +47,7 @@ SPDX-License-Identifier: EUPL-1.2
                 <div>
                     <button
                         type="button"
-                        class="btn btn-link px-0"
+                        class="xm-btn xm-btn-link px-0"
                         (click)="downloadAttachment()"
                         [ariaLabel]="'i18n_download_attachment' | translate"
                     >
@@ -89,7 +89,7 @@ SPDX-License-Identifier: EUPL-1.2
                         [ariaLabel]="'i18n_word_points' | translate"
                     />
                     @if (!isPointsScoreValid()) {
-                        <small class="alert-danger">
+                        <small class="xm-text-danger">
                             <i class="bi-exclamation-circle"></i>&nbsp;{{ 'i18n_error_score_input' | translate }}
                         </small>
                     }
@@ -121,7 +121,7 @@ SPDX-License-Identifier: EUPL-1.2
                         {{ action() | translate }}
                     </label>
                     @if (editable() && isAssessed() && answer().selected) {
-                        <button type="button" class="btn btn-success btn-sm ms-2" (click)="saveScore()">
+                        <button type="button" class="xm-btn xm-btn-primary xm-btn-sm ms-2" (click)="saveScore()">
                             {{ 'i18n_move_individual' | translate }}
                         </button>
                     }

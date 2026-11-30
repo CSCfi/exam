@@ -26,7 +26,7 @@ SPDX-License-Identifier: EUPL-1.2
                     {{ ed.date | date: 'dd.MM.yyyy' }}
                     <!-- Remove button -->
                     <button
-                        class="btn btn-danger btn-sm"
+                        class="xm-btn xm-btn-danger xm-btn-sm"
                         (click)="removeExaminationDate(ed)"
                         [ariaLabel]="ed.date | date: 'dd.MM.yyyy'"
                     >
@@ -88,7 +88,7 @@ SPDX-License-Identifier: EUPL-1.2
         <div class="xm-cluster">
             @for (duration of examDurations(); track duration) {
                 <button
-                    class="btn selection-button-narrow"
+                    class="xm-btn selection-button-narrow"
                     [class.btn-primary]="exam().duration === duration"
                     (click)="setExamDuration(0, duration)"
                     [disabled]="!isAdmin && exam().hasEnrolmentsInEffect"
@@ -97,7 +97,7 @@ SPDX-License-Identifier: EUPL-1.2
                 </button>
             }
             @if (exam().implementation === 'WHATEVER' || exam().implementation === 'CLIENT_AUTH') {
-                <button class="btn btn-success" (click)="openCustomTimeEditor()">
+                <button class="xm-btn xm-btn-primary" (click)="openCustomTimeEditor()">
                     {{ 'i18n_custom' | translate }} {{ ('i18n_exam_time' | translate).toLowerCase() }}
                 </button>
             }
@@ -128,7 +128,7 @@ SPDX-License-Identifier: EUPL-1.2
             @if (exam().executionType.type === 'PUBLIC') {
                 @for (x of range(1, 5); track x) {
                     <button
-                        class="btn selection-button-narrow"
+                        class="xm-btn selection-button-narrow"
                         [class.btn-primary]="exam().trialCount === x"
                         (click)="setTrialCount(x)"
                     >
@@ -136,7 +136,7 @@ SPDX-License-Identifier: EUPL-1.2
                     </button>
                 }
                 <button
-                    class="btn selection-button-narrow"
+                    class="xm-btn selection-button-narrow"
                     [class.btn-primary]="exam().trialCount === null"
                     (click)="setTrialCount(null)"
                 >
@@ -145,7 +145,7 @@ SPDX-License-Identifier: EUPL-1.2
             }
             @if (exam().executionType.type === 'PRIVATE') {
                 <button
-                    class="btn selection-button-narrow"
+                    class="xm-btn selection-button-narrow"
                     [class.btn-primary]="exam().trialCount === null"
                     [disabled]="true"
                 >
@@ -184,11 +184,11 @@ SPDX-License-Identifier: EUPL-1.2
 
     <!-- Buttons -->
     <div class="editor-actions">
-        <button class="btn btn-outline-secondary" (click)="previewExam(4)">
+        <button class="xm-btn xm-btn-secondary" (click)="previewExam(4)">
             {{ 'i18n_preview' | translate }}
         </button>
-        <button class="btn btn-success" (click)="updateExam()">{{ 'i18n_save' | translate }}</button>
-        <button class="btn btn-success" [hidden]="exam().state === 'PUBLISHED'" (click)="saveAndPublishExam()">
+        <button class="xm-btn xm-btn-primary" (click)="updateExam()">{{ 'i18n_save' | translate }}</button>
+        <button class="xm-btn xm-btn-primary" [hidden]="exam().state === 'PUBLISHED'" (click)="saveAndPublishExam()">
             @if (!isDraftCollaborativeExam()) {
                 <span>{{ 'i18n_save_and_publish' | translate }}</span>
             } @else {
@@ -196,7 +196,7 @@ SPDX-License-Identifier: EUPL-1.2
             }
         </button>
         <button
-            class="btn btn-outline-danger"
+            class="xm-btn xm-btn-danger xm-btn-outline"
             [hidden]="exam().state !== 'PUBLISHED' || exam().executionType.type !== 'PUBLIC' || collaborative()"
             (click)="unpublishExam()"
         >
@@ -204,7 +204,7 @@ SPDX-License-Identifier: EUPL-1.2
         </button>
     </div>
     <div class="editor-footer">
-        <button class="btn btn-outline-secondary" (click)="previousTab()">
+        <button class="xm-btn xm-btn-secondary" (click)="previousTab()">
             &#171; {{ 'i18n_exam_assessment_settings' | translate }}
         </button>
     </div>

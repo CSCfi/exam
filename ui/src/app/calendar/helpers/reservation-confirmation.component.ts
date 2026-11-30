@@ -66,14 +66,14 @@ export type CalendarReservationChoice = {
                 <button
                     type="button"
                     [disabled]="!reservation() || confirming()"
-                    class="btn btn-lg btn-success important-clear-focus reservation-confirm-btn"
+                    class="xm-btn xm-btn-lg xm-btn-primary important-clear-focus reservation-confirm-btn"
                     (click)="confirmClick.emit()"
                 >
                     {{ 'i18n_student_confirm_reservation' | translate }}
                 </button>
                 <button
                     type="button"
-                    class="btn btn-lg btn-outline-secondary reservation-confirm-btn"
+                    class="xm-btn xm-btn-lg xm-btn-secondary reservation-confirm-btn"
                     (click)="cancelClick.emit()"
                 >
                     {{ 'i18n_button_cancel' | translate }}

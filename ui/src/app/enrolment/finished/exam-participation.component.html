@@ -33,7 +33,7 @@ SPDX-License-Identifier: EUPL-1.2
     @if (reviewedExam()) {
         <button
             type="button"
-            class="btn btn-link btn-sm xm-text-muted text-decoration-none p-0 exam-feedback-toggle"
+            class="xm-btn xm-btn-link xm-btn-sm xm-text-muted text-decoration-none p-0 exam-feedback-toggle"
             (click)="toggleEvaluation()"
             (ngEnter)="toggleEvaluation()"
             [attr.aria-expanded]="showEvaluation()"

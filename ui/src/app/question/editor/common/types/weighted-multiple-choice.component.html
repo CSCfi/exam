@@ -86,7 +86,7 @@ SPDX-License-Identifier: EUPL-1.2
                         />
                     </div>
                     <button
-                        class="question-option-trash pointer btn btn-link"
+                        class="question-option-trash pointer xm-btn xm-btn-link"
                         [disabled]="!allowOptionRemoval() || lotteryOn()"
                         (click)="removeOption(i)"
                         [title]="getRemoveTooltip(i)"
@@ -104,7 +104,7 @@ SPDX-License-Identifier: EUPL-1.2
     </div>
 
     <div>
-        <button type="button" (click)="addNewOption()" class="btn btn-link">
+        <button type="button" (click)="addNewOption()" class="xm-btn xm-btn-link">
             <i class="bi-plus" aria-hidden="true"></i>
             {{ 'i18n_question_add_new_option' | translate }}
         </button>
