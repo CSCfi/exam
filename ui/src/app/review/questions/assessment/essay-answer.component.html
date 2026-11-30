@@ -82,7 +82,7 @@ SPDX-License-Identifier: EUPL-1.2
                     <input
                         type="number"
                         lang="en"
-                        class="form-control"
+                        class="xm-input"
                         [formField]="pointsForm.score"
                         size="5"
                         onclick="this.focus()"
@@ -97,7 +97,7 @@ SPDX-License-Identifier: EUPL-1.2
             }
             @if (answer().evaluationType === 'Selection') {
                 <select
-                    class="form-select"
+                    class="xm-select"
                     [(ngModel)]="answer().essayAnswer.temporaryScore"
                     [disabled]="!editable()"
                     [ariaLabel]="'i18n_word_points' | translate"

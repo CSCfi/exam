@@ -32,13 +32,13 @@ import { TranslateModule } from '@ngx-translate/core';
                 </div>
                 <div class="password-row">
                     <div>
-                        <label for="password" class="form-label visually-hidden">
+                        <label for="password" class="xm-label visually-hidden">
                             {{ 'i18n_password' | translate }}
                         </label>
                         <input
                             #passwordInput
                             type="password"
-                            class="form-control"
+                            class="xm-input"
                             id="password"
                             autocomplete="current-password"
                             [formField]="passwordForm.password"
@@ -51,11 +51,11 @@ import { TranslateModule } from '@ngx-translate/core';
                             [ariaInvalid]="passwordForm.password().invalid() && passwordForm.password().touched()"
                             placeholder="{{ 'i18n_enter_password' | translate }}"
                         />
-                        <div id="password-help" class="form-text visually-hidden">
+                        <div id="password-help" class="xm-hint visually-hidden">
                             {{ 'i18n_enter_password' | translate }}
                         </div>
                         @if (passwordForm.password().invalid() && passwordForm.password().touched()) {
-                            <div id="password-error" class="invalid-feedback" role="alert" aria-live="polite">
+                            <div id="password-error" class="xm-field-error" role="alert" aria-live="polite">
                                 {{ 'i18n_password_required' | translate }}
                             </div>
                         }

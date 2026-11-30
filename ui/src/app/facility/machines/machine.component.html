@@ -12,33 +12,33 @@ SPDX-License-Identifier: EUPL-1.2
     <form class="xm-stack xm-gap-2">
         <div class="field-row">
             <div>
-                <label for="machineName" class="form-label">
+                <label for="machineName" class="xm-label">
                     {{ 'i18n_machine_name' | translate }}
                 </label>
-                <input id="machineName" type="text" class="form-control" [formField]="machineForm.name" autofocus />
+                <input id="machineName" type="text" class="xm-input" [formField]="machineForm.name" autofocus />
             </div>
         </div>
         <!-- Other indentifier & Surveillance camera information -->
         <div class="field-row">
             <div>
-                <label for="machineOtherIdentifier" class="form-label">{{
+                <label for="machineOtherIdentifier" class="xm-label">{{
                     'i18n_machine_other_identifier' | translate
                 }}</label>
                 <input
                     id="machineOtherIdentifier"
                     type="text"
-                    class="form-control"
+                    class="xm-input"
                     [formField]="machineForm.otherIdentifier"
                 />
             </div>
             <div>
-                <label for="machineSurveillanceCamera" class="form-label">{{
+                <label for="machineSurveillanceCamera" class="xm-label">{{
                     'i18n_machine_surveillance_camera' | translate
                 }}</label>
                 <input
                     id="machineSurveillanceCamera"
                     type="text"
-                    class="form-control"
+                    class="xm-input"
                     [formField]="machineForm.surveillanceCamera"
                 />
             </div>
@@ -47,19 +47,19 @@ SPDX-License-Identifier: EUPL-1.2
         <div class="field-row">
             <!-- Video recordings URL -->
             <div>
-                <label for="machineVideoRecordings" class="form-label">{{
+                <label for="machineVideoRecordings" class="xm-label">{{
                     'i18n_machine_video_recordings' | translate
                 }}</label>
                 <input
                     id="machineVideoRecordings"
                     type="text"
-                    class="form-control"
+                    class="xm-input"
                     [formField]="machineForm.videoRecordings"
                 />
             </div>
             <div>
-                <label for="machineIpAddress" class="form-label">{{ 'i18n_machine_ip_address' | translate }}</label>
-                <input id="machineIpAddress" type="text" class="form-control" [formField]="machineForm.ipAddress" />
+                <label for="machineIpAddress" class="xm-label">{{ 'i18n_machine_ip_address' | translate }}</label>
+                <input id="machineIpAddress" type="text" class="xm-input" [formField]="machineForm.ipAddress" />
             </div>
         </div>
         <!--Software-->
@@ -81,24 +81,24 @@ SPDX-License-Identifier: EUPL-1.2
         </div>
         <!-- Service status -->
         <div class="spaced">
-            <div class="form-check">
+            <div class="xm-check">
                 <input
                     id="outOfService"
                     type="checkbox"
-                    class="form-check-input"
+                    class="xm-check-input"
                     [formField]="machineForm.outOfService"
                     (change)="setReason()"
                     [attr.aria-checked]="machineForm.outOfService().value()"
                 />
-                <label class="form-check-label" for="outOfService">
+                <label class="xm-check-label" for="outOfService">
                     {{ 'i18n_out_of_service' | translate }}
                 </label>
             </div>
         </div>
         <div class="field-row">
             <div>
-                <label for="statusComment" class="form-label">{{ 'i18n_reason' | translate }}</label>
-                <textarea id="statusComment" class="form-control" [formField]="machineForm.statusComment"> </textarea>
+                <label for="statusComment" class="xm-label">{{ 'i18n_reason' | translate }}</label>
+                <textarea id="statusComment" class="xm-input" [formField]="machineForm.statusComment"> </textarea>
             </div>
         </div>
         <div class="machine-save">

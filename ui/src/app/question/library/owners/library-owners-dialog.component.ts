@@ -19,9 +19,9 @@ import { UserService } from 'src/app/shared/user/user.service';
             <h1 class="xm-modal-title">{{ 'i18n_add_question_owner' | translate }}</h1>
         </div>
         <div class="modal-body">
-            <div class="input-group">
+            <div class="xm-input-group">
                 <input
-                    class="form-control"
+                    class="xm-input"
                     [ngbTypeahead]="listTeachers$"
                     (selectItem)="setQuestionOwner($event)"
                     [inputFormatter]="nameFormatter"

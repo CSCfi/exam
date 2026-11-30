@@ -30,8 +30,8 @@ import { ToastService } from 'src/app/shared/toast/toast.service';
         <div class="modal-body">
             <form class="xm-stack xm-gap-2">
                 <div>
-                    <label for="description" class="form-label">{{ 'i18n_description' | translate }}:</label>
-                    <input class="form-control" id="description" [formField]="descriptionForm.description" />
+                    <label for="description" class="xm-label">{{ 'i18n_description' | translate }}:</label>
+                    <input class="xm-input" id="description" [formField]="descriptionForm.description" />
                 </div>
                 <div class="dates">
                     <div>

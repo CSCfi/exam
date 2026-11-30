@@ -20,10 +20,10 @@ import { ToastService } from 'src/app/shared/toast/toast.service';
     selector: 'xm-exam-participant-selector',
     template: `
         <div class="xm-stack xm-gap-2">
-            <div class="input-group editor-field">
+            <div class="xm-input-group editor-field">
                 <input
                     type="text"
-                    class="form-control"
+                    class="xm-input"
                     placeholder="{{ 'i18n_write_participant_name' | translate }}"
                     [(ngModel)]="participantName"
                     [ngbTypeahead]="listStudents$"
@@ -31,11 +31,7 @@ import { ToastService } from 'src/app/shared/toast/toast.service';
                     [resultFormatter]="nameFormat"
                     (selectItem)="setExamParticipant($event)"
                 />
-                <button
-                    [disabled]="!newParticipantData().id"
-                    (click)="addParticipant()"
-                    class="input-group-text xm-btn xm-btn-primary"
-                >
+                <button [disabled]="!newParticipantData().id" (click)="addParticipant()" class="xm-btn xm-btn-primary">
                     {{ 'i18n_add' | translate }}
                 </button>
             </div>

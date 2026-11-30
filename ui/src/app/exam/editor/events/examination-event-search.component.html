@@ -30,11 +30,11 @@ SPDX-License-Identifier: EUPL-1.2
                     (updated)="endDateChanged($event)"
                 ></xm-date-picker>
             </div>
-            <div class="input-group">
+            <div class="xm-input-group">
                 <input
                     [value]="filterText()"
                     (input)="onFilterInput($event)"
-                    class="form-control"
+                    class="xm-input"
                     [ariaLabel]="'i18n_search' | translate"
                     placeholder="{{ 'i18n_search' | translate }}"
                     ngbPopover="{{ 'i18n_maturity_search_description' | translate }}"
@@ -42,13 +42,13 @@ SPDX-License-Identifier: EUPL-1.2
                     triggers="mouseenter:mouseleave"
                 />
 
-                <div class="input-group-append bi-search search-append"></div>
+                <div class="bi-search search-append"></div>
             </div>
         </div>
 
         @if (events().length > 0) {
-            <div class="table-responsive">
-                <table class="table table-striped xm-data-table">
+            <div class="xm-table-scroll">
+                <table class="xm-table xm-table-striped xm-data-table">
                     <thead>
                         <tr>
                             <th class="with-top">

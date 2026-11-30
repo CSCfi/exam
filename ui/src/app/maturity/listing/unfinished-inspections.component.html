@@ -24,20 +24,20 @@ SPDX-License-Identifier: EUPL-1.2
 }
 <div [ngbCollapse]="hideItems()" [hidden]="inspections().length === 0">
     <div class="filters">
-        <div class="input-group">
+        <div class="xm-input-group">
             <input
                 [value]="filterText"
                 (input)="onFilterInput($event)"
-                class="form-control"
+                class="xm-input"
                 placeholder="{{ 'i18n_search' | translate }}"
                 ngbPopover="{{ 'i18n_maturity_search_description' | translate }}"
                 popoverTitle="{{ 'i18n_instructions' | translate }}"
             />
-            <div class="input-group-append bi-search search-append"></div>
+            <div class="bi-search search-append"></div>
         </div>
     </div>
-    <div class="table-responsive">
-        <table class="table table-striped xm-data-table" [hidden]="hideItems()">
+    <div class="xm-table-scroll">
+        <table class="xm-table xm-table-striped xm-data-table" [hidden]="hideItems()">
             <thead>
                 <tr>
                     <th class="with-top">

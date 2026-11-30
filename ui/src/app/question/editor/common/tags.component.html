@@ -19,12 +19,12 @@ SPDX-License-Identifier: EUPL-1.2
 
         <!-- The field and the question's own tags after it -->
         <div class="xm-cluster">
-            <div class="input-group tag-input">
+            <div class="xm-input-group tag-input">
                 <input
                     id="newTag"
                     name="newTag"
                     maxlength="30"
-                    class="form-control"
+                    class="xm-input"
                     [value]="currentTagName"
                     (input)="onTagNameInput($event)"
                     [ngbTypeahead]="getTags$"
@@ -32,11 +32,7 @@ SPDX-License-Identifier: EUPL-1.2
                     [resultFormatter]="nameFormat"
                     [inputFormatter]="nameFormat"
                 />
-                <button
-                    class="input-group-text xm-btn xm-btn-primary"
-                    (click)="addTag()"
-                    [disabled]="!newTag || newTag.name.length < 2"
-                >
+                <button class="xm-btn xm-btn-primary" (click)="addTag()" [disabled]="!newTag || newTag.name.length < 2">
                     {{ 'i18n_add' | translate }}
                 </button>
             </div>

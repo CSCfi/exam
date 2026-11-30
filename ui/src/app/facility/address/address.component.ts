@@ -17,34 +17,30 @@ import { ToastService } from 'src/app/shared/toast/toast.service';
             <div class="field-row">
                 <div>
                     <div class="facility-info-text">{{ 'i18n_exam_room_address_street' | translate }}</div>
-                    <div class="input-group">
-                        <input type="text" class="form-control" [formField]="addressForm.street" />
-                        <span class="input-group-append">
-                            <span class="input-group-text">
-                                <i
-                                    class="bi-question-circle"
-                                    triggers="mouseenter:mouseleave"
-                                    ngbPopover="{{ 'i18n_exam_room_address_street' | translate }}"
-                                    popoverTitle="{{ 'i18n_instructions' | translate }}"
-                                ></i>
-                            </span>
+                    <div class="xm-input-group">
+                        <input type="text" class="xm-input" [formField]="addressForm.street" />
+                        <span class="xm-input-group-text">
+                            <i
+                                class="bi-question-circle"
+                                triggers="mouseenter:mouseleave"
+                                ngbPopover="{{ 'i18n_exam_room_address_street' | translate }}"
+                                popoverTitle="{{ 'i18n_instructions' | translate }}"
+                            ></i>
                         </span>
                     </div>
                 </div>
 
                 <div>
                     <div class="facility-info-text">{{ 'i18n_exam_room_address_zip' | translate }}</div>
-                    <div class="input-group">
-                        <input type="text" class="form-control" [formField]="addressForm.zip" />
-                        <span class="input-group-append">
-                            <span class="input-group-text">
-                                <i
-                                    class="bi-question-circle"
-                                    triggers="mouseenter:mouseleave"
-                                    ngbPopover="{{ 'i18n_exam_room_address_zip' | translate }}"
-                                    popoverTitle="{{ 'i18n_instructions' | translate }}"
-                                ></i>
-                            </span>
+                    <div class="xm-input-group">
+                        <input type="text" class="xm-input" [formField]="addressForm.zip" />
+                        <span class="xm-input-group-text">
+                            <i
+                                class="bi-question-circle"
+                                triggers="mouseenter:mouseleave"
+                                ngbPopover="{{ 'i18n_exam_room_address_zip' | translate }}"
+                                popoverTitle="{{ 'i18n_instructions' | translate }}"
+                            ></i>
                         </span>
                     </div>
                 </div>
@@ -52,17 +48,15 @@ import { ToastService } from 'src/app/shared/toast/toast.service';
             <div class="field-row">
                 <div>
                     <div class="facility-info-text">{{ 'i18n_exam_room_address_city' | translate }}</div>
-                    <div class="input-group">
-                        <input type="text" class="form-control" [formField]="addressForm.city" />
-                        <span class="input-group-append">
-                            <span class="input-group-text">
-                                <i
-                                    class="bi-question-circle"
-                                    popoverTitle="{{ 'i18n_instructions' | translate }}"
-                                    triggers="mouseenter:mouseleave"
-                                    ngbPopover="{{ 'i18n_exam_room_address_city' | translate }}"
-                                ></i>
-                            </span>
+                    <div class="xm-input-group">
+                        <input type="text" class="xm-input" [formField]="addressForm.city" />
+                        <span class="xm-input-group-text">
+                            <i
+                                class="bi-question-circle"
+                                popoverTitle="{{ 'i18n_instructions' | translate }}"
+                                triggers="mouseenter:mouseleave"
+                                ngbPopover="{{ 'i18n_exam_room_address_city' | translate }}"
+                            ></i>
                         </span>
                     </div>
                 </div>

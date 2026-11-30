@@ -22,12 +22,12 @@ SPDX-License-Identifier: EUPL-1.2
         </div>
         <div class="span-2">
             <label for="student-search" class="reservation-search-form-label">{{ 'i18n_student' | translate }}</label>
-            <div class="input-group">
+            <div class="xm-input-group">
                 <input
                     #studentInput
                     id="student-search"
                     type="text"
-                    class="form-control"
+                    class="xm-input"
                     [ngbTypeahead]="searchStudents$"
                     [resultFormatter]="nameFormatter"
                     [inputFormatter]="nameFormatter"
@@ -42,12 +42,12 @@ SPDX-License-Identifier: EUPL-1.2
         </div>
         <div class="span-3">
             <label for="exam-search" class="reservation-search-form-label">{{ 'i18n_exam' | translate }}</label>
-            <div class="input-group">
+            <div class="xm-input-group">
                 <input
                     #examInput
                     id="exam-search"
                     type="text"
-                    class="form-control"
+                    class="xm-input"
                     [ngbTypeahead]="searchExams$"
                     [resultFormatter]="nameFormatter"
                     [inputFormatter]="nameFormatter"
@@ -80,12 +80,12 @@ SPDX-License-Identifier: EUPL-1.2
                 <label for="owner-search" class="reservation-search-form-label">{{
                     'i18n_exam_owners' | translate
                 }}</label>
-                <div class="input-group">
+                <div class="xm-input-group">
                     <input
                         #ownerInput
                         id="owner-search"
                         type="text"
-                        class="form-control"
+                        class="xm-input"
                         [ngbTypeahead]="searchOwners$"
                         [resultFormatter]="nameFormatter"
                         [inputFormatter]="nameFormatter"

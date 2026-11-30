@@ -23,15 +23,15 @@ import { Option } from './select.model';
         </button>
         <div ngbDropdownMenu class="xm-scrollable-menu" role="menu" [attr.aria-labelledby]="buttonId()">
             @if (!noSearch()) {
-                <div class="input-group p-1">
+                <div class="xm-input-group p-1">
                     <input
                         type="text"
                         [value]="searchFilter()"
                         (input)="onSearchFilterInput($event)"
-                        class="form-control"
+                        class="xm-input"
                         placeholder="{{ placeholder() | translate }}"
                     />
-                    <div class="input-group-append bi-search search-append"></div>
+                    <div class="bi-search search-append"></div>
                 </div>
             }
             @if (allowClearing()) {

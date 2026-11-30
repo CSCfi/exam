@@ -18,7 +18,7 @@ import { TranslateModule } from '@ngx-translate/core';
             <textarea
                 id="enrolment-information"
                 rows="10"
-                class="form-control"
+                class="xm-input"
                 [value]="information"
                 (input)="information = $any($event.target).value"
             >

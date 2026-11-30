@@ -7,8 +7,8 @@ SPDX-License-Identifier: EUPL-1.2
 <h4>{{ 'i18n_softwares' | translate }}</h4>
 <div class="software-body">
     <form role="form">
-        <label for="new-software-name" class="form-label">{{ 'i18n_software_name' | translate }}</label>
-        <input type="text" id="new-software-name" class="form-control" [formField]="newSoftwareForm.name" />
+        <label for="new-software-name" class="xm-label">{{ 'i18n_software_name' | translate }}</label>
+        <input type="text" id="new-software-name" class="xm-input" [formField]="newSoftwareForm.name" />
         <button
             (click)="addSoftware()"
             [disabled]="newSoftwareForm.name().invalid()"
@@ -18,7 +18,7 @@ SPDX-License-Identifier: EUPL-1.2
             {{ 'i18n_create_new' | translate }}
         </button>
     </form>
-    <table class="table table-sm software-table">
+    <table class="xm-table xm-table-sm software-table">
         <thead>
             <tr>
                 <th scope="col">{{ 'i18n_name' | translate }}</th>
@@ -35,17 +35,17 @@ SPDX-License-Identifier: EUPL-1.2
                         </div>
                         @if (sw.showName) {
                             <form role="form">
-                                <div class="input-group">
+                                <div class="xm-input-group">
                                     <input
                                         type="text"
-                                        class="form-control input-sm"
+                                        class="xm-input input-sm"
                                         name="accessibility-name"
                                         [(ngModel)]="sw.name"
                                         autofocus
                                     />
                                     <button
                                         type="button"
-                                        class="input-group-text"
+                                        class="xm-input-group-text"
                                         (click)="toggleShowName(sw); updateSoftware(sw)"
                                     >
                                         {{ 'i18n_add' | translate }}

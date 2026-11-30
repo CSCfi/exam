@@ -106,7 +106,7 @@ SPDX-License-Identifier: EUPL-1.2
     </label>
     <textarea
         id="infoForRegistry"
-        class="form-control"
+        class="xm-input"
         [value]="exam().additionalInfo ?? ''"
         (input)="onAdditionalInfoInput($event)"
         rows="3"
@@ -129,7 +129,7 @@ SPDX-License-Identifier: EUPL-1.2
     </label>
     <textarea
         id="infoForStudent"
-        class="form-control"
+        class="xm-input"
         [value]="exam().assessmentInfo ?? ''"
         (input)="onAssessmentInfoInput($event)"
         rows="3"
@@ -147,7 +147,7 @@ SPDX-License-Identifier: EUPL-1.2
             <label for="examGrade" class="grading-title">
                 {{ 'i18n_exam_review_maturity_evaluation' | translate | uppercase }}
             </label>
-            <select id="examGrade" formControlName="grade" class="form-select" (change)="onGradeChange()">
+            <select id="examGrade" formControlName="grade" class="xm-select" (change)="onGradeChange()">
                 @for (grade of grades(); track grade) {
                     <option [ngValue]="grade">{{ grade.name }}</option>
                 }
@@ -158,7 +158,7 @@ SPDX-License-Identifier: EUPL-1.2
             <label for="creditType" class="grading-title">
                 {{ 'i18n_exam_choose_credit_type' | translate | uppercase }}
             </label>
-            <select id="creditType" formControlName="type" class="form-select" (change)="setCreditType()">
+            <select id="creditType" formControlName="type" class="xm-select" (change)="setCreditType()">
                 @for (type of creditTypes(); track type) {
                     <option [ngValue]="type">{{ type.name }}</option>
                 }
@@ -169,7 +169,7 @@ SPDX-License-Identifier: EUPL-1.2
             <label for="answerLanguage" class="grading-title">
                 {{ 'i18n_exam_record_language' | translate | uppercase }}
             </label>
-            <select id="answerLanguage" formControlName="language" class="form-select" (change)="setLanguage()">
+            <select id="answerLanguage" formControlName="language" class="xm-select" (change)="setLanguage()">
                 @for (lang of languages(); track lang) {
                     <option [ngValue]="lang">{{ lang.name }}</option>
                 }
@@ -185,7 +185,7 @@ SPDX-License-Identifier: EUPL-1.2
                 formControlName="customCredit"
                 type="number"
                 lang="en"
-                class="form-control"
+                class="xm-input"
                 maxlength="3"
             />
         </div>

@@ -28,10 +28,10 @@ import { ToastService } from 'src/app/shared/toast/toast.service';
             </span>
         }
         @if (inspection().user?.id === user().id) {
-            <div class="input-group-sm make-inline">
+            <div class="xm-input-group-sm make-inline">
                 <div class="make-inline">{{ inspection().user.firstName }} {{ inspection().user.lastName }}</div>
                 <div class="make-inline ps-2">
-                    <select class="form-select" [disabled]="disabled()" (change)="onReadyChangeEvent($event)">
+                    <select class="xm-select" [disabled]="disabled()" (change)="onReadyChangeEvent($event)">
                         @for (rs of reviewStatuses; track rs) {
                             <option [value]="rs.key" [selected]="rs.key === inspection().ready">
                                 {{ rs.label | translate }}

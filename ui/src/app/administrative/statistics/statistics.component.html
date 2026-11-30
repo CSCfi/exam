@@ -57,15 +57,15 @@ SPDX-License-Identifier: EUPL-1.2
                         {{ 'i18n_choose' | translate }}
                     </button>
                     <div ngbDropdownMenu role="menu" aria-labelledby="dropDownMenu1">
-                        <div role="presentation" class="input-group">
+                        <div role="presentation" class="xm-input-group">
                             <input
                                 [value]="departmentFilter"
                                 (input)="onDepartmentFilterInput($event)"
                                 type="text"
-                                class="form-control"
+                                class="xm-input"
                                 placeholder="{{ 'i18n_search' | translate }}"
                             />
-                            <div class="input-group-append bi-search search-append"></div>
+                            <div class="bi-search search-append"></div>
                         </div>
                         @for (department of filteredDepartments(); track department) {
                             <button

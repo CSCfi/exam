@@ -7,18 +7,18 @@ SPDX-License-Identifier: EUPL-1.2
 <div [formGroup]="essayForm" class="xm-stack">
     <div class="xm-form-row">
         <label for="wc">{{ 'i18n_essay_length_recommendation' | translate }}</label>
-        <div class="input-group">
+        <div class="xm-input-group">
             <input
                 id="wc"
                 name="wc"
                 type="number"
                 lang="en"
-                class="form-control xm-numeric-input"
+                class="xm-input xm-numeric-input"
                 formControlName="defaultExpectedWordCount"
                 [min]="1"
                 [max]="1000000"
             />
-            <span class="input-group-text" title="{{ 'i18n_average_word_length_finnish' | translate }}">
+            <span class="xm-input-group-text" title="{{ 'i18n_average_word_length_finnish' | translate }}">
                 {{ 'i18n_approximately' | translate }} {{ estimateCharacters() }}
                 {{ 'i18n_characters' | translate }}
             </span>
@@ -35,7 +35,7 @@ SPDX-License-Identifier: EUPL-1.2
         <select
             id="evaluationType"
             name="evaluationType"
-            class="form-select evaluation-type"
+            class="xm-select evaluation-type"
             formControlName="defaultEvaluationType"
             [required]="question().type === 'EssayQuestion'"
         >

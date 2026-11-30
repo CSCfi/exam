@@ -11,13 +11,13 @@ SPDX-License-Identifier: EUPL-1.2
         <div class="xm-cluster users-filters">
             <div>
                 <label for="user-search">{{ 'i18n_search_for_users' | translate }}</label>
-                <div class="input-group">
+                <div class="xm-input-group">
                     <input
                         id="user-search"
                         [value]="filterText"
                         (input)="onFilterInput($event)"
                         type="text"
-                        class="form-control"
+                        class="xm-input"
                         placeholder="{{ 'i18n_search' | translate }}"
                         [openDelay]="500"
                         [closeDelay]="500"
@@ -25,7 +25,7 @@ SPDX-License-Identifier: EUPL-1.2
                         popoverTitle="{{ 'i18n_instructions' | translate }}"
                         ngbPopover="{{ 'i18n_user_search_description' | translate }}"
                     />
-                    <div class="input-group-append bi-search search-append"></div>
+                    <div class="bi-search search-append"></div>
                 </div>
             </div>
             <div ngbDropdown>
@@ -88,8 +88,8 @@ SPDX-License-Identifier: EUPL-1.2
             <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
             {{ 'i18n_searching' | translate }}&hellip;
         </button>
-        <div class="table-responsive">
-            <table class="table table-striped table-bordered">
+        <div class="xm-table-scroll">
+            <table class="xm-table xm-table-striped xm-table-bordered">
                 <thead>
                     <tr>
                         <th>{{ 'i18n_lastname' | translate }}</th>

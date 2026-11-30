@@ -20,17 +20,17 @@ SPDX-License-Identifier: EUPL-1.2
     <div [ngbCollapse]="!view()!.toggle" [hidden]="view()!.items.length === 0">
         <div class="overflow-x-scroll">
             <div class="category-tools">
-                <div class="input-group category-search">
+                <div class="xm-input-group category-search">
                     <input
                         [value]="view()!.filter"
                         (input)="onFreeSearchFilterInput($event)"
-                        class="form-control"
+                        class="xm-input"
                         placeholder="{{ 'i18n_search' | translate }}"
                     />
-                    <i class="input-group-text bi-search"></i>
+                    <i class="xm-input-group-text bi-search"></i>
                 </div>
             </div>
-            <table class="table table-striped xm-data-table">
+            <table class="xm-table xm-table-striped xm-data-table">
                 <thead>
                     <tr>
                         <th class="dropdown" ngbDropdown>

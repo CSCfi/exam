@@ -86,7 +86,7 @@
 /* Long room names and codes without spaces wrap instead of widening the page */
 .room > h4,
 .panel-heading,
-.form-check-label {
+.xm-check-label {
     overflow-wrap: anywhere;
 }
 /* Panel title on the left, summary and expand chevron on the right */

@@ -18,9 +18,9 @@ import { ToastService } from 'src/app/shared/toast/toast.service';
             <h1 class="xm-modal-title">{{ 'i18n_tag_questions' | translate }}</h1>
         </div>
         <div class="modal-body">
-            <div class="input-group tag-input">
+            <div class="xm-input-group tag-input">
                 <input
-                    class="form-control"
+                    class="xm-input"
                     [ngbTypeahead]="listTags$"
                     (selectItem)="setQuestionTag($event)"
                     [inputFormatter]="nameFormatter"

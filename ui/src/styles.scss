@@ -5,7 +5,7 @@
  */
 
 /* You can add global styles to this file, and also import other style files */
-@use 'bootstrap/scss/bootstrap';
+@use './app/shared/bootstrap.scss';
 @use 'bootstrap-icons/font/bootstrap-icons.css';
 @use 'ckeditor5/dist/ckeditor5-content.css';
 @use 'highlight.js/styles/github.css';
@@ -39,11 +39,10 @@ html {
 /* Minimum type sizes. Bootstrap sizes these in em, so they shrink again for every nesting
    level inside an already-reduced container (small text inside .small inside a de-emphasised
    row compounds down fast). max() keeps the intended "smaller than my context" behaviour
-   where there is room for it, but never renders below the floor. The badge has its own floor
-   (shared/components.scss). */
+   where there is room for it, but never renders below the floor. The badge and the form hint
+   have their own floors (shared/components.scss). */
 small,
-.small,
-.form-text {
+.small {
     font-size: max(0.875em, 0.8125rem);
 }
 :focus:not(:focus-visible) {
@@ -181,7 +180,7 @@ textarea.ng-invalid {
 /* Generic table styling */
 /* The wide listings (language inspections, review categories, question library) run to 9-12
    columns, and in those the uppercase header row rather than the data sets the table width,
-   so the headers are allowed to wrap to keep them inside their .table-responsive container. */
+   so the headers are allowed to wrap to keep them inside their .xm-table-scroll container. */
 .xm-data-table {
     font-size: var(--xm-font-size-sm);
     th {

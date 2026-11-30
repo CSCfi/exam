@@ -17,10 +17,10 @@ import { RoomService } from 'src/app/facility/rooms/room.service';
         </div>
         <form>
             <div class="offset-row">
-                <label class="col-form-label" for="hourOffset">{{ 'i18n_minutes_on_the_hour' | translate }}:</label>
+                <label class="xm-label-inline" for="hourOffset">{{ 'i18n_minutes_on_the_hour' | translate }}:</label>
                 <div>
                     <input
-                        class="form-control"
+                        class="xm-input"
                         id="hourOffset"
                         type="number"
                         lang="en"

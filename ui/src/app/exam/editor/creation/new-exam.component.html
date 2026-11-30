@@ -10,7 +10,7 @@ SPDX-License-Identifier: EUPL-1.2
     <div class="xm-stack">
         <div class="xm-stack new-exam-fields">
             <div>
-                <label class="form-label" for="execType">
+                <label class="xm-label" for="execType">
                     {{ 'i18n_new_exam_type' | translate }}
                     <sup
                         triggers="mouseenter:mouseleave"
@@ -20,7 +20,7 @@ SPDX-License-Identifier: EUPL-1.2
                         <img src="/assets/images/icon_tooltip.svg" alt="" />
                     </sup>
                 </label>
-                <select class="form-select" id="execType" (change)="onTypeChange($event)">
+                <select class="xm-select" id="execType" (change)="onTypeChange($event)">
                     <option value="">{{ 'i18n_choose' | translate }}</option>
                     @for (t of executionTypes(); track t) {
                         <option [value]="t.type" [selected]="t.type === type()?.type">
@@ -31,7 +31,7 @@ SPDX-License-Identifier: EUPL-1.2
             </div>
             @if ((homeExaminationSupported() || sebExaminationSupported()) && type() && type()?.type !== 'PRINTOUT') {
                 <div>
-                    <label class="form-label" for="examinationType"
+                    <label class="xm-label" for="examinationType"
                         >{{ 'i18n_examination_type' | translate }}
                         <sup
                             triggers="mouseenter:mouseleave"
@@ -42,7 +42,7 @@ SPDX-License-Identifier: EUPL-1.2
                         </sup>
                     </label>
                     <select
-                        class="form-select"
+                        class="xm-select"
                         id="examinationType"
                         [value]="examinationType()"
                         (change)="examinationType.set($any($event.target).value)"

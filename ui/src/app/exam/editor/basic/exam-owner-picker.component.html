@@ -14,18 +14,18 @@ SPDX-License-Identifier: EUPL-1.2
             ><img src="/assets/images/icon_tooltip.svg" alt=""
         /></sup>
     </label>
-    <div class="input-group editor-field">
+    <div class="xm-input-group editor-field">
         <input
             id="newOwner"
             type="text"
-            class="form-control w-50"
+            class="xm-input w-50"
             [(ngModel)]="ownerName"
             [ngbTypeahead]="listOwners$"
             [inputFormatter]="nameFormatter"
             [resultFormatter]="nameFormatter"
             (selectItem)="setExamOwner($event)"
         />
-        <button (click)="addExamOwner()" class="input-group-text xm-btn xm-btn-primary">
+        <button (click)="addExamOwner()" class="xm-btn xm-btn-primary">
             {{ 'i18n_add' | translate }}
         </button>
     </div>

@@ -22,14 +22,14 @@ SPDX-License-Identifier: EUPL-1.2
                 <button (click)="updateAgreement()" class="xm-btn xm-btn-primary">
                     {{ 'i18n_button_save' | translate }}
                 </button>
-                <div class="form-check">
+                <div class="xm-check">
                     <input
                         id="exclude-update"
-                        class="form-check-input"
+                        class="xm-check-input"
                         type="checkbox"
                         [(ngModel)]="minorAgreementUpdate"
                     />
-                    <label class="form-check-label" for="exclude-update">{{
+                    <label class="xm-check-label" for="exclude-update">{{
                         'i18n_minor_agreement_update' | translate
                     }}</label>
                 </div>
@@ -42,7 +42,7 @@ SPDX-License-Identifier: EUPL-1.2
                 <input
                     id="deadline"
                     name="deadline"
-                    class="form-control"
+                    class="xm-input"
                     type="number"
                     lang="en"
                     [min]="1"
@@ -65,7 +65,7 @@ SPDX-License-Identifier: EUPL-1.2
                 <input
                     id="reservationWindow"
                     name="reservationWindow"
-                    class="form-control"
+                    class="xm-input"
                     type="number"
                     lang="en"
                     [min]="1"

@@ -36,22 +36,20 @@ SPDX-License-Identifier: EUPL-1.2
                     </button>
                 </span>
                 <span [hidden]="showName()">
-                    <div class="input-group">
+                    <div class="xm-input-group">
                         <input
                             id="name_field"
                             type="text"
                             name="name"
-                            class="form-control input-lg"
+                            class="xm-input input-lg"
                             [value]="room()?.name ?? ''"
                             (input)="onRoomTextInput('name', $event)"
                             required
                             (blur)="toggleShowName()"
                         />
-                        <div class="input-group-append">
-                            <button type="button" class="xm-btn xm-btn-primary" (click)="toggleShowName()">
-                                <i class="bi-check"></i>
-                            </button>
-                        </div>
+                        <button type="button" class="xm-btn xm-btn-primary" (click)="toggleShowName()">
+                            <i class="bi-check"></i>
+                        </button>
                     </div>
                 </span>
             </div>
@@ -60,33 +58,29 @@ SPDX-License-Identifier: EUPL-1.2
                 <div class="field-row">
                     <div>
                         <div class="facility-info-text">{{ 'i18n_room_code' | translate }}</div>
-                        <div class="input-group">
-                            <input type="text" class="form-control" [formField]="roomDetailsForm.roomCode" />
-                            <span class="input-group-append">
-                                <span class="input-group-text">
-                                    <i
-                                        class="bi-question-circle"
-                                        triggers="mouseenter:mouseleave"
-                                        popoverTitle="{{ 'i18n_instructions' | translate }}"
-                                        ngbPopover="{{ 'i18n_exam_room_unique_code' | translate }}"
-                                    ></i>
-                                </span>
+                        <div class="xm-input-group">
+                            <input type="text" class="xm-input" [formField]="roomDetailsForm.roomCode" />
+                            <span class="xm-input-group-text">
+                                <i
+                                    class="bi-question-circle"
+                                    triggers="mouseenter:mouseleave"
+                                    popoverTitle="{{ 'i18n_instructions' | translate }}"
+                                    ngbPopover="{{ 'i18n_exam_room_unique_code' | translate }}"
+                                ></i>
                             </span>
                         </div>
                     </div>
                     <div>
                         <div class="facility-info-text">{{ 'i18n_room_building_name' | translate }}</div>
-                        <div class="input-group">
-                            <input type="text" class="form-control" [formField]="roomDetailsForm.buildingName" />
-                            <span class="input-group-append">
-                                <span class="input-group-text">
-                                    <i
-                                        class="bi-question-circle"
-                                        triggers="mouseenter:mouseleave"
-                                        popoverTitle="{{ 'i18n_instructions' | translate }}"
-                                        ngbPopover="{{ 'i18n_building_where_the_machine_is' | translate }}"
-                                    ></i>
-                                </span>
+                        <div class="xm-input-group">
+                            <input type="text" class="xm-input" [formField]="roomDetailsForm.buildingName" />
+                            <span class="xm-input-group-text">
+                                <i
+                                    class="bi-question-circle"
+                                    triggers="mouseenter:mouseleave"
+                                    popoverTitle="{{ 'i18n_instructions' | translate }}"
+                                    ngbPopover="{{ 'i18n_building_where_the_machine_is' | translate }}"
+                                ></i>
                             </span>
                         </div>
                     </div>
@@ -95,17 +89,15 @@ SPDX-License-Identifier: EUPL-1.2
                     <!-- Campus name -->
                     <div>
                         <div class="facility-info-text">{{ 'i18n_room_campus' | translate }}</div>
-                        <div class="input-group">
-                            <input type="text" class="form-control" [formField]="roomDetailsForm.campus" />
-                            <span class="input-group-append">
-                                <span class="input-group-text">
-                                    <i
-                                        class="bi-question-circle"
-                                        triggers="mouseenter:mouseleave"
-                                        popoverTitle="{{ 'i18n_instructions' | translate }}"
-                                        ngbPopover="{{ 'i18n_campus_where_room_is' | translate }}"
-                                    ></i>
-                                </span>
+                        <div class="xm-input-group">
+                            <input type="text" class="xm-input" [formField]="roomDetailsForm.campus" />
+                            <span class="xm-input-group-text">
+                                <i
+                                    class="bi-question-circle"
+                                    triggers="mouseenter:mouseleave"
+                                    popoverTitle="{{ 'i18n_instructions' | translate }}"
+                                    ngbPopover="{{ 'i18n_campus_where_room_is' | translate }}"
+                                ></i>
                             </span>
                         </div>
                     </div>
@@ -114,46 +106,42 @@ SPDX-License-Identifier: EUPL-1.2
                 <div class="field-row">
                     <div>
                         <div class="facility-info-text">{{ 'i18n_internal_password' | translate }}</div>
-                        <div class="input-group">
+                        <div class="xm-input-group">
                             <input
                                 [type]="internalPasswordInputType()"
-                                class="form-control"
+                                class="xm-input"
                                 [formField]="roomDetailsForm.internalPassword"
                             />
-                            <div class="input-group-append">
-                                <button
-                                    class="xm-btn xm-btn-primary"
-                                    type="button"
-                                    (click)="toggleInternalPasswordInputType()"
-                                >
-                                    <i
-                                        [class.bi-eye]="internalPasswordInputType() === 'text'"
-                                        [class.bi-eye-slash]="internalPasswordInputType() !== 'text'"
-                                    ></i>
-                                </button>
-                            </div>
+                            <button
+                                class="xm-btn xm-btn-primary"
+                                type="button"
+                                (click)="toggleInternalPasswordInputType()"
+                            >
+                                <i
+                                    [class.bi-eye]="internalPasswordInputType() === 'text'"
+                                    [class.bi-eye-slash]="internalPasswordInputType() !== 'text'"
+                                ></i>
+                            </button>
                         </div>
                     </div>
                     <div>
                         <div class="facility-info-text">{{ 'i18n_external_password' | translate }}</div>
-                        <div class="input-group">
+                        <div class="xm-input-group">
                             <input
                                 [type]="externalPasswordInputType()"
-                                class="form-control"
+                                class="xm-input"
                                 [formField]="roomDetailsForm.externalPassword"
                             />
-                            <div class="input-group-append">
-                                <button
-                                    class="xm-btn xm-btn-primary"
-                                    type="button"
-                                    (click)="toggleExternalPasswordInputType()"
-                                >
-                                    <i
-                                        [class.bi-eye]="externalPasswordInputType() === 'text'"
-                                        [class.bi-eye-slash]="externalPasswordInputType() !== 'text'"
-                                    ></i>
-                                </button>
-                            </div>
+                            <button
+                                class="xm-btn xm-btn-primary"
+                                type="button"
+                                (click)="toggleExternalPasswordInputType()"
+                            >
+                                <i
+                                    [class.bi-eye]="externalPasswordInputType() === 'text'"
+                                    [class.bi-eye-slash]="externalPasswordInputType() !== 'text'"
+                                ></i>
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -171,11 +159,11 @@ SPDX-License-Identifier: EUPL-1.2
         </div>
         <!-- IOP -->
         <div [hidden]="!isInteroperable()">
-            <div class="form-check">
+            <div class="xm-check">
                 <label>
                     <input
                         type="checkbox"
-                        class="form-check-input"
+                        class="xm-check-input"
                         [checked]="room()?.availableForExternals ?? false"
                         (change)="onAvailableForExternalsChange($event)"
                     />
@@ -196,7 +184,7 @@ SPDX-License-Identifier: EUPL-1.2
                 <div>
                     <div class="facility-info-text">FI</div>
                     <textarea
-                        class="form-control"
+                        class="xm-input"
                         [value]="room()?.roomInstruction ?? ''"
                         (input)="onRoomTextInput('roomInstruction', $event)"
                     >
@@ -205,7 +193,7 @@ SPDX-License-Identifier: EUPL-1.2
                 <div>
                     <div class="facility-info-text">SV</div>
                     <textarea
-                        class="form-control"
+                        class="xm-input"
                         [value]="room()?.roomInstructionSV ?? ''"
                         (input)="onRoomTextInput('roomInstructionSV', $event)"
                     >
@@ -213,9 +201,9 @@ SPDX-License-Identifier: EUPL-1.2
                 </div>
                 <div>
                     <div class="facility-info-text">EN</div>
-                    <div class="input-group">
+                    <div class="xm-input-group">
                         <textarea
-                            class="form-control"
+                            class="xm-input"
                             [value]="room()?.roomInstructionEN ?? ''"
                             (input)="onRoomTextInput('roomInstructionEN', $event)"
                         >
@@ -224,22 +212,20 @@ SPDX-License-Identifier: EUPL-1.2
                 </div>
                 <div>
                     <div class="facility-info-text">{{ 'i18n_room_contact_person' | translate }}</div>
-                    <div class="input-group">
+                    <div class="xm-input-group">
                         <input
                             type="text"
-                            class="form-control"
+                            class="xm-input"
                             [value]="room()?.contactPerson ?? ''"
                             (input)="onRoomTextInput('contactPerson', $event)"
                         />
-                        <span class="input-group-append">
-                            <span class="input-group-text">
-                                <i
-                                    class="bi-question-circle"
-                                    triggers="mouseenter:mouseleave"
-                                    popoverTitle="{{ 'i18n_instructions' | translate }}"
-                                    ngbPopover="{{ 'i18n_person_to_contact_if_need_info' | translate }}"
-                                ></i>
-                            </span>
+                        <span class="xm-input-group-text">
+                            <i
+                                class="bi-question-circle"
+                                triggers="mouseenter:mouseleave"
+                                popoverTitle="{{ 'i18n_instructions' | translate }}"
+                                ngbPopover="{{ 'i18n_person_to_contact_if_need_info' | translate }}"
+                            ></i>
                         </span>
                     </div>
                 </div>
@@ -249,22 +235,20 @@ SPDX-License-Identifier: EUPL-1.2
         <div class="field-row">
             <div>
                 <div class="facility-info-text">{{ 'i18n_room_videorecordings_url' | translate }}</div>
-                <div class="input-group">
+                <div class="xm-input-group">
                     <input
                         type="text"
-                        class="form-control"
+                        class="xm-input"
                         [value]="room()?.videoRecordingsURL ?? ''"
                         (input)="onRoomTextInput('videoRecordingsURL', $event)"
                     />
-                    <span class="input-group-append">
-                        <span class="input-group-text">
-                            <i
-                                class="bi-question-circle"
-                                triggers="mouseenter:mouseleave"
-                                popoverTitle="{{ 'i18n_instructions' | translate }}"
-                                ngbPopover="{{ 'i18n_address_for_camera_footage_from_this_room' | translate }}"
-                            ></i>
-                        </span>
+                    <span class="xm-input-group-text">
+                        <i
+                            class="bi-question-circle"
+                            triggers="mouseenter:mouseleave"
+                            popoverTitle="{{ 'i18n_instructions' | translate }}"
+                            ngbPopover="{{ 'i18n_address_for_camera_footage_from_this_room' | translate }}"
+                        ></i>
                     </span>
                 </div>
             </div>
@@ -295,24 +279,22 @@ SPDX-License-Identifier: EUPL-1.2
         <div class="field-row">
             <div>
                 <div class="facility-info-text">{{ 'i18n_reason' | translate }}</div>
-                <div class="input-group">
+                <div class="xm-input-group">
                     <textarea
                         [disabled]="!room()?.outOfService"
-                        class="form-control"
+                        class="xm-input"
                         [value]="room()?.statusComment ?? ''"
                         (input)="onRoomTextInput('statusComment', $event)"
                         (blur)="updateRoom()"
                     >
                     </textarea>
-                    <span class="input-group-append">
-                        <span class="input-group-text">
-                            <i
-                                class="bi-question-circle"
-                                popoverTitle="{{ 'i18n_instructions' | translate }}"
-                                triggers="mouseenter:mouseleave"
-                                ngbPopover="{{ 'i18n_room_accessibility_features' | translate }}"
-                            ></i>
-                        </span>
+                    <span class="xm-input-group-text">
+                        <i
+                            class="bi-question-circle"
+                            popoverTitle="{{ 'i18n_instructions' | translate }}"
+                            triggers="mouseenter:mouseleave"
+                            ngbPopover="{{ 'i18n_room_accessibility_features' | translate }}"
+                        ></i>
                     </span>
                 </div>
             </div>

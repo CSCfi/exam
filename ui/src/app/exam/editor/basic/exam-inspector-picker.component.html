@@ -18,7 +18,7 @@ SPDX-License-Identifier: EUPL-1.2
         <input
             id="new-inspector"
             type="text"
-            class="form-control editor-field"
+            class="xm-input editor-field"
             [(ngModel)]="inspectorName"
             [ngbTypeahead]="listInspectors$"
             (selectItem)="setInspector($event)"
@@ -38,7 +38,7 @@ SPDX-License-Identifier: EUPL-1.2
     </div>
     <div class="xm-cluster xm-gap-3 inspector-message">
         <textarea
-            class="form-control editor-field"
+            class="xm-input editor-field"
             placeholder="{{ 'i18n_message' | translate }}"
             [value]="newInspector().comment || ''"
             (input)="onCommentInput($event)"

@@ -69,7 +69,7 @@ SPDX-License-Identifier: EUPL-1.2
     <div>
         <textarea
             id="infoForRegistry"
-            class="form-control"
+            class="xm-input"
             [value]="exam().additionalInfo ?? ''"
             (input)="onAdditionalInfoInput($event)"
             rows="3"
@@ -91,7 +91,7 @@ SPDX-License-Identifier: EUPL-1.2
     <div>
         <textarea
             id="infoForStudent"
-            class="form-control"
+            class="xm-input"
             [value]="exam().assessmentInfo ?? ''"
             (input)="onAssessmentInfoInput($event)"
             rows="3"
@@ -116,7 +116,7 @@ SPDX-License-Identifier: EUPL-1.2
     <div>
         <textarea
             id="messageToReviewers"
-            class="form-control"
+            class="xm-input"
             [value]="message()"
             (input)="onMessageTextInput($event)"
             rows="3"
@@ -162,14 +162,14 @@ SPDX-License-Identifier: EUPL-1.2
 </div>
 <div [formGroup]="gradingForm" class="grade-fields">
     <div>
-        <label for="examGrade" class="form-label grading-title"> {{ 'i18n_exam_grade' | translate | uppercase }} </label
+        <label for="examGrade" class="xm-label grading-title"> {{ 'i18n_exam_grade' | translate | uppercase }} </label
         >&nbsp;<sup
             ngbPopover="{{ 'i18n_grade_selection_description' | translate }}"
             popoverTitle="{{ 'i18n_instructions' | translate }}"
             triggers="mouseenter:mouseleave"
             ><img src="/assets/images/icon_tooltip.svg" alt=""
         /></sup>
-        <select id="examGrade" formControlName="grade" class="form-select" required (change)="setGrade()">
+        <select id="examGrade" formControlName="grade" class="xm-select" required (change)="setGrade()">
             <option [ngValue]="null">{{ 'i18n_choose' | translate }}</option>
             @for (grade of grades(); track grade) {
                 <option [ngValue]="grade">{{ grade.name }}</option>
@@ -177,36 +177,31 @@ SPDX-License-Identifier: EUPL-1.2
         </select>
     </div>
     <div>
-        <label for="creditType" class="form-label grading-title">
+        <label for="creditType" class="xm-label grading-title">
             {{ 'i18n_exam_choose_credit_type' | translate | uppercase }}
         </label>
         @if (exam().gradingType !== 'POINT_GRADED') {
-            <select id="creditType" formControlName="type" class="form-select" required (change)="setCreditType()">
+            <select id="creditType" formControlName="type" class="xm-select" required (change)="setCreditType()">
                 @for (type of creditTypes(); track type) {
                     <option [ngValue]="type">{{ type.name }}</option>
                 }
             </select>
         } @else {
-            <input
-                type="text"
-                class="form-control"
-                disabled
-                value="{{ 'i18n_exam_credit_type_partial' | translate }}"
-            />
+            <input type="text" class="xm-input" disabled value="{{ 'i18n_exam_credit_type_partial' | translate }}" />
         }
     </div>
     <div>
-        <label for="answerLanguage" class="form-label grading-title">
+        <label for="answerLanguage" class="xm-label grading-title">
             {{ 'i18n_exam_record_language' | translate | uppercase }}
         </label>
-        <select id="answerLanguage" formControlName="language" class="form-select" required (change)="setLanguage()">
+        <select id="answerLanguage" formControlName="language" class="xm-select" required (change)="setLanguage()">
             @for (lang of languages(); track lang) {
                 <option [ngValue]="lang">{{ lang.name }}</option>
             }
         </select>
     </div>
     <div>
-        <label for="customCredit" class="form-label grading-title">
+        <label for="customCredit" class="xm-label grading-title">
             {{ 'i18n_exam_credit' | translate | uppercase }}
         </label>
         <input
@@ -214,7 +209,7 @@ SPDX-License-Identifier: EUPL-1.2
             formControlName="customCredit"
             type="number"
             lang="en"
-            class="form-control"
+            class="xm-input"
             maxlength="3"
             required
             (change)="setCustomCredit()"

@@ -26,18 +26,18 @@ import { ToastService } from 'src/app/shared/toast/toast.service';
                     ><img src="/assets/images/icon_tooltip.svg" alt=""
                 /></sup>
             </span>
-            <div class="input-group editor-field">
+            <div class="xm-input-group editor-field">
                 <input
                     type="email"
                     placeholder="{{ 'i18n_write_exam_owner_email' | translate }}"
-                    class="form-control"
+                    class="xm-input"
                     [formField]="ownerForm.email"
                 />
                 <button
                     type="button"
                     [disabled]="!ownerForm.email().value() || ownerForm.email().invalid() || !user.isAdmin"
                     (click)="addOwner()"
-                    class="input-group-text xm-btn xm-btn-primary"
+                    class="xm-btn xm-btn-primary"
                 >
                     {{ 'i18n_add' | translate }}
                 </button>

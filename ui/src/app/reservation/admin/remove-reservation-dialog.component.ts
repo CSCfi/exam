@@ -22,7 +22,7 @@ import { ToastService } from 'src/app/shared/toast/toast.service';
             <label for="removal-message" class="xm-text-bold">{{ 'i18n_message' | translate }}</label>
             <textarea
                 id="removal-message"
-                class="form-control"
+                class="xm-input"
                 [value]="message().text"
                 (input)="onMessageTextInput($event)"
                 rows="3"

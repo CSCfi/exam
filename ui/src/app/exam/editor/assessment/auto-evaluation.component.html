@@ -83,7 +83,7 @@ SPDX-License-Identifier: EUPL-1.2
                             <input
                                 type="number"
                                 lang="en"
-                                class="form-control autoevaluation-inputs"
+                                class="xm-input autoevaluation-inputs"
                                 [class.is-invalid]="
                                     gradeArray.at(index)?.get('percentage')?.invalid &&
                                     gradeArray.at(index)?.get('percentage')?.touched
@@ -97,7 +97,7 @@ SPDX-License-Identifier: EUPL-1.2
                                 gradeArray.at(index)?.get('percentage')?.invalid &&
                                 gradeArray.at(index)?.get('percentage')?.touched
                             ) {
-                                <div class="invalid-feedback d-block">
+                                <div class="xm-field-error d-block">
                                     @if (gradeArray.at(index)?.get('percentage')?.hasError('required')) {
                                         {{ 'i18n_required' | translate }}
                                     }
@@ -157,7 +157,7 @@ SPDX-License-Identifier: EUPL-1.2
         @if (selectedReleaseType()?.name === 'GIVEN_AMOUNT_DAYS') {
             <label class="release-field">
                 {{ 'i18n_autoevaluation_release_after_days' | translate }}:
-                <input type="number" lang="en" class="form-control" formControlName="amountDays" [min]="1" [max]="60" />
+                <input type="number" lang="en" class="xm-input" formControlName="amountDays" [min]="1" [max]="60" />
             </label>
         }
     </form>

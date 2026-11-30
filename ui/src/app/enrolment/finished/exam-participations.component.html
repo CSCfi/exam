@@ -21,17 +21,17 @@ SPDX-License-Identifier: EUPL-1.2
         </p>
 
         <div class="search-bar">
-            <div class="input-group">
+            <div class="xm-input-group">
                 <input
                     [ariaLabel]="'i18n_search' | translate"
                     [ariaDescription]="'i18n_type_to_start_search' | translate"
                     [value]="filterText"
                     (input)="onFilterInput($event)"
                     type="text"
-                    class="form-control"
+                    class="xm-input"
                     placeholder="{{ 'i18n_search' | translate }}"
                 />
-                <div class="input-group-append bi-search search-append"></div>
+                <div class="bi-search search-append"></div>
             </div>
             <div ngbDropdown>
                 <button class="xm-btn xm-btn-secondary" type="button" ngbDropdownToggle aria-expanded="true">

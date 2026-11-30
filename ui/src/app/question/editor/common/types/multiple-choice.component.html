@@ -9,15 +9,15 @@ SPDX-License-Identifier: EUPL-1.2
         <ul class="option-instructions">
             <li>{{ 'i18n_multiple_choice_shuffle_options_description' | translate }}</li>
         </ul>
-        <div class="form-check">
+        <div class="xm-check">
             <input
-                class="form-check-input"
+                class="xm-check-input"
                 name="shuffleOptions"
                 type="checkbox"
                 formControlName="defaultOptionShufflingOn"
                 id="shuffleOptions"
             />
-            <label class="form-check-label" for="shuffleOptions">{{ 'i18n_shuffle_options' | translate }}</label>
+            <label class="xm-check-label" for="shuffleOptions">{{ 'i18n_shuffle_options' | translate }}</label>
         </div>
     </div>
 
@@ -48,7 +48,7 @@ SPDX-License-Identifier: EUPL-1.2
                             type="text"
                             rows="1"
                             name="option-{{ i }}"
-                            class="make-inline question-option-input radiobut form-control"
+                            class="make-inline question-option-input radiobut xm-input"
                             formControlName="optionText"
                             required
                         ></textarea>

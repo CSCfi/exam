@@ -122,7 +122,7 @@ SPDX-License-Identifier: EUPL-1.2
                     <input
                         type="number"
                         lang="en"
-                        class="form-control"
+                        class="xm-input"
                         [formControl]="scoreControl"
                         xmFixedPrecision
                         onclick="this.focus()"
@@ -136,7 +136,7 @@ SPDX-License-Identifier: EUPL-1.2
                     }
                 }
                 @if (sectionQuestion().evaluationType === 'Selection') {
-                    <select class="form-select" [formControl]="scoreControl" (change)="insertEssayScore()">
+                    <select class="xm-select" [formControl]="scoreControl" (change)="insertEssayScore()">
                         <option [ngValue]="1">
                             {{ 'i18n_approved' | translate }}
                         </option>

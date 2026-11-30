@@ -16,11 +16,11 @@ SPDX-License-Identifier: EUPL-1.2
             <img src="/assets/images/icon_tooltip.svg" alt="" />
         </sup>
     </label>
-    <div class="input-group">
+    <div class="xm-input-group">
         <input
             id="newOwner"
             type="text"
-            class="form-control"
+            class="xm-input"
             [ngbTypeahead]="listQuestionOwners$"
             [editable]="false"
             [inputFormatter]="nameFormat"
@@ -28,7 +28,7 @@ SPDX-License-Identifier: EUPL-1.2
             (selectItem)="setQuestionOwner($event)"
             [placeholder]="'i18n_add_question_owner' | translate"
         />
-        <button (click)="addQuestionOwner()" [disabled]="!newOwner?.id" class="xm-btn xm-btn-primary input-group-text">
+        <button (click)="addQuestionOwner()" [disabled]="!newOwner?.id" class="xm-btn xm-btn-primary">
             {{ 'i18n_add' | translate }}
         </button>
     </div>

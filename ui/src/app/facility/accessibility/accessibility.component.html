@@ -7,8 +7,8 @@ SPDX-License-Identifier: EUPL-1.2
 <div class="xm-stack">
     <h4>{{ 'i18n_room_accessibility_info' | translate }}</h4>
     <form class="xm-stack xm-gap-2 indented">
-        <label for="new-accessibility-name" class="form-label">{{ 'i18n_name' | translate }}</label>
-        <input type="text" id="new-accessibility-name" class="form-control" [formField]="newItemForm.name" />
+        <label for="new-accessibility-name" class="xm-label">{{ 'i18n_name' | translate }}</label>
+        <input type="text" id="new-accessibility-name" class="xm-input" [formField]="newItemForm.name" />
         <button
             type="button"
             [disabled]="newItemForm.name().invalid()"
@@ -18,8 +18,8 @@ SPDX-License-Identifier: EUPL-1.2
             {{ 'i18n_create_new' | translate }}
         </button>
     </form>
-    <div class="table-responsive indented">
-        <table class="table table-sm">
+    <div class="xm-table-scroll indented">
+        <table class="xm-table xm-table-sm">
             <thead>
                 <tr>
                     <th scope="col">{{ 'i18n_name' | translate }}</th>
@@ -36,16 +36,18 @@ SPDX-License-Identifier: EUPL-1.2
                             </div>
                             @if (accessibility.showName) {
                                 <form>
-                                    <div class="input-group">
+                                    <div class="xm-input-group">
                                         <input
                                             type="text"
-                                            class="form-control input-sm"
+                                            class="xm-input input-sm"
                                             [formField]="getEditNameForm(accessibility).name"
                                             autofocus
                                         />
-                                        <span class="input-group-text pointer" (click)="saveAndToggle(accessibility)">{{
-                                            'i18n_add' | translate
-                                        }}</span>
+                                        <span
+                                            class="xm-input-group-text pointer"
+                                            (click)="saveAndToggle(accessibility)"
+                                            >{{ 'i18n_add' | translate }}</span
+                                        >
                                     </div>
                                 </form>
                             }

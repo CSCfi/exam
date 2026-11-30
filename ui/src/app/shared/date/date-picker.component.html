@@ -5,11 +5,11 @@ SPDX-License-Identifier: EUPL-1.2
 -->
 
 <form class="form">
-    <div class="input-group">
+    <div class="xm-input-group">
         <input
             ngbDatepicker
             [attr.id]="inputId() ?? null"
-            class="form-control"
+            class="xm-input"
             [disabled]="disabled()"
             [required]="!optional()"
             name="dp"
@@ -24,18 +24,16 @@ SPDX-License-Identifier: EUPL-1.2
             (dateSelect)="dateChange()"
             (blur)="dateChange()"
         />
-        <div class="input-group-append">
-            <button
-                class="xm-btn xm-btn-primary rounded-0 rounded-end"
-                [disabled]="disabled()"
-                (click)="d.toggle()"
-                type="button"
-                [ariaLabel]="'i18n_datepicker' | translate"
-            >
-                <img src="/assets/images/reservation_calendar.svg" alt="" />
-            </button>
-            <!-- extra btn -->
-        </div>
+        <button
+            class="xm-btn xm-btn-primary rounded-0 rounded-end"
+            [disabled]="disabled()"
+            (click)="d.toggle()"
+            type="button"
+            [ariaLabel]="'i18n_datepicker' | translate"
+        >
+            <img src="/assets/images/reservation_calendar.svg" alt="" />
+        </button>
+        <!-- extra btn -->
     </div>
 </form>
 <ng-template #footerTemplate>

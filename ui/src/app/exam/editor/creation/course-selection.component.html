@@ -27,7 +27,7 @@ SPDX-License-Identifier: EUPL-1.2
         <xm-exam-course [exam]="exam()!" (updated)="onCourseSelected($event)"></xm-exam-course>
         <div class="xm-paragraph-title">{{ 'i18n_exam_title' | translate }}</div>
         <div>
-            <label class="form-label" for="examName"
+            <label class="xm-label" for="examName"
                 >{{ 'i18n_exam_name' | translate }}
                 <sup
                     ngbPopover="{{ 'i18n_exam_title_description' | translate }}"
@@ -40,14 +40,14 @@ SPDX-License-Identifier: EUPL-1.2
             <input
                 id="examName"
                 type="text"
-                class="form-control w-50"
+                class="xm-input w-50"
                 [value]="exam()?.name ?? ''"
                 (input)="onExamNameInput($event)"
                 (keydown.enter)="$event.preventDefault()"
             />
         </div>
         <div>
-            <label class="form-label" for="examLanguage">
+            <label class="xm-label" for="examLanguage">
                 {{ 'i18n_exam_language' | translate }}
                 <sup
                     ngbPopover="{{ 'i18n_exam_language_description' | translate }}"

@@ -45,7 +45,7 @@ SPDX-License-Identifier: EUPL-1.2
     <div class="xm-stack" (mousedown)="$event.stopPropagation()">
         <form class="xm-stack xm-gap-3">
             <div>
-                <label for="sectionName_{{ section().id }}" class="form-label">
+                <label for="sectionName_{{ section().id }}" class="xm-label">
                     {{ 'i18n_section_name' | translate }}
                     <sup
                         ngbPopover="{{ 'i18n_exam_section_name_description' | translate }}"
@@ -58,14 +58,14 @@ SPDX-License-Identifier: EUPL-1.2
                 <input
                     id="sectionName_{{ section().id }}"
                     type="text"
-                    class="form-control w-50"
+                    class="xm-input w-50"
                     [class.is-invalid]="sectionForm.name().invalid() && sectionForm.name().touched()"
                     [formField]="sectionForm.name"
                     (change)="renameSection()"
                 />
             </div>
             <div>
-                <label for="sectionDescription_{{ section().id }}" class="form-label">
+                <label for="sectionDescription_{{ section().id }}" class="xm-label">
                     {{ 'i18n_section_description' | translate }}
                     <sup
                         ngbPopover="{{ 'i18n_exam_section_description_description' | translate }}"
@@ -78,7 +78,7 @@ SPDX-License-Identifier: EUPL-1.2
                 <textarea
                     (focus)="$event.stopPropagation()"
                     id="sectionDescription_{{ section().id }}"
-                    class="form-control"
+                    class="xm-input"
                     rows="4"
                     cols="150"
                     [formField]="sectionForm.description"
@@ -91,15 +91,15 @@ SPDX-License-Identifier: EUPL-1.2
             <!-- exam-material-selector [section]="section()" [allMaterials]="materials()"
                      (changed)="materialsChanged.emit()"></exam-material-selector -->
             @if (!collaborative() && canBeOptional()) {
-                <div class="form-check">
+                <div class="xm-check">
                     <input
                         id="sectionOptionality_{{ section().id }}"
-                        class="form-check-input"
+                        class="xm-check-input"
                         type="checkbox"
                         [formField]="sectionForm.optional"
                         (change)="renameSection()"
                     />
-                    <label for="sectionOptionality_{{ section().id }}" class="form-check-label">
+                    <label for="sectionOptionality_{{ section().id }}" class="xm-check-label">
                         {{ 'i18n_optional_section' | translate }}
                         <sup
                             ngbPopover="{{ 'i18n_optional_section_description' | translate }}"
@@ -111,15 +111,15 @@ SPDX-License-Identifier: EUPL-1.2
                     </label>
                 </div>
             }
-            <div class="form-check">
+            <div class="xm-check">
                 <input
                     id="sectionRandomized_{{ section().id }}"
                     type="checkbox"
-                    class="form-check-input"
+                    class="xm-check-input"
                     [formField]="sectionForm.lotteryOn"
                     (change)="toggleLottery()"
                 />
-                <label for="sectionRandomized_{{ section().id }}" class="form-check-label">
+                <label for="sectionRandomized_{{ section().id }}" class="xm-check-label">
                     {{ 'i18n_randomize_questions' | translate }}
                 </label>
                 <sup
@@ -138,12 +138,12 @@ SPDX-License-Identifier: EUPL-1.2
             </div>
             @if (section().lotteryOn) {
                 <div class="xm-cluster">
-                    <label class="col-form-label" for="sectionLotteryCount_{{ section().id }}">
+                    <label class="xm-label-inline" for="sectionLotteryCount_{{ section().id }}">
                         {{ 'i18n_lottery_questions' | translate }} [1...{{ section().sectionQuestions.length }}]</label
                     >
                     <input
                         id="sectionLotteryCount_{{ section().id }}"
-                        class="form-control lottery-count"
+                        class="xm-input lottery-count"
                         type="number"
                         lang="en"
                         [class.is-invalid]="

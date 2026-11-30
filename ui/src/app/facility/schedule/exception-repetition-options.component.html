@@ -89,9 +89,9 @@ SPDX-License-Identifier: EUPL-1.2
                 <div class="mode-title">{{ 'i18n_repeats_yearly' | translate }}</div>
             }
             <div class="monthly-options">
-                <div class="form-check">
+                <div class="xm-check">
                     <input
-                        class="form-check-input"
+                        class="xm-check-input"
                         type="radio"
                         [checked]="!useOrdinals()"
                         (change)="setUseOrdinals(false)"
@@ -110,9 +110,9 @@ SPDX-License-Identifier: EUPL-1.2
                         <ng-container [ngTemplateOutlet]="yearView"></ng-container>
                     }
                 </div>
-                <div class="form-check">
+                <div class="xm-check">
                     <input
-                        class="form-check-input"
+                        class="xm-check-input"
                         type="radio"
                         [checked]="useOrdinals()"
                         (change)="setUseOrdinals(true)"

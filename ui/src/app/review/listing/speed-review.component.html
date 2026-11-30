@@ -20,8 +20,8 @@ SPDX-License-Identifier: EUPL-1.2
         </p>
     } @else {
         <!-- The table scrolls sideways when its columns do not fit -->
-        <div class="table-responsive speed-review-results">
-            <table class="table table-striped xm-data-table">
+        <div class="xm-table-scroll speed-review-results">
+            <table class="xm-table xm-table-striped xm-data-table">
                 <thead>
                     <tr>
                         <th class="with-top">
@@ -138,7 +138,7 @@ SPDX-License-Identifier: EUPL-1.2
                                     <span>{{ 'i18n_speed_review_incomplete_info_or_no_permission' | translate }}</span>
                                 }
                                 <select
-                                    class="form-select custom-select"
+                                    class="xm-select custom-select"
                                     [disabled]="!isGradeable(review)"
                                     (change)="onGradeSelect(review, $event)"
                                 >

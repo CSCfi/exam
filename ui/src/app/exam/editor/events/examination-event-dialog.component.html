@@ -17,12 +17,12 @@ SPDX-License-Identifier: EUPL-1.2
 
 <form class="modal-body xm-stack xm-gap-2">
     @if (hasEnrolments()) {
-        <div class="xm-alert xm-alert-warning form-text">
+        <div class="xm-alert xm-alert-warning xm-hint">
             {{ 'i18n_enrolments_exist_for_examination_event' | translate }}
         </div>
     }
     @if (maintenancePeriods().length > 0) {
-        <div class="xm-alert xm-alert-warning form-text">
+        <div class="xm-alert xm-alert-warning xm-hint">
             {{ 'i18n_maintenance_periods' | translate }}
             @for (period of maintenancePeriods() | orderBy: 'startsAt'; track period) {
                 <span class="d-block">
@@ -51,13 +51,13 @@ SPDX-License-Identifier: EUPL-1.2
         <label for="description">{{ 'i18n_instructions' | translate }}:</label>
         <textarea
             id="description"
-            class="form-control"
+            class="xm-input"
             [class.is-invalid]="eventForm.description().invalid()"
             [formField]="eventForm.description"
         ></textarea>
         @if (eventForm.description().invalid() && eventForm.description().touched()) {
             @for (error of eventForm.description().errors(); track error.kind) {
-                <div class="invalid-feedback">{{ error.message }}</div>
+                <div class="xm-field-error">{{ error.message }}</div>
             }
         }
     </div>
@@ -65,7 +65,7 @@ SPDX-License-Identifier: EUPL-1.2
         <label for="capacity">{{ 'i18n_event_capacity' | translate }}:</label>
         <input
             id="capacity"
-            class="form-control"
+            class="xm-input"
             type="number"
             step="1"
             [class.is-invalid]="eventForm.capacity().invalid()"
@@ -73,7 +73,7 @@ SPDX-License-Identifier: EUPL-1.2
         />
         @if (eventForm.capacity().invalid() && eventForm.capacity().touched()) {
             @for (error of eventForm.capacity().errors(); track error.kind) {
-                <div class="invalid-feedback">{{ error.message }}</div>
+                <div class="xm-field-error">{{ error.message }}</div>
             }
         }
         <ul>
@@ -97,49 +97,45 @@ SPDX-License-Identifier: EUPL-1.2
     @if (requiresPassword()) {
         <div>
             <label for="settings-password">{{ 'i18n_settings_password' | translate }}:</label>
-            <div id="settings-password" class="input-group">
+            <div id="settings-password" class="xm-input-group">
                 <input
                     type="{{ settingsPasswordInputType() }}"
-                    class="form-control"
+                    class="xm-input"
                     [class.is-invalid]="eventForm.settingsPassword().invalid()"
                     [formField]="eventForm.settingsPassword"
                 />
-                <div class="input-group-append">
-                    <button class="xm-btn xm-btn-primary" type="button" (click)="toggleSettingsPasswordInputType()">
-                        <i
-                            [class.bi-eye]="settingsPasswordInputType() === 'text'"
-                            [class.bi-eye-slash]="settingsPasswordInputType() === 'password'"
-                        ></i>
-                    </button>
-                </div>
+                <button class="xm-btn xm-btn-primary" type="button" (click)="toggleSettingsPasswordInputType()">
+                    <i
+                        [class.bi-eye]="settingsPasswordInputType() === 'text'"
+                        [class.bi-eye-slash]="settingsPasswordInputType() === 'password'"
+                    ></i>
+                </button>
             </div>
             @if (eventForm.settingsPassword().invalid() && eventForm.settingsPassword().touched()) {
                 @for (error of eventForm.settingsPassword().errors(); track error.kind) {
-                    <div class="invalid-feedback d-block">{{ error.message }}</div>
+                    <div class="xm-field-error d-block">{{ error.message }}</div>
                 }
             }
         </div>
         <div>
             <label for="quit-password">{{ 'i18n_quit_password' | translate }}:</label>
-            <div id="quit-password" class="input-group">
+            <div id="quit-password" class="xm-input-group">
                 <input
                     type="{{ quitPasswordInputType() }}"
-                    class="form-control"
+                    class="xm-input"
                     [class.is-invalid]="eventForm.quitPassword().invalid()"
                     [formField]="eventForm.quitPassword"
                 />
-                <div class="input-group-append">
-                    <button class="xm-btn xm-btn-primary" type="button" (click)="toggleQuitPasswordInputType()">
-                        <i
-                            [class.bi-eye]="quitPasswordInputType() === 'text'"
-                            [class.bi-eye-slash]="quitPasswordInputType() === 'password'"
-                        ></i>
-                    </button>
-                </div>
+                <button class="xm-btn xm-btn-primary" type="button" (click)="toggleQuitPasswordInputType()">
+                    <i
+                        [class.bi-eye]="quitPasswordInputType() === 'text'"
+                        [class.bi-eye-slash]="quitPasswordInputType() === 'password'"
+                    ></i>
+                </button>
             </div>
             @if (eventForm.quitPassword().invalid() && eventForm.quitPassword().touched()) {
                 @for (error of eventForm.quitPassword().errors(); track error.kind) {
-                    <div class="invalid-feedback d-block">{{ error.message }}</div>
+                    <div class="xm-field-error d-block">{{ error.message }}</div>
                 }
             }
         </div>

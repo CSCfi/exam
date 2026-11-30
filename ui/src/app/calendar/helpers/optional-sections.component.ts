@@ -34,15 +34,15 @@ import type { ExamInfo, SelectableSection } from 'src/app/calendar/calendar.mode
                             <div class="text xm-text-success">
                                 {{ 'i18n_optional_section' | translate | uppercase }}
                             </div>
-                            <div class="form-check mb-0">
+                            <div class="xm-check mb-0">
                                 <input
-                                    class="form-check-input"
+                                    class="xm-check-input"
                                     type="checkbox"
                                     [checked]="section.selected"
                                     [id]="'optional-section-' + section.id"
                                     (change)="onSectionSelectedChange(section, $event)"
                                 />
-                                <label class="form-check-label" [for]="'optional-section-' + section.id">
+                                <label class="xm-check-label" [for]="'optional-section-' + section.id">
                                     {{ 'i18n_select_optional_section' | translate }}
                                 </label>
                             </div>

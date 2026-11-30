@@ -1,0 +1,50 @@
+/*
+ * SPDX-FileCopyrightText: The members of the EXAM Consortium
+ *
+ * SPDX-License-Identifier: EUPL-1.2
+ */
+
+// The parts of Bootstrap the app still uses, in Bootstrap's own order (bootstrap/scss/bootstrap.scss).
+// The app's layout, colours, type, buttons, badges, alerts, form fields and tables are its own
+// (layout.scss, colors.scss, type.scss, components.scss); what remains here is the base reset,
+// what ng-bootstrap's widgets render, and a few helpers. Before adding a part back, check whether
+// the app's own components cover the need.
+//
+// Bootstrap's partials share variables through the global scope, so they are loaded with @import.
+
+// Configuration
+@import 'bootstrap/scss/functions';
+@import 'bootstrap/scss/variables';
+@import 'bootstrap/scss/variables-dark';
+@import 'bootstrap/scss/maps';
+@import 'bootstrap/scss/mixins';
+@import 'bootstrap/scss/utilities';
+
+// Base: CSS variables, reset, headings and small text
+@import 'bootstrap/scss/root';
+@import 'bootstrap/scss/reboot';
+@import 'bootstrap/scss/type';
+
+// Used by ng-bootstrap's widgets: the timepicker's fields and the datepicker's month and year
+// selects (forms), their arrow and step buttons (buttons), collapse and fade (transitions), the
+// dropdown, typeahead and datepicker popups (dropdown), tabs (nav), the accordion, dialogs
+// (modal, with its close button), the popover and the toast
+@import 'bootstrap/scss/forms';
+@import 'bootstrap/scss/buttons';
+@import 'bootstrap/scss/transitions';
+@import 'bootstrap/scss/dropdown';
+@import 'bootstrap/scss/nav';
+@import 'bootstrap/scss/accordion';
+@import 'bootstrap/scss/close';
+@import 'bootstrap/scss/toasts';
+@import 'bootstrap/scss/modal';
+@import 'bootstrap/scss/popover';
+
+// Used directly in templates: the examination event list (list group) and loading spinners
+@import 'bootstrap/scss/list-group';
+@import 'bootstrap/scss/spinners';
+
+// Helpers (visually-hidden, text-truncate, sticky-top) and the utility classes (small spacing,
+// text alignment and wrapping)
+@import 'bootstrap/scss/helpers';
+@import 'bootstrap/scss/utilities/api';

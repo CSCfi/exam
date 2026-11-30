@@ -24,18 +24,18 @@ SPDX-License-Identifier: EUPL-1.2
     <div class="filters">
         <div>
             <span class="maturity-input-label">&nbsp;</span>
-            <div class="input-group">
+            <div class="xm-input-group">
                 <input
                     [value]="filterText"
                     (input)="onFilterInput($event)"
-                    class="form-control"
+                    class="xm-input"
                     placeholder="{{ 'i18n_search' | translate }}"
                     ngbPopover="{{ 'i18n_maturity_search_description' | translate }}"
                     popoverTitle="{{ 'i18n_instructions' | translate }}"
                     triggers="mouseenter:mouseleave"
                 />
 
-                <div class="input-group-append bi-search search-append"></div>
+                <div class="bi-search search-append"></div>
             </div>
         </div>
 
@@ -58,8 +58,8 @@ SPDX-License-Identifier: EUPL-1.2
     </div>
 </div>
 
-<div class="table-responsive">
-    <table class="table table-striped xm-data-table" [hidden]="hideItems()">
+<div class="xm-table-scroll">
+    <table class="xm-table xm-table-striped xm-data-table" [hidden]="hideItems()">
         <thead>
             <tr>
                 <th class="with-top">

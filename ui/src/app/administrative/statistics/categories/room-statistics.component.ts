@@ -13,8 +13,8 @@ import { StatisticsService } from 'src/app/administrative/statistics/statistics.
 @Component({
     template: `
         @if (queryParams()) {
-            <div class="table-responsive">
-                <table class="table table-sm table-bordered table-striped">
+            <div class="xm-table-scroll">
+                <table class="xm-table xm-table-sm xm-table-bordered xm-table-striped">
                     <thead>
                         <tr>
                             <th>

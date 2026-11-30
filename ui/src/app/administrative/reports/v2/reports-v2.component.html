@@ -11,21 +11,21 @@ SPDX-License-Identifier: EUPL-1.2
     <div class="xm-stack">
         <div class="xm-fields">
             <div>
-                <label for="start-date-picker" class="form-label">{{ 'i18n_begin' | translate }}</label>
+                <label for="start-date-picker" class="xm-label">{{ 'i18n_begin' | translate }}</label>
                 <xm-date-picker inputId="start-date-picker" (updated)="startDateChanged($event)"></xm-date-picker>
             </div>
             <div>
-                <label for="end-date-picker" class="form-label">{{ 'i18n_end' | translate }}</label>
+                <label for="end-date-picker" class="xm-label">{{ 'i18n_end' | translate }}</label>
                 <xm-date-picker inputId="end-date-picker" (updated)="endDateChanged($event)"></xm-date-picker>
             </div>
             <div>
-                <label for="student-search" class="form-label">{{ 'i18n_student' | translate }}</label>
-                <div class="input-group">
+                <label for="student-search" class="xm-label">{{ 'i18n_student' | translate }}</label>
+                <div class="xm-input-group">
                     <input
                         #studentInput
                         id="student-search"
                         type="text"
-                        class="form-control"
+                        class="xm-input"
                         [ngbTypeahead]="searchStudents$"
                         [resultFormatter]="nameFormatter"
                         [inputFormatter]="nameFormatter"
@@ -39,13 +39,13 @@ SPDX-License-Identifier: EUPL-1.2
                 </div>
             </div>
             <div>
-                <label for="exam-search" class="form-label">{{ 'i18n_exam' | translate }}</label>
-                <div class="input-group">
+                <label for="exam-search" class="xm-label">{{ 'i18n_exam' | translate }}</label>
+                <div class="xm-input-group">
                     <input
                         #examInput
                         id="exam-search"
                         type="text"
-                        class="form-control"
+                        class="xm-input"
                         [ngbTypeahead]="searchExams$"
                         [resultFormatter]="nameFormatter"
                         [inputFormatter]="nameFormatter"
@@ -59,47 +59,47 @@ SPDX-License-Identifier: EUPL-1.2
                 </div>
             </div>
             <div>
-                <label for="student-number" class="form-label">{{ 'i18n_student_number' | translate }}</label>
+                <label for="student-number" class="xm-label">{{ 'i18n_student_number' | translate }}</label>
                 <input
                     id="student-number"
                     type="text"
-                    class="form-control"
+                    class="xm-input"
                     [value]="studentNumber()"
                     (input)="studentNumber.set($any($event.target).value)"
                 />
             </div>
             <div>
-                <label for="eppn" class="form-label">{{ 'i18n_eppn' | translate }}</label>
+                <label for="eppn" class="xm-label">{{ 'i18n_eppn' | translate }}</label>
                 <input
                     id="eppn"
                     type="text"
-                    class="form-control"
+                    class="xm-input"
                     [value]="eppn()"
                     (input)="eppn.set($any($event.target).value)"
                 />
             </div>
             <div>
-                <label for="email" class="form-label">{{ 'i18n_email' | translate }}</label>
+                <label for="email" class="xm-label">{{ 'i18n_email' | translate }}</label>
                 <input
                     id="email"
                     type="text"
-                    class="form-control"
+                    class="xm-input"
                     [value]="email()"
                     (input)="email.set($any($event.target).value)"
                 />
             </div>
             <div>
-                <label for="implementation" class="form-label">{{ 'i18n_exam_implementation' | translate }}</label>
+                <label for="implementation" class="xm-label">{{ 'i18n_exam_implementation' | translate }}</label>
                 <input
                     id="implementation"
                     type="text"
-                    class="form-control"
+                    class="xm-input"
                     [value]="implementation()"
                     (input)="implementation.set($any($event.target).value)"
                 />
             </div>
             <div>
-                <label for="stage-search" class="form-label">{{ 'i18n_exam_stage' | translate }}</label>
+                <label for="stage-search" class="xm-label">{{ 'i18n_exam_stage' | translate }}</label>
                 <xm-dropdown-select
                     triggerId="stage-search"
                     [options]="statusOptions()"
@@ -111,13 +111,13 @@ SPDX-License-Identifier: EUPL-1.2
                 </xm-dropdown-select>
             </div>
             <div>
-                <label for="teacher-search" class="form-label">{{ 'i18n_exam_owner' | translate }}</label>
-                <div class="input-group">
+                <label for="teacher-search" class="xm-label">{{ 'i18n_exam_owner' | translate }}</label>
+                <div class="xm-input-group">
                     <input
                         #teacherInput
                         id="teacher-search"
                         type="text"
-                        class="form-control"
+                        class="xm-input"
                         [ngbTypeahead]="searchTeachers$"
                         [resultFormatter]="nameFormatter"
                         [inputFormatter]="nameFormatter"
@@ -131,17 +131,17 @@ SPDX-License-Identifier: EUPL-1.2
                 </div>
             </div>
             <div>
-                <label for="exam-type" class="form-label">{{ 'i18n_exam_type' | translate }}</label>
+                <label for="exam-type" class="xm-label">{{ 'i18n_exam_type' | translate }}</label>
                 <input
                     id="exam-type"
                     type="text"
-                    class="form-control"
+                    class="xm-input"
                     [value]="examType()"
                     (input)="examType.set($any($event.target).value)"
                 />
             </div>
             <div>
-                <label class="form-label">{{ 'i18n_visible_columns' | translate }}</label>
+                <label class="xm-label">{{ 'i18n_visible_columns' | translate }}</label>
                 <div ngbDropdown #columnDropdown="ngbDropdown" autoClose="outside">
                     <button ngbDropdownToggle class="xm-btn xm-btn-secondary w-100" type="button">
                         {{ 'i18n_choose' | translate }}
@@ -181,7 +181,7 @@ SPDX-License-Identifier: EUPL-1.2
 
         @if (sortedReportData().length > 0) {
             <div class="overflow-auto">
-                <table class="table table-striped table-hover table-bordered table-sm">
+                <table class="xm-table xm-table-striped xm-table-hover xm-table-bordered xm-table-sm">
                     <thead class="sticky-top">
                         <tr>
                             @if (visibleColumns().includes('firstName')) {
