@@ -52,7 +52,6 @@ interface ReportRow {
     additionalInfo: string;
     examId: string;
     score: string;
-    maxScore: string;
     language: string;
     organisation: string;
     examType: string;
@@ -199,7 +198,6 @@ export class ReportsV2Component {
             { id: 'assessmentDateLocked', label: 'i18n_assessment_date_locked' },
             { id: 'examId', label: 'i18n_exam_id' },
             { id: 'score', label: 'i18n_total_score' },
-            { id: 'maxScore', label: 'i18n_max_score' },
             { id: 'language', label: 'i18n_language' },
             { id: 'organisation', label: 'i18n_faculty_name' },
             { id: 'additionalInfo', label: 'i18n_locked_assessment_additional_info' },
@@ -348,7 +346,6 @@ export class ReportsV2Component {
                                             : '',
                                         examId: exam?.id?.toString() ?? '',
                                         score: exam?.totalScore?.toString() ?? '',
-                                        maxScore: exam?.maxScore?.toString() ?? '',
                                         language: exam?.examLanguages?.map((l) => l.name).join(', ') ?? '',
                                         organisation: exam?.organisations ?? '',
                                         additionalInfo: exam?.assessmentInfo ?? '',
