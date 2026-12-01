@@ -40,6 +40,10 @@ describe('ReportsV2Component', () => {
                     executionType: { type: 'PUBLIC' } as ExamExecutionType,
                     implementation: 'AQUARIUM' as Implementation,
                     assessmentInfo: 'Locked review feedback details',
+                    examRecord: {
+                        timeStamp: '2026-03-01T10:00:00Z',
+                        examScore: { examScore: '28.5' },
+                    },
                 },
             },
         },
@@ -59,6 +63,7 @@ describe('ReportsV2Component', () => {
                     course: { id: 2, code: 'MATH101', name: 'Calculus' },
                     executionType: { type: 'PRIVATE' } as ExamExecutionType,
                     implementation: 'CLIENT_AUTH' as Implementation,
+                    totalScore: 50,
                 },
             },
         },
@@ -373,6 +378,26 @@ describe('ReportsV2Component', () => {
         expect(component.sortDirection()).toBe('desc');
         expect(firstNameTh?.querySelector('i.bi-caret-down-fill')).toBeTruthy();
         expect(firstNameTh?.querySelector('i.bi-arrow-down-up')).toBeFalsy();
+    });
+
+    it('should populate score from examScore when evaluation is locked', () => {
+        component.email.set('alice@example.com');
+        TestBed.flushEffects();
+        vi.advanceTimersByTime(350);
+
+        const data = component.reportData();
+        expect(data.length).toBe(1);
+        expect(data[0].score).toBe('28.5');
+    });
+
+    it('should not populate score when evaluation is not locked', () => {
+        component.email.set('bob@example.com');
+        TestBed.flushEffects();
+        vi.advanceTimersByTime(350);
+
+        const data = component.reportData();
+        expect(data.length).toBe(1);
+        expect(data[0].score).toBe('');
     });
 
     it('should not display exams with DELETED state in reports', () => {

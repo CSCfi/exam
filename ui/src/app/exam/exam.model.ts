@@ -193,7 +193,12 @@ export interface ExamImpl {
     examFeedback: Feedback;
     grade?: SelectableGrade;
     gradedTime?: Date;
-    examRecord?: { timeStamp: string };
+    examRecord?: {
+        timeStamp: string;
+        examScore?: {
+            examScore?: string;
+        };
+    };
     contentGrade?: string;
     gradingType: GradingType;
     credit: number;

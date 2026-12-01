@@ -345,7 +345,7 @@ export class ReportsV2Component {
                                             ? DateTime.fromISO(exam.examRecord.timeStamp).toFormat('yyyy-MM-dd HH:mm')
                                             : '',
                                         examId: exam?.id?.toString() ?? '',
-                                        score: exam?.totalScore?.toString() ?? '',
+                                        score: exam?.examRecord?.examScore?.examScore ?? '',
                                         language: exam?.examLanguages?.map((l) => l.name).join(', ') ?? '',
                                         organisation: exam?.organisations ?? '',
                                         additionalInfo: exam?.assessmentInfo ?? '',
