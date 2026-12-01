@@ -107,11 +107,9 @@ export class ReportsV2Component {
 
     readonly sortedReportData = computed(() => {
         const data = this.reportData();
-        const searchTerms = Object.entries(this.columnSearchTerms()).filter(([, term]) => term.trim() !== '');
+        const searchTerms = this.normalizedColumnSearchTerms();
         const filteredData = data.filter((row) =>
-            searchTerms.every(([column, term]) =>
-                this.displayValue(row, column).toLowerCase().includes(term.trim().toLowerCase()),
-            ),
+            searchTerms.every(([column, term]) => this.displayValue(row, column).toLowerCase().includes(term)),
         );
         const column = this.sortColumn();
         const direction = this.sortDirection();
@@ -133,6 +131,13 @@ export class ReportsV2Component {
             return 0;
         });
     });
+
+    private readonly normalizedColumnSearchTerms = computed(() =>
+        Object.entries(this.columnSearchTerms()).flatMap(([column, term]) => {
+            const normalizedTerm = term.trim().toLowerCase();
+            return normalizedTerm ? [[column, normalizedTerm] as const] : [];
+        }),
+    );
 
     private readonly columnSearchFocus = new Map<string, Subject<string>>();
     private readonly columnSearchTypeaheads = new Map<string, (text$: Observable<string>) => Observable<string[]>>();
@@ -578,14 +583,24 @@ export class ReportsV2Component {
     }
 
     private columnSearchSuggestions(columnId: string, term: string): string[] {
-        const normalizedTerm = term.trim().toLocaleLowerCase();
+        const normalizedTerm = term.trim().toLowerCase();
+        const otherSearchTerms = this.normalizedColumnSearchTerms().filter(([column]) => column !== columnId);
         const seen = new Set<string>();
         const suggestions: string[] = [];
 
         for (const row of this.reportData()) {
             const value = this.displayValue(row, columnId).trim();
-            const normalizedValue = value.toLocaleLowerCase();
-            if (!value || seen.has(normalizedValue) || !normalizedValue.includes(normalizedTerm)) continue;
+            const normalizedValue = value.toLowerCase();
+            if (
+                !value ||
+                seen.has(normalizedValue) ||
+                !normalizedValue.includes(normalizedTerm) ||
+                !otherSearchTerms.every(([column, searchTerm]) =>
+                    this.displayValue(row, column).toLowerCase().includes(searchTerm),
+                )
+            ) {
+                continue;
+            }
 
             seen.add(normalizedValue);
             suggestions.push(value);

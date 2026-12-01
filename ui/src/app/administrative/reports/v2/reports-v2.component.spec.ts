@@ -418,6 +418,35 @@ describe('ReportsV2Component', () => {
         expect(suggestions.at(-1)).toEqual(['Alice', 'Alina']);
     });
 
+    it('should suggest values matching other column searches while ignoring its own search', () => {
+        const columns = component.columnOptions();
+        const makeRow = (firstName: string, courseCode: string) =>
+            Object.fromEntries(
+                columns.map(({ id }) => [id, id === 'firstName' ? firstName : id === 'courseCode' ? courseCode : '']),
+            ) as unknown as ReportDataRow;
+        component.reportData.set([makeRow('Alice', 'CS101'), makeRow('Bob', 'BIO201')]);
+        component.setColumnSearch('firstName', 'no matching student');
+        component.setColumnSearch('courseCode', 'bio');
+
+        const query = new Subject<string>();
+        const suggestions: string[][] = [];
+        component
+            .columnSearchTypeahead('firstName')(query)
+            .subscribe((items) => suggestions.push(items));
+
+        query.next('');
+        expect(component.sortedReportData()).toEqual([]);
+        expect(suggestions.at(-1)).toEqual(['Bob']);
+
+        component.setColumnSearch('courseCode', 'no matching course');
+        query.next('');
+        expect(suggestions.at(-1)).toEqual([]);
+
+        component.setColumnSearch('courseCode', '');
+        query.next('');
+        expect(suggestions.at(-1)).toEqual(['Alice', 'Bob']);
+    });
+
     it('should limit suggestions but search values beyond the initial results', () => {
         const columns = component.columnOptions();
         component.reportData.set(
