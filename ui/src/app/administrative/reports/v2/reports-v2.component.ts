@@ -8,7 +8,7 @@ import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { NgbDropdownModule, NgbTypeaheadModule, NgbTypeaheadSelectItemEvent } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { DateTime } from 'luxon';
-import { combineLatest, forkJoin, Observable, of } from 'rxjs';
+import { combineLatest, forkJoin, merge, Observable, of, Subject } from 'rxjs';
 import { catchError, debounceTime, distinctUntilChanged, map, switchMap } from 'rxjs/operators';
 import { CoursePickerService } from 'src/app/exam/editor/common/course-picker.service';
 import {
@@ -134,6 +134,8 @@ export class ReportsV2Component {
         });
     });
 
+    private readonly columnSearchFocus = new Map<string, Subject<string>>();
+    private readonly columnSearchTypeaheads = new Map<string, (text$: Observable<string>) => Observable<string[]>>();
     private readonly Reservation = inject(ReservationService);
     private readonly CommonExam = inject(CommonExamService);
     private readonly Exam = inject(ExamService);
@@ -451,6 +453,26 @@ export class ReportsV2Component {
         this.columnSearchTerms.update((terms) => ({ ...terms, [columnId]: term }));
     }
 
+    columnSearchTypeahead(columnId: string) {
+        let typeahead = this.columnSearchTypeaheads.get(columnId);
+        if (!typeahead) {
+            const focus$ = new Subject<string>();
+            this.columnSearchFocus.set(columnId, focus$);
+            typeahead = (text$) =>
+                merge(text$, focus$).pipe(map((term) => this.columnSearchSuggestions(columnId, term)));
+            this.columnSearchTypeaheads.set(columnId, typeahead);
+        }
+        return typeahead;
+    }
+
+    showColumnSearchSuggestions(columnId: string, value: string) {
+        this.columnSearchFocus.get(columnId)?.next(value);
+    }
+
+    selectColumnSearch(columnId: string, event: NgbTypeaheadSelectItemEvent<string>) {
+        this.setColumnSearch(columnId, event.item);
+    }
+
     sort(columnId: string) {
         const col = columnId as keyof ReportRow;
         if (this.sortColumn() === col) {
@@ -553,5 +575,23 @@ export class ReportsV2Component {
         return columnId === 'assessmentStatus'
             ? this.translate.instant(`i18n_exam_status_${value.toLowerCase()}`)
             : value;
+    }
+
+    private columnSearchSuggestions(columnId: string, term: string): string[] {
+        const normalizedTerm = term.trim().toLocaleLowerCase();
+        const seen = new Set<string>();
+        const suggestions: string[] = [];
+
+        for (const row of this.reportData()) {
+            const value = this.displayValue(row, columnId).trim();
+            const normalizedValue = value.toLocaleLowerCase();
+            if (!value || seen.has(normalizedValue) || !normalizedValue.includes(normalizedTerm)) continue;
+
+            seen.add(normalizedValue);
+            suggestions.push(value);
+            if (suggestions.length === 10) break;
+        }
+
+        return suggestions;
     }
 }

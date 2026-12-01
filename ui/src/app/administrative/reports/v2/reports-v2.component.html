@@ -683,8 +683,13 @@ SPDX-License-Identifier: EUPL-1.2
                                         [id]="'column-search-' + opt.id"
                                         type="search"
                                         class="form-control form-control-sm"
+                                        [ngbTypeahead]="columnSearchTypeahead(opt.id)"
+                                        [minLength]="0"
+                                        container="body"
                                         [value]="columnSearchTerms()[opt.id] || ''"
                                         (input)="setColumnSearch(opt.id, $any($event.target).value)"
+                                        (focus)="showColumnSearchSuggestions(opt.id, $any($event.target).value)"
+                                        (selectItem)="selectColumnSearch(opt.id, $event)"
                                         placeholder="{{ 'i18n_search' | translate }}"
                                     />
                                 </th>

@@ -7,7 +7,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { CoursePickerService } from 'src/app/exam/editor/common/course-picker.service';
 import { ExamExecutionType, Implementation } from 'src/app/exam/exam.model';
 import { ExamService } from 'src/app/exam/exam.service';
@@ -389,6 +389,129 @@ describe('ReportsV2Component', () => {
 
         component.setColumnSearch('firstName', '');
         expect(component.sortedReportData()).toEqual([firstRow, secondRow]);
+    });
+
+    it('should suggest distinct nonempty values on focus and while typing', () => {
+        const makeRow = () =>
+            Object.fromEntries(component.columnOptions().map(({ id }) => [id, ''])) as unknown as ReportDataRow;
+        const missingValueRow = { ...makeRow(), firstName: undefined } as unknown as ReportDataRow;
+        const rows = [
+            { ...makeRow(), firstName: 'Alice' },
+            { ...makeRow(), firstName: 'alice' },
+            { ...makeRow(), firstName: '' },
+            missingValueRow,
+            { ...makeRow(), firstName: 'Bob' },
+            { ...makeRow(), firstName: 'Alina' },
+        ];
+        component.reportData.set(rows);
+
+        const query = new Subject<string>();
+        const suggestions: string[][] = [];
+        component
+            .columnSearchTypeahead('firstName')(query)
+            .subscribe((items) => suggestions.push(items));
+
+        component.showColumnSearchSuggestions('firstName', '');
+        expect(suggestions.at(-1)).toEqual(['Alice', 'Bob', 'Alina']);
+
+        query.next('AL');
+        expect(suggestions.at(-1)).toEqual(['Alice', 'Alina']);
+    });
+
+    it('should limit suggestions but search values beyond the initial results', () => {
+        const columns = component.columnOptions();
+        component.reportData.set(
+            Array.from(
+                { length: 12 },
+                (_, index) =>
+                    Object.fromEntries(
+                        columns.map(({ id }) => [id, id === 'firstName' ? `Student ${index + 1}` : '']),
+                    ) as unknown as ReportDataRow,
+            ),
+        );
+
+        const query = new Subject<string>();
+        const suggestions: string[][] = [];
+        component
+            .columnSearchTypeahead('firstName')(query)
+            .subscribe((items) => suggestions.push(items));
+        query.next('');
+        expect(suggestions.at(-1)).toHaveLength(10);
+
+        query.next('Student 12');
+        expect(suggestions.at(-1)).toEqual(['Student 12']);
+    });
+
+    it('should use translated displayed values for assessment status suggestions', () => {
+        const translate = TestBed.inject(TranslateService);
+        translate.setTranslation('fi', { i18n_exam_status_published: 'Published assessment' }, true);
+        component.reportData.set([
+            ...['PUBLISHED', 'PUBLISHED', ''].map(
+                (assessmentStatus) =>
+                    Object.fromEntries(
+                        component
+                            .columnOptions()
+                            .map(({ id }) => [id, id === 'assessmentStatus' ? assessmentStatus : '']),
+                    ) as unknown as ReportDataRow,
+            ),
+        ]);
+
+        const query = new Subject<string>();
+        const suggestions: string[][] = [];
+        component
+            .columnSearchTypeahead('assessmentStatus')(query)
+            .subscribe((items) => suggestions.push(items));
+        component.showColumnSearchSuggestions('assessmentStatus', 'PUBLISHED');
+
+        expect(suggestions.at(-1)).toEqual(['Published assessment']);
+    });
+
+    it('should select a suggestion and refresh suggestions when report data changes without another request', () => {
+        const columns = component.columnOptions();
+        const makeRow = (firstName: string) =>
+            Object.fromEntries(
+                columns.map(({ id }) => [id, id === 'firstName' ? firstName : '']),
+            ) as unknown as ReportDataRow;
+        const requestCount = listReservationsMock.mock.calls.length;
+        component.reportData.set([makeRow('Alice')]);
+
+        const query = new Subject<string>();
+        const suggestions: string[][] = [];
+        component
+            .columnSearchTypeahead('firstName')(query)
+            .subscribe((items) => suggestions.push(items));
+        query.next('');
+        expect(suggestions.at(-1)).toEqual(['Alice']);
+
+        component.selectColumnSearch('firstName', { item: 'Alice' } as Parameters<
+            ReportsV2Component['selectColumnSearch']
+        >[1]);
+        expect(component.columnSearchTerms()['firstName']).toBe('Alice');
+        expect(component.sortedReportData()).toEqual([makeRow('Alice')]);
+
+        component.reportData.set([makeRow('Bob')]);
+        query.next('B');
+        expect(suggestions.at(-1)).toEqual(['Bob']);
+        expect(listReservationsMock).toHaveBeenCalledTimes(requestCount);
+    });
+
+    it('should render a body-attached column typeahead and open suggestions on focus', () => {
+        const columns = component.columnOptions();
+        const row = Object.fromEntries(
+            columns.map(({ id }) => [id, id === 'firstName' ? 'Alice' : '']),
+        ) as unknown as ReportDataRow;
+        component.reportData.set([row]);
+        fixture.detectChanges();
+
+        const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+            '#column-search-firstName',
+        );
+        expect(input?.getAttribute('type')).toBe('search');
+        expect(input?.getAttribute('container')).toBe('body');
+        input?.dispatchEvent(new FocusEvent('focus'));
+        fixture.detectChanges();
+
+        expect(document.body.querySelector('ngb-typeahead-window')?.textContent).toContain('Alice');
     });
 
     it('should search translated assessment status text', () => {
