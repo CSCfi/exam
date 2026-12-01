@@ -95,6 +95,7 @@ export class ReportsV2Component {
     readonly studentNumber = signal('');
     readonly email = signal('');
     readonly visibleColumns = signal<string[]>([]);
+    readonly columnSearchTerms = signal<Record<string, string>>({});
     readonly sortColumn = signal<keyof ReportRow | undefined>(undefined);
     readonly sortDirection = signal<'asc' | 'desc'>('asc');
 
@@ -106,14 +107,20 @@ export class ReportsV2Component {
 
     readonly sortedReportData = computed(() => {
         const data = this.reportData();
+        const searchTerms = Object.entries(this.columnSearchTerms()).filter(([, term]) => term.trim() !== '');
+        const filteredData = data.filter((row) =>
+            searchTerms.every(([column, term]) =>
+                this.displayValue(row, column).toLowerCase().includes(term.trim().toLowerCase()),
+            ),
+        );
         const column = this.sortColumn();
         const direction = this.sortDirection();
 
         if (!column) {
-            return data;
+            return filteredData;
         }
 
-        return [...data].sort((a, b) => {
+        return [...filteredData].sort((a, b) => {
             const valA = a[column] ?? '';
             const valB = b[column] ?? '';
 
@@ -420,6 +427,11 @@ export class ReportsV2Component {
         const current = this.visibleColumns();
         if (current.includes(columnId)) {
             this.visibleColumns.set(current.filter((c) => c !== columnId));
+            this.columnSearchTerms.update((terms) => {
+                const updated = { ...terms };
+                delete updated[columnId];
+                return updated;
+            });
         } else {
             this.visibleColumns.set([...current, columnId]);
         }
@@ -431,6 +443,12 @@ export class ReportsV2Component {
 
     hideAllColumns() {
         this.visibleColumns.set([]);
+        this.columnSearchTerms.set({});
+    }
+
+    setColumnSearch(columnId: string | undefined, term: string) {
+        if (!columnId) return;
+        this.columnSearchTerms.update((terms) => ({ ...terms, [columnId]: term }));
     }
 
     sort(columnId: string) {
@@ -529,4 +547,11 @@ export class ReportsV2Component {
                       ),
             ),
         );
+
+    private displayValue(row: ReportRow, columnId: string): string {
+        const value = row[columnId as keyof ReportRow] ?? '';
+        return columnId === 'assessmentStatus'
+            ? this.translate.instant(`i18n_exam_status_${value.toLowerCase()}`)
+            : value;
+    }
 }

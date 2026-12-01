@@ -214,7 +214,7 @@ SPDX-License-Identifier: EUPL-1.2
         </div>
     </div>
 
-    @if (sortedReportData().length > 0) {
+    @if (reportData().length > 0) {
         <div class="mt-4 overflow-auto">
             <table class="table table-striped table-hover table-bordered table-sm">
                 <thead class="sticky-top">
@@ -672,6 +672,25 @@ SPDX-License-Identifier: EUPL-1.2
                             </th>
                         }
                     </tr>
+                    <tr class="column-search-row">
+                        @for (opt of columnOptions(); track opt.id) {
+                            @if (opt.id && visibleColumns().includes(opt.id)) {
+                                <th scope="col">
+                                    <label class="visually-hidden" [for]="'column-search-' + opt.id">
+                                        {{ opt.label || '' | translate }} {{ 'i18n_search' | translate }}
+                                    </label>
+                                    <input
+                                        [id]="'column-search-' + opt.id"
+                                        type="search"
+                                        class="form-control form-control-sm"
+                                        [value]="columnSearchTerms()[opt.id] || ''"
+                                        (input)="setColumnSearch(opt.id, $any($event.target).value)"
+                                        placeholder="{{ 'i18n_search' | translate }}"
+                                    />
+                                </th>
+                            }
+                        }
+                    </tr>
                 </thead>
                 <tbody>
                     @for (row of sortedReportData(); track $index) {
@@ -778,6 +797,12 @@ SPDX-License-Identifier: EUPL-1.2
                             @if (visibleColumns().includes('examMethod')) {
                                 <td>{{ row.examMethod }}</td>
                             }
+                        </tr>
+                    } @empty {
+                        <tr>
+                            <td [attr.colspan]="visibleColumns().length || 1" class="text-center">
+                                {{ 'i18n_reports_no_data' | translate }}
+                            </td>
                         </tr>
                     }
                 </tbody>

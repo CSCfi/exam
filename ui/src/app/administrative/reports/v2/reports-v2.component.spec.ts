@@ -17,10 +17,13 @@ import { CommonExamService } from 'src/app/shared/miscellaneous/common-exam.serv
 import { vi } from 'vitest';
 import { ReportsV2Component } from './reports-v2.component';
 
+type ReportDataRow = ReturnType<ReportsV2Component['reportData']>[number];
+
 describe('ReportsV2Component', () => {
     let component: ReportsV2Component;
     let fixture: ComponentFixture<ReportsV2Component>;
     let listReservationsMock: ReturnType<typeof vi.fn>;
+    let downloadMock: ReturnType<typeof vi.fn>;
 
     const mockReservations = [
         {
@@ -111,6 +114,7 @@ describe('ReportsV2Component', () => {
     beforeEach(async () => {
         vi.useFakeTimers();
         listReservationsMock = vi.fn().mockReturnValue(of(mockReservations));
+        downloadMock = vi.fn();
 
         await TestBed.configureTestingModule({
             imports: [ReportsV2Component, TranslateModule.forRoot()],
@@ -175,7 +179,7 @@ describe('ReportsV2Component', () => {
                 {
                     provide: FileService,
                     useValue: {
-                        download: vi.fn(),
+                        download: downloadMock,
                     },
                 },
             ],
@@ -347,6 +351,108 @@ describe('ReportsV2Component', () => {
         const data = component.reportData();
         expect(data.length).toBe(1);
         expect(data[0].additionalInfo).toBe('Locked review feedback details');
+    });
+
+    it('should search every report column case-insensitively without another reservation request', () => {
+        component.email.set('example.com');
+        TestBed.flushEffects();
+        vi.advanceTimersByTime(350);
+        const requestCount = listReservationsMock.mock.calls.length;
+
+        const columns = component.columnOptions();
+        const firstRow = Object.fromEntries(columns.map(({ id }) => [id, `first-${id}`])) as unknown as ReportDataRow;
+        const secondRow = Object.fromEntries(columns.map(({ id }) => [id, `second-${id}`])) as unknown as ReportDataRow;
+        component.reportData.set([firstRow, secondRow]);
+
+        for (const { id } of columns) {
+            component.setColumnSearch(id, `FIRST-${id}`);
+            expect(component.sortedReportData()).toEqual([firstRow]);
+            component.setColumnSearch(id, '');
+        }
+
+        expect(component.sortedReportData()).toEqual([firstRow, secondRow]);
+        expect(listReservationsMock).toHaveBeenCalledTimes(requestCount);
+    });
+
+    it('should combine column searches and restore rows when a search is cleared', () => {
+        const columns = component.columnOptions();
+        const firstRow = Object.fromEntries(columns.map(({ id }) => [id, `first-${id}`])) as unknown as ReportDataRow;
+        const secondRow = Object.fromEntries(columns.map(({ id }) => [id, `second-${id}`])) as unknown as ReportDataRow;
+        component.reportData.set([firstRow, secondRow]);
+
+        component.setColumnSearch('firstName', 'first-');
+        component.setColumnSearch('courseCode', 'second-');
+        expect(component.sortedReportData()).toEqual([]);
+
+        component.setColumnSearch('courseCode', '');
+        expect(component.sortedReportData()).toEqual([firstRow]);
+
+        component.setColumnSearch('firstName', '');
+        expect(component.sortedReportData()).toEqual([firstRow, secondRow]);
+    });
+
+    it('should search translated assessment status text', () => {
+        const translate = TestBed.inject(TranslateService);
+        translate.setTranslation('fi', { i18n_exam_status_published: 'Published assessment' }, true);
+        component.email.set('alice@example.com');
+        TestBed.flushEffects();
+        vi.advanceTimersByTime(350);
+
+        component.setColumnSearch('assessmentStatus', 'PUBLISHED ASSESSMENT');
+
+        expect(component.sortedReportData().map((row) => row.firstName)).toEqual(['Alice']);
+    });
+
+    it('should keep column search controls available when no rows match', () => {
+        const columns = component.columnOptions();
+        const row = Object.fromEntries(columns.map(({ id }) => [id, `value-${id}`])) as unknown as ReportDataRow;
+        component.reportData.set([row]);
+        component.setColumnSearch('firstName', 'no match');
+        fixture.detectChanges();
+
+        const compiled = fixture.nativeElement as HTMLElement;
+        expect(compiled.querySelector('table')).toBeTruthy();
+        expect(compiled.querySelector('#column-search-firstName')).toBeTruthy();
+        expect(compiled.querySelector('tbody')?.textContent).toContain('i18n_reports_no_data');
+    });
+
+    it('should clear a column search when that column is hidden', () => {
+        const columns = component.columnOptions();
+        const row = Object.fromEntries(columns.map(({ id }) => [id, `value-${id}`])) as unknown as ReportDataRow;
+        component.reportData.set([row]);
+        component.setColumnSearch('firstName', 'value-firstName');
+
+        component.toggleColumn('firstName');
+        fixture.detectChanges();
+
+        expect(component.sortedReportData()).toEqual([row]);
+        expect((fixture.nativeElement as HTMLElement).querySelector('#column-search-firstName')).toBeFalsy();
+
+        component.toggleColumn('firstName');
+        fixture.detectChanges();
+        expect(
+            (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#column-search-firstName')?.value,
+        ).toBe('');
+    });
+
+    it('should sort and export only the filtered report rows', () => {
+        component.email.set('example.com');
+        TestBed.flushEffects();
+        vi.advanceTimersByTime(350);
+
+        component.setColumnSearch('firstName', 'a');
+        component.sort('firstName');
+        component.sort('firstName');
+        expect(component.sortedReportData().map((row) => row.firstName)).toEqual(['Charlie', 'Alice']);
+
+        fixture.detectChanges();
+        const exportButton = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).find(
+            (button) => button.textContent?.includes('i18n_export_excel'),
+        );
+        exportButton?.click();
+
+        const exportedRows = downloadMock.mock.calls[0][2].body.rows as string[][];
+        expect(exportedRows.map((row) => row[0])).toEqual(['Charlie', 'Alice']);
     });
 
     it('should render sortable icon when column is unsorted and caret icons when sorted', () => {

@@ -21,6 +21,14 @@ xm-dropdown-select {
         z-index: 1;
     }
 
+    .column-search-row th {
+        top: 2.5rem;
+    }
+
+    .column-search-row input {
+        min-width: 10rem;
+    }
+
     th {
         background-color: #f8f9fa;
         border-bottom: 2px solid #dee2e6;
