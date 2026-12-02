@@ -6,12 +6,15 @@ import { provideHttpClient, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { of, Subject } from 'rxjs';
+import { DateTime } from 'luxon';
+import { of, Subject, throwError } from 'rxjs';
 import { CoursePickerService } from 'src/app/exam/editor/common/course-picker.service';
 import { ExamExecutionType, Implementation } from 'src/app/exam/exam.model';
 import { ExamService } from 'src/app/exam/exam.service';
 import { ReservationService } from 'src/app/reservation/reservation.service';
+import { DatePickerComponent } from 'src/app/shared/date/date-picker.component';
 import { FileService } from 'src/app/shared/file/file.service';
 import { CommonExamService } from 'src/app/shared/miscellaneous/common-exam.service';
 import { vi } from 'vitest';
@@ -111,6 +114,28 @@ describe('ReportsV2Component', () => {
         },
     ];
 
+    const createLargeResult = (count: number) =>
+        Array.from({ length: count }, (_, index) => {
+            const source = mockReservations[index % mockReservations.length];
+            return {
+                ...source,
+                id: index + 1,
+                externalUserRef: index % 2 === 0 ? `external-${index}` : undefined,
+                participation: index % 3 === 0 ? { started: '2026-03-01T10:00:00Z' } : undefined,
+                user: {
+                    ...source.user,
+                    firstName: `Student${index}`,
+                    email: `student${index}@example.com`,
+                    eppn: `student${index}@uni.fi`,
+                    userIdentifier: `${index}`,
+                },
+                enrolment: {
+                    ...source.enrolment,
+                    exam: { ...source.enrolment.exam, id: index + 101 },
+                },
+            };
+        });
+
     beforeEach(async () => {
         vi.useFakeTimers();
         listReservationsMock = vi.fn().mockReturnValue(of(mockReservations));
@@ -185,7 +210,18 @@ describe('ReportsV2Component', () => {
             ],
         }).compileComponents();
 
-        TestBed.inject(TranslateService).use('fi');
+        const translate = TestBed.inject(TranslateService);
+        translate.setTranslation(
+            'fi',
+            {
+                i18n_reports_page_indicator: 'Sivu {{current}} / {{total}}',
+                i18n_reports_page_size: 'Tuloksia sivulla',
+                i18n_reports_result_count: 'Hakutuloksia: {{count}} (näytetään {{visible}})',
+                i18n_reports_no_data: 'Valituilla hakuehdoilla ei löytynyt tietoja.',
+            },
+            true,
+        );
+        translate.use('fi');
         fixture = TestBed.createComponent(ReportsV2Component);
         component = fixture.componentInstance;
         TestBed.flushEffects();
@@ -205,6 +241,376 @@ describe('ReportsV2Component', () => {
             { id: 'MATURITY', value: 'MATURITY', label: 'i18n_maturity' },
             { id: 'PRINTOUT', value: 'PRINTOUT', label: 'i18n_printout_exam' },
         ]);
+    });
+
+    it('should show a zero search result count before a report is generated', () => {
+        const compiled = fixture.nativeElement as HTMLElement;
+        const resultCount = compiled.querySelector('.reports-result-count');
+
+        expect(resultCount?.textContent).toContain('Hakutuloksia: 0 (näytetään 0)');
+        expect((compiled.querySelector('#reports-page-size') as HTMLSelectElement).value).toBe('30');
+        expect(compiled.querySelector('table')).toBeTruthy();
+        expect(compiled.querySelectorAll('thead th').length).toBeGreaterThan(0);
+        expect(compiled.querySelector('.reports-empty-message')?.textContent).toContain(
+            'Valituilla hakuehdoilla ei löytynyt tietoja.',
+        );
+        expect(compiled.querySelector('nav[aria-label="i18n_reports_pagination"]')).toBeNull();
+        expect(listReservationsMock).not.toHaveBeenCalled();
+    });
+
+    it('should reuse the large reservation and event result when local filters change', () => {
+        const largeResult = createLargeResult(1000);
+        listReservationsMock.mockReturnValue(of(largeResult));
+
+        component.email.set('example.com');
+        TestBed.flushEffects();
+        vi.advanceTimersByTime(350);
+        expect(listReservationsMock).toHaveBeenCalledTimes(1);
+        expect(component.reportData()).toHaveLength(750);
+
+        component.email.set('student1@example.com');
+        component.studentNumber.set('1');
+        TestBed.flushEffects();
+        vi.advanceTimersByTime(350);
+
+        expect(component.reportData().map((row) => row.firstName)).toEqual(['Student1']);
+        expect(listReservationsMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('should render 30 globally sorted rows per page and reset pagination after changes', () => {
+        listReservationsMock.mockReturnValueOnce(of(createLargeResult(1003)));
+        component.email.set('example.com');
+        TestBed.flushEffects();
+        vi.advanceTimersByTime(350);
+
+        component.sort('firstName');
+        const sortedRows = component.sortedReportData();
+        expect(sortedRows).toHaveLength(753);
+        expect(component.totalPages()).toBe(26);
+        expect(component.paginatedReportData()).toEqual(sortedRows.slice(0, 30));
+
+        fixture.detectChanges();
+        const compiled = fixture.nativeElement as HTMLElement;
+        expect(compiled.querySelector('.reports-empty-message')).toBeNull();
+        const resultCount = compiled.querySelector('.reports-result-count');
+        expect(resultCount?.textContent).toContain('Hakutuloksia: 753 (näytetään 30)');
+        const pageSizeSelect = compiled.querySelector('#reports-page-size') as HTMLSelectElement;
+        expect(Array.from(pageSizeSelect.options, (option) => option.value)).toEqual(['30', '50', '100', '250']);
+        const pagination = compiled.querySelector('nav[aria-label="i18n_reports_pagination"]');
+        expect(pagination).toBeTruthy();
+        const previousButton = Array.from(pagination?.querySelectorAll('button') ?? []).find((button) =>
+            button.textContent?.includes('i18n_reports_previous_page'),
+        );
+        const nextButton = Array.from(pagination?.querySelectorAll('button') ?? []).find((button) =>
+            button.textContent?.includes('i18n_reports_next_page'),
+        );
+        expect(previousButton?.disabled).toBe(true);
+        expect(nextButton?.disabled).toBe(false);
+        expect(pagination?.textContent).toContain('Sivu 1 / 26');
+        expect(pagination?.querySelector('.badge')).toBeTruthy();
+        expect(compiled.querySelectorAll('tbody tr')).toHaveLength(30);
+
+        component.nextPage();
+        expect(component.currentPage()).toBe(2);
+        expect(component.paginatedReportData()).toEqual(sortedRows.slice(30, 60));
+        fixture.detectChanges();
+        expect(previousButton?.disabled).toBe(false);
+        expect(pagination?.textContent).toContain('Sivu 2 / 26');
+        expect(resultCount?.textContent).toContain('Hakutuloksia: 753 (näytetään 30)');
+        expect(compiled.querySelectorAll('tbody tr')).toHaveLength(30);
+
+        pageSizeSelect.value = '50';
+        pageSizeSelect.dispatchEvent(new Event('change'));
+        fixture.detectChanges();
+        expect(component.pageSize()).toBe(50);
+        expect(component.currentPage()).toBe(1);
+        expect(component.totalPages()).toBe(16);
+        expect(component.paginatedReportData()).toEqual(sortedRows.slice(0, 50));
+        expect(resultCount?.textContent).toContain('Hakutuloksia: 753 (näytetään 50)');
+        expect(compiled.querySelectorAll('tbody tr')).toHaveLength(50);
+
+        component.currentPage.set(component.totalPages());
+        fixture.detectChanges();
+        expect(component.paginatedReportData()).toEqual(sortedRows.slice(750));
+        expect(resultCount?.textContent).toContain('Hakutuloksia: 753 (näytetään 3)');
+        expect(compiled.querySelectorAll('tbody tr')).toHaveLength(3);
+
+        pageSizeSelect.value = '30';
+        pageSizeSelect.dispatchEvent(new Event('change'));
+        fixture.detectChanges();
+        expect(component.currentPage()).toBe(1);
+
+        component.previousPage();
+        expect(component.currentPage()).toBe(1);
+
+        component.currentPage.set(component.totalPages());
+        expect(component.paginatedReportData()).toEqual(sortedRows.slice(750));
+        fixture.detectChanges();
+        expect(nextButton?.disabled).toBe(true);
+        expect(compiled.querySelectorAll('tbody tr')).toHaveLength(3);
+
+        component.setColumnSearch('firstName', 'Student100');
+        expect(component.currentPage()).toBe(1);
+        expect(component.sortedReportData().map((row) => row.firstName)).toEqual([
+            'Student100',
+            'Student1000',
+            'Student1001',
+            'Student1002',
+        ]);
+        expect(component.paginatedReportData()).toHaveLength(4);
+        fixture.detectChanges();
+        expect(resultCount?.textContent).toContain('Hakutuloksia: 4 (näytetään 4)');
+
+        component.setColumnSearch('firstName', 'no matching student');
+        fixture.detectChanges();
+        expect(resultCount?.textContent).toContain('Hakutuloksia: 0 (näytetään 0)');
+        expect(compiled.querySelector('.reports-empty-message')?.textContent).toContain(
+            'Valituilla hakuehdoilla ei löytynyt tietoja.',
+        );
+        expect(compiled.querySelector('nav[aria-label="i18n_reports_pagination"]')).toBeNull();
+
+        component.setColumnSearch('firstName', '');
+        component.nextPage();
+        component.sort('lastName');
+        expect(component.currentPage()).toBe(1);
+
+        component.nextPage();
+        component.status.set('PUBLISHED');
+        TestBed.flushEffects();
+        vi.advanceTimersByTime(350);
+        expect(component.reportData()).toHaveLength(3);
+        expect(component.currentPage()).toBe(1);
+        expect(component.paginatedReportData()).toHaveLength(3);
+    });
+
+    it('should report large-fixture processing metrics without timing thresholds', () => {
+        listReservationsMock.mockReturnValueOnce(of(createLargeResult(1003)));
+        component.email.set('example.com');
+        TestBed.flushEffects();
+        vi.advanceTimersByTime(350);
+        vi.useRealTimers();
+
+        const filterStart = performance.now();
+        component.setColumnSearch('firstName', 'Student');
+        component.sort('firstName');
+        const filteredRows = component.sortedReportData();
+        const filterAndSortMs = performance.now() - filterStart;
+
+        const suggestionComponent = component as unknown as {
+            columnSearchSuggestions: (columnId: string, term: string) => string[];
+        };
+        const suggestionStart = performance.now();
+        for (let scan = 0; scan < 5; scan++) {
+            suggestionComponent.columnSearchSuggestions('assessmentStatus', 'published');
+        }
+        const fiveSuggestionScansMs = performance.now() - suggestionStart;
+
+        fixture.detectChanges();
+        const renderedRowCount = (fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr').length;
+        const exportButton = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).find(
+            (button) => button.textContent?.includes('i18n_export_excel'),
+        );
+        const exportStart = performance.now();
+        exportButton?.click();
+        const exportPreparationMs = performance.now() - exportStart;
+        const exportedRows = downloadMock.mock.calls[0][2].body.rows as string[][];
+
+        console.info(
+            'reports-v2 large-fixture metrics',
+            JSON.stringify({
+                fixtureRows: 1003,
+                matchingRows: filteredRows.length,
+                endpointCalls: listReservationsMock.mock.calls.length,
+                renderedRows: renderedRowCount,
+                filterAndSortMs,
+                fiveSuggestionScansMs,
+                exportPreparationMs,
+                exportedRows: exportedRows.length,
+            }),
+        );
+        expect(filteredRows).toHaveLength(753);
+        expect(listReservationsMock).toHaveBeenCalledTimes(1);
+        expect(renderedRowCount).toBe(30);
+        expect(exportedRows).toHaveLength(753);
+    });
+
+    it('should refetch when server filters change and when the report is refreshed', () => {
+        component.email.set('example.com');
+        TestBed.flushEffects();
+        vi.advanceTimersByTime(350);
+        expect(listReservationsMock).toHaveBeenCalledTimes(1);
+
+        component.status.set('PUBLISHED');
+        TestBed.flushEffects();
+        vi.advanceTimersByTime(350);
+        expect(listReservationsMock).toHaveBeenCalledTimes(2);
+        expect(listReservationsMock).toHaveBeenLastCalledWith({ state: 'PUBLISHED' });
+
+        component.refreshReport();
+        expect(listReservationsMock).toHaveBeenCalledTimes(3);
+        expect(listReservationsMock).toHaveBeenLastCalledWith({ state: 'PUBLISHED' });
+    });
+
+    it('should apply the visible date controls to the report query and enable export', () => {
+        const exportButton = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).find(
+            (button) => button.textContent?.includes('i18n_export_excel'),
+        );
+        expect(exportButton?.disabled).toBe(true);
+
+        const datePickers = fixture.debugElement
+            .queryAll(By.directive(DatePickerComponent))
+            .map((debugElement) => debugElement.componentInstance as DatePickerComponent);
+        expect(datePickers).toHaveLength(2);
+
+        const startDate = new Date(2026, 2, 1);
+        const endDate = new Date(2026, 2, 31);
+        datePickers[0].updated.emit({ date: startDate });
+        datePickers[1].updated.emit({ date: endDate });
+        TestBed.flushEffects();
+        vi.advanceTimersByTime(350);
+        fixture.detectChanges();
+
+        expect(listReservationsMock).toHaveBeenCalledTimes(1);
+        expect(listReservationsMock).toHaveBeenLastCalledWith({
+            start: DateTime.fromJSDate(startDate).startOf('day').toISO(),
+            end: DateTime.fromJSDate(endDate).endOf('day').toISO(),
+        });
+        expect(exportButton?.disabled).toBe(false);
+    });
+
+    it('should load reports from either date control and clear rows after the last date is cleared', () => {
+        const datePickers = fixture.debugElement
+            .queryAll(By.directive(DatePickerComponent))
+            .map((debugElement) => debugElement.componentInstance as DatePickerComponent);
+        const startDate = new Date(2026, 2, 1);
+        const endDate = new Date(2026, 2, 31);
+        const compiled = fixture.nativeElement as HTMLElement;
+
+        datePickers[0].updated.emit({ date: startDate });
+        TestBed.flushEffects();
+        vi.advanceTimersByTime(350);
+        fixture.detectChanges();
+
+        expect(listReservationsMock).toHaveBeenCalledTimes(1);
+        expect(component.reportData()).toHaveLength(3);
+
+        datePickers[0].updated.emit({ date: null });
+        TestBed.flushEffects();
+        vi.advanceTimersByTime(350);
+        fixture.detectChanges();
+
+        expect(component.startDate()).toBeNull();
+        expect(component.reportData()).toEqual([]);
+        expect(compiled.querySelector('.reports-empty-message')?.textContent).toContain(
+            'Valituilla hakuehdoilla ei löytynyt tietoja.',
+        );
+        expect(listReservationsMock).toHaveBeenCalledTimes(1);
+
+        datePickers[1].updated.emit({ date: endDate });
+        TestBed.flushEffects();
+        vi.advanceTimersByTime(350);
+        fixture.detectChanges();
+
+        expect(listReservationsMock).toHaveBeenCalledTimes(2);
+        expect(listReservationsMock).toHaveBeenLastCalledWith({
+            end: DateTime.fromJSDate(endDate).endOf('day').toISO(),
+        });
+        expect(component.reportData()).toHaveLength(3);
+
+        datePickers[1].updated.emit({ date: null });
+        TestBed.flushEffects();
+        vi.advanceTimersByTime(350);
+        fixture.detectChanges();
+
+        expect(component.endDate()).toBeNull();
+        expect(component.reportData()).toEqual([]);
+        expect(compiled.querySelector('.reports-empty-message')?.textContent).toContain(
+            'Valituilla hakuehdoilla ei löytynyt tietoja.',
+        );
+        expect(compiled.querySelector('nav[aria-label="i18n_reports_pagination"]')).toBeNull();
+        expect(listReservationsMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('should keep the table visible when a selected date returns no reports', () => {
+        listReservationsMock.mockReturnValueOnce(of([]));
+        const datePicker = fixture.debugElement.query(By.directive(DatePickerComponent))
+            .componentInstance as DatePickerComponent;
+
+        datePicker.updated.emit({ date: new Date(2026, 2, 1) });
+        TestBed.flushEffects();
+        vi.advanceTimersByTime(350);
+        fixture.detectChanges();
+
+        const compiled = fixture.nativeElement as HTMLElement;
+        expect(listReservationsMock).toHaveBeenCalledTimes(1);
+        expect(compiled.querySelector('table')).toBeTruthy();
+        expect(compiled.querySelectorAll('thead th').length).toBeGreaterThan(0);
+        expect(compiled.querySelector('.reports-empty-message')?.textContent).toContain(
+            'Valituilla hakuehdoilla ei löytynyt tietoja.',
+        );
+        expect(compiled.querySelector('nav[aria-label="i18n_reports_pagination"]')).toBeNull();
+    });
+
+    it('should discard cached results when every filter is cleared', () => {
+        component.email.set('example.com');
+        TestBed.flushEffects();
+        vi.advanceTimersByTime(350);
+        expect(component.reportData()).toHaveLength(3);
+
+        component.email.set('');
+        TestBed.flushEffects();
+        vi.advanceTimersByTime(350);
+        expect(component.reportData()).toEqual([]);
+        expect(listReservationsMock).toHaveBeenCalledTimes(1);
+
+        component.studentNumber.set('123');
+        TestBed.flushEffects();
+        vi.advanceTimersByTime(350);
+        expect(component.reportData().map((row) => row.firstName)).toEqual(['Alice']);
+        expect(listReservationsMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('should not cache a failed result and should allow refresh to retry it', () => {
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        listReservationsMock
+            .mockReturnValueOnce(throwError(() => new Error('request failed')))
+            .mockReturnValueOnce(of(mockReservations));
+
+        component.email.set('example.com');
+        TestBed.flushEffects();
+        vi.advanceTimersByTime(350);
+        expect(listReservationsMock).toHaveBeenCalledTimes(1);
+
+        component.email.set('alice@example.com');
+        TestBed.flushEffects();
+        vi.advanceTimersByTime(350);
+        expect(component.reportData()).toEqual([]);
+        expect(listReservationsMock).toHaveBeenCalledTimes(1);
+
+        component.refreshReport();
+        expect(component.reportData().map((row) => row.firstName)).toEqual(['Alice']);
+        expect(listReservationsMock).toHaveBeenCalledTimes(2);
+        consoleError.mockRestore();
+    });
+
+    it('should ignore a superseded request when a server filter changes', () => {
+        const staleResponse = new Subject<typeof mockReservations>();
+        const currentResponse = new Subject<typeof mockReservations>();
+        listReservationsMock.mockReturnValueOnce(staleResponse).mockReturnValueOnce(currentResponse);
+
+        component.email.set('example.com');
+        TestBed.flushEffects();
+        vi.advanceTimersByTime(350);
+        expect(listReservationsMock).toHaveBeenCalledTimes(1);
+
+        component.status.set('PUBLISHED');
+        TestBed.flushEffects();
+        vi.advanceTimersByTime(350);
+        expect(listReservationsMock).toHaveBeenCalledTimes(2);
+
+        currentResponse.next([mockReservations[0]]);
+        staleResponse.next([mockReservations[1]]);
+        expect(component.reportData().map((row) => row.firstName)).toEqual(['Alice']);
     });
 
     it('should filter reservations by selected exam execution type', () => {
@@ -415,6 +821,7 @@ describe('ReportsV2Component', () => {
         expect(suggestions.at(-1)).toEqual(['Alice', 'Bob', 'Alina']);
 
         query.next('AL');
+        vi.advanceTimersByTime(75);
         expect(suggestions.at(-1)).toEqual(['Alice', 'Alina']);
     });
 
@@ -435,15 +842,18 @@ describe('ReportsV2Component', () => {
             .subscribe((items) => suggestions.push(items));
 
         query.next('');
+        vi.advanceTimersByTime(75);
         expect(component.sortedReportData()).toEqual([]);
         expect(suggestions.at(-1)).toEqual(['Bob']);
 
         component.setColumnSearch('courseCode', 'no matching course');
         query.next('');
+        vi.advanceTimersByTime(75);
         expect(suggestions.at(-1)).toEqual([]);
 
         component.setColumnSearch('courseCode', '');
         query.next('');
+        vi.advanceTimersByTime(75);
         expect(suggestions.at(-1)).toEqual(['Alice', 'Bob']);
     });
 
@@ -465,10 +875,47 @@ describe('ReportsV2Component', () => {
             .columnSearchTypeahead('firstName')(query)
             .subscribe((items) => suggestions.push(items));
         query.next('');
+        vi.advanceTimersByTime(75);
         expect(suggestions.at(-1)).toHaveLength(10);
 
         query.next('Student 12');
+        vi.advanceTimersByTime(75);
         expect(suggestions.at(-1)).toEqual(['Student 12']);
+    });
+
+    it('should coalesce rapid suggestion queries and scan using the latest term', () => {
+        const columns = component.columnOptions();
+        component.reportData.set(
+            Array.from(
+                { length: 20 },
+                (_, index) =>
+                    Object.fromEntries(
+                        columns.map(({ id }) => [id, id === 'firstName' ? `Student ${index}` : '']),
+                    ) as unknown as ReportDataRow,
+            ),
+        );
+
+        const query = new Subject<string>();
+        const suggestions: string[][] = [];
+        const suggestionComponent = component as unknown as {
+            columnSearchSuggestions: (columnId: string, term: string) => string[];
+        };
+        const suggestionScan = vi.spyOn(suggestionComponent, 'columnSearchSuggestions');
+        component
+            .columnSearchTypeahead('firstName')(query)
+            .subscribe((items) => suggestions.push(items));
+
+        query.next('S');
+        vi.advanceTimersByTime(25);
+        query.next('St');
+        vi.advanceTimersByTime(25);
+        query.next('Student 19');
+        vi.advanceTimersByTime(74);
+        expect(suggestionScan).not.toHaveBeenCalled();
+
+        vi.advanceTimersByTime(1);
+        expect(suggestionScan).toHaveBeenCalledTimes(1);
+        expect(suggestions.at(-1)).toEqual(['Student 19']);
     });
 
     it('should use translated displayed values for assessment status suggestions', () => {
@@ -495,6 +942,42 @@ describe('ReportsV2Component', () => {
         expect(suggestions.at(-1)).toEqual(['Published assessment']);
     });
 
+    it('should cache repeated status translations and refresh suggestions when language changes', () => {
+        const translate = TestBed.inject(TranslateService);
+        translate.setTranslation('fi', { i18n_exam_status_published: 'Published assessment' }, true);
+        translate.setTranslation('en', { i18n_exam_status_published: 'Published exam' }, true);
+        translate.use('fi').subscribe();
+        component.reportData.set(
+            ['PUBLISHED', 'PUBLISHED', ''].map(
+                (assessmentStatus) =>
+                    Object.fromEntries(
+                        component
+                            .columnOptions()
+                            .map(({ id }) => [id, id === 'assessmentStatus' ? assessmentStatus : '']),
+                    ) as unknown as ReportDataRow,
+            ),
+        );
+
+        const instant = vi.spyOn(translate, 'instant');
+        const query = new Subject<string>();
+        const suggestions: string[][] = [];
+        component
+            .columnSearchTypeahead('assessmentStatus')(query)
+            .subscribe((items) => suggestions.push(items));
+        component.showColumnSearchSuggestions('assessmentStatus', 'PUBLISHED');
+
+        expect(suggestions.at(-1)).toEqual(['Published assessment']);
+        expect(instant).toHaveBeenCalledTimes(2);
+
+        query.next('PUBLISHED');
+        vi.advanceTimersByTime(75);
+        expect(instant).toHaveBeenCalledTimes(2);
+
+        translate.use('en').subscribe();
+        expect(suggestions.at(-1)).toEqual(['Published exam']);
+        expect(instant).toHaveBeenCalledTimes(4);
+    });
+
     it('should select a suggestion and refresh suggestions when report data changes without another request', () => {
         const columns = component.columnOptions();
         const makeRow = (firstName: string) =>
@@ -510,6 +993,7 @@ describe('ReportsV2Component', () => {
             .columnSearchTypeahead('firstName')(query)
             .subscribe((items) => suggestions.push(items));
         query.next('');
+        vi.advanceTimersByTime(75);
         expect(suggestions.at(-1)).toEqual(['Alice']);
 
         component.selectColumnSearch('firstName', { item: 'Alice' } as Parameters<
@@ -520,6 +1004,7 @@ describe('ReportsV2Component', () => {
 
         component.reportData.set([makeRow('Bob')]);
         query.next('B');
+        vi.advanceTimersByTime(75);
         expect(suggestions.at(-1)).toEqual(['Bob']);
         expect(listReservationsMock).toHaveBeenCalledTimes(requestCount);
     });
@@ -565,7 +1050,9 @@ describe('ReportsV2Component', () => {
         const compiled = fixture.nativeElement as HTMLElement;
         expect(compiled.querySelector('table')).toBeTruthy();
         expect(compiled.querySelector('#column-search-firstName')).toBeTruthy();
-        expect(compiled.querySelector('tbody')?.textContent).toContain('i18n_reports_no_data');
+        expect(compiled.querySelector('.reports-empty-message')?.textContent).toContain(
+            'Valituilla hakuehdoilla ei löytynyt tietoja.',
+        );
     });
 
     it('should clear a column search when that column is hidden', () => {
@@ -605,6 +1092,32 @@ describe('ReportsV2Component', () => {
 
         const exportedRows = downloadMock.mock.calls[0][2].body.rows as string[][];
         expect(exportedRows.map((row) => row[0])).toEqual(['Charlie', 'Alice']);
+    });
+
+    it('should export all globally sorted matches from every page with selected columns', () => {
+        listReservationsMock.mockReturnValueOnce(of(createLargeResult(1003)));
+        component.email.set('example.com');
+        TestBed.flushEffects();
+        vi.advanceTimersByTime(350);
+
+        component.sort('firstName');
+        component.visibleColumns.set(['firstName', 'examId']);
+        component.currentPage.set(component.totalPages());
+        expect(component.paginatedReportData()).toHaveLength(3);
+
+        fixture.detectChanges();
+        const exportButton = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).find(
+            (button) => button.textContent?.includes('i18n_export_excel'),
+        );
+        exportButton?.click();
+
+        const { headers, rows } = downloadMock.mock.calls[0][2].body as { headers: string[]; rows: string[][] };
+        expect(headers).toEqual(['i18n_firstname', 'i18n_exam_id']);
+        expect(rows).toHaveLength(753);
+        expect(rows.every((row) => row.length === 2)).toBe(true);
+        expect(rows[0][0]).toBe('Student0');
+        expect(rows.at(-1)?.[0]).toBe('Student998');
+        expect(component.currentPage()).toBe(component.totalPages());
     });
 
     it('should render sortable icon when column is unsorted and caret icons when sorted', () => {

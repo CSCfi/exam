@@ -4,11 +4,11 @@
 
 import { CommonModule, DatePipe } from '@angular/common';
 import { Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
-import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { NgbDropdownModule, NgbTypeaheadModule, NgbTypeaheadSelectItemEvent } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { DateTime } from 'luxon';
-import { combineLatest, forkJoin, merge, Observable, of, Subject } from 'rxjs';
+import { combineLatest, EMPTY, forkJoin, merge, Observable, of, Subject } from 'rxjs';
 import { catchError, debounceTime, distinctUntilChanged, map, switchMap } from 'rxjs/operators';
 import { CoursePickerService } from 'src/app/exam/editor/common/course-picker.service';
 import {
@@ -19,6 +19,7 @@ import {
     type Implementation,
 } from 'src/app/exam/exam.model';
 import { ExamService } from 'src/app/exam/exam.service';
+import type { AnyReservation } from 'src/app/reservation/reservation.model';
 import { ReservationService, Selection } from 'src/app/reservation/reservation.service';
 import type { User } from 'src/app/session/session.model';
 import { PageContentComponent } from 'src/app/shared/components/page-content.component';
@@ -56,6 +57,18 @@ interface ReportRow {
     organisation: string;
     examType: string;
     examMethod: string;
+}
+
+interface ReportFilterSnapshot {
+    params: Selection;
+    queryKey: string;
+    hasAnyFilter: boolean;
+    course?: Course;
+    examType: string;
+    examMethod: string;
+    eppn: string;
+    studentNumber: string;
+    email: string;
 }
 
 @Component({
@@ -104,6 +117,9 @@ export class ReportsV2Component {
     readonly examMethodOptions = signal<Option<string, string>[]>([]);
     readonly columnOptions = signal<Option<string, string>[]>([]);
     readonly reportData = signal<ReportRow[]>([]);
+    readonly currentPage = signal(1);
+    readonly pageSize = signal(30);
+    readonly pageSizes: number[] = [30, 50, 100, 250];
 
     readonly sortedReportData = computed(() => {
         const data = this.reportData();
@@ -132,6 +148,13 @@ export class ReportsV2Component {
         });
     });
 
+    readonly totalPages = computed(() => Math.max(1, Math.ceil(this.sortedReportData().length / this.pageSize())));
+
+    readonly paginatedReportData = computed(() => {
+        const start = (this.currentPage() - 1) * this.pageSize();
+        return this.sortedReportData().slice(start, start + this.pageSize());
+    });
+
     private readonly normalizedColumnSearchTerms = computed(() =>
         Object.entries(this.columnSearchTerms()).flatMap(([column, term]) => {
             const normalizedTerm = term.trim().toLowerCase();
@@ -141,12 +164,21 @@ export class ReportsV2Component {
 
     private readonly columnSearchFocus = new Map<string, Subject<string>>();
     private readonly columnSearchTypeaheads = new Map<string, (text$: Observable<string>) => Observable<string[]>>();
+    private readonly reservationRequests = new Subject<ReportFilterSnapshot | null>();
+    private activeQueryKey: string | undefined;
+    private cachedReservations: AnyReservation[] | undefined;
+    private latestFilterSnapshot: ReportFilterSnapshot | undefined;
     private readonly Reservation = inject(ReservationService);
     private readonly CommonExam = inject(CommonExamService);
     private readonly Exam = inject(ExamService);
     private readonly CoursePicker = inject(CoursePickerService);
     private readonly Files = inject(FileService);
     private readonly translate = inject(TranslateService);
+    private readonly activeLanguage = toSignal(this.translate.onLangChange.pipe(map(({ lang }) => lang)), {
+        initialValue: this.translate.getCurrentLang(),
+    });
+    private readonly translatedStatusValues = new Map<string, string>();
+    private translatedStatusLanguage: string | undefined;
 
     constructor() {
         const statuses = [
@@ -222,7 +254,7 @@ export class ReportsV2Component {
         this.columnOptions.set(columns);
         this.visibleColumns.set(columns.map((c) => c.id));
 
-        combineLatest([
+        const filterChanges$ = combineLatest([
             toObservable(this.student),
             toObservable(this.exam),
             toObservable(this.teacher),
@@ -235,158 +267,50 @@ export class ReportsV2Component {
             toObservable(this.eppn),
             toObservable(this.studentNumber),
             toObservable(this.email),
-        ])
+        ]).pipe(
+            debounceTime(300),
+            map(() => this.createFilterSnapshot()),
+        );
+
+        filterChanges$.pipe(takeUntilDestroyed()).subscribe((snapshot) => this.applyFilterSnapshot(snapshot));
+
+        this.reservationRequests
             .pipe(
-                debounceTime(300),
-                switchMap(() => {
-                    if (!this.isAnyFilterActive()) {
-                        this.reportData.set([]);
-                        return of([]);
-                    }
-
-                    const currentStudent = this.student();
-                    const currentExam = this.exam();
-                    const currentTeacher = this.teacher();
-                    const currentCourse = this.course();
-                    const currentStartDate = this.startDate();
-                    const currentEndDate = this.endDate();
-                    const currentStatus = this.status();
-                    const currentEppn = this.eppn().toLowerCase();
-                    const currentStudentNumber = this.studentNumber().toLowerCase();
-                    const currentEmail = this.email().toLowerCase();
-
-                    const params: Selection = {
-                        ...(currentStudent?.id && { studentId: currentStudent.id.toString() }),
-                        ...(currentTeacher?.id && { ownerId: currentTeacher.id.toString() }),
-                        ...(currentExam?.id && { examId: currentExam.id.toString() }),
-                        ...(currentStatus && { state: currentStatus }),
-                    };
-
-                    if (currentStartDate) {
-                        params.start = DateTime.fromJSDate(currentStartDate).startOf('day').toISO() || '';
-                    }
-                    if (currentEndDate) {
-                        params.end = DateTime.fromJSDate(currentEndDate).endOf('day').toISO() || '';
-                    }
-
-                    return this.Reservation.listReservations$(params).pipe(
-                        map((reservations) => {
-                            const examTypeFilter = this.examType();
-                            const examMethodFilter = this.examMethod();
-
-                            return reservations
-                                .filter((r) => {
-                                    const exam = (r.enrolment?.exam.parent || r.enrolment?.exam) as Exam;
-                                    if (!exam) return false;
-                                    const status = this.Reservation.printExamState(r);
-                                    if (
-                                        status === 'DELETED' ||
-                                        exam.state === 'DELETED' ||
-                                        r.enrolment?.exam?.state === 'DELETED' ||
-                                        r.enrolment?.exam?.parent?.state === 'DELETED'
-                                    ) {
-                                        return false;
-                                    }
-
-                                    const matchCourse = !currentCourse || exam.course?.id === currentCourse.id;
-                                    const executionType = exam?.executionType;
-                                    const implementation = exam?.implementation;
-                                    const matchExamType = !examTypeFilter || executionType?.type === examTypeFilter;
-                                    const matchExamMethod = !examMethodFilter || implementation === examMethodFilter;
-
-                                    const matchEppn = !currentEppn || r.user?.eppn?.toLowerCase().includes(currentEppn);
-                                    const matchStudentNumber =
-                                        !currentStudentNumber ||
-                                        r.user?.userIdentifier?.toLowerCase().includes(currentStudentNumber);
-                                    const matchEmail =
-                                        !currentEmail || r.user?.email?.toLowerCase().includes(currentEmail);
-
-                                    return (
-                                        matchCourse &&
-                                        matchExamType &&
-                                        matchExamMethod &&
-                                        matchEppn &&
-                                        matchStudentNumber &&
-                                        matchEmail
-                                    );
-                                })
-                                .map((r) => {
-                                    const enrolment = r.enrolment;
-                                    const exam = (enrolment?.exam.parent || enrolment?.exam) as Exam;
-                                    const participation = r.participation;
-                                    const executionType = exam?.executionType;
-                                    const implementation = exam?.implementation;
-
-                                    return {
-                                        firstName: r.user?.firstName ?? r.externalUserRef ?? '',
-                                        lastName: r.user?.lastName ?? '',
-                                        studentEmail: r.user?.email ?? '',
-                                        eppn: r.user?.eppn ?? '',
-                                        studentNumber: r.user?.userIdentifier ?? '',
-                                        courseCode: exam?.course?.code ?? '',
-                                        courseName: exam?.course?.name ?? '',
-                                        examName: exam?.name ?? '',
-                                        teachers:
-                                            (exam?.examOwners?.length ? exam.examOwners : exam?.parent?.examOwners)
-                                                ?.map((o) => `${o.firstName} ${o.lastName} (${o.email})`)
-                                                .join(', ') ?? '',
-                                        reservationStart: r.startAt
-                                            ? DateTime.fromISO(r.startAt).toFormat('yyyy-MM-dd HH:mm')
-                                            : '',
-                                        reservationEnd: r.endAt
-                                            ? DateTime.fromISO(r.endAt).toFormat('yyyy-MM-dd HH:mm')
-                                            : '',
-                                        participationStart: participation?.started
-                                            ? DateTime.fromISO(participation.started).toFormat('yyyy-MM-dd HH:mm')
-                                            : '',
-                                        participationEnd: participation?.ended
-                                            ? DateTime.fromISO(participation.ended).toFormat('yyyy-MM-dd HH:mm')
-                                            : '',
-                                        participationDuration: participation?.duration
-                                            ? DateTime.fromISO(participation.duration).toUTC().toFormat('HH:mm:ss')
-                                            : '',
-                                        assessmentStatus: this.Reservation.printExamState(r),
-                                        gradeScale: this.CommonExam.getScaleDisplayName(exam?.gradeScale),
-                                        grade: exam?.grade?.name
-                                            ? this.CommonExam.getExamGradeDisplayName(exam.grade.name)
-                                            : '',
-                                        assessmentDate: exam?.gradedTime
-                                            ? DateTime.fromISO(exam.gradedTime as unknown as string).toFormat(
-                                                  'yyyy-MM-dd HH:mm',
-                                              )
-                                            : '',
-                                        assessmentDateLocked: exam?.examRecord?.timeStamp
-                                            ? DateTime.fromISO(exam.examRecord.timeStamp).toFormat('yyyy-MM-dd HH:mm')
-                                            : '',
-                                        examId: exam?.id?.toString() ?? '',
-                                        score: exam?.examRecord?.examScore?.examScore ?? '',
-                                        language: exam?.examLanguages?.map((l) => l.name).join(', ') ?? '',
-                                        organisation: exam?.organisations ?? '',
-                                        additionalInfo: exam?.assessmentInfo ?? '',
-                                        examType: executionType
-                                            ? this.translate.instant(
-                                                  this.Exam.getExecutionTypeTranslation(executionType),
-                                              )
-                                            : '',
-                                        examMethod: implementation
-                                            ? this.translate.instant(
-                                                  this.CommonExam.getExamImplementationTranslation(implementation),
-                                              )
-                                            : '',
-                                    };
-                                });
-                        }),
-                        catchError((err) => {
-                            console.error('[DEBUG_LOG] Error fetching report data:', err);
-                            return of([]);
-                        }),
-                    );
-                }),
+                switchMap((snapshot) =>
+                    snapshot
+                        ? this.Reservation.listReservations$(snapshot.params).pipe(
+                              map((reservations) => ({ snapshot, reservations })),
+                              catchError((err) => {
+                                  console.error('[DEBUG_LOG] Error fetching report data:', err);
+                                  return EMPTY;
+                              }),
+                          )
+                        : EMPTY,
+                ),
                 takeUntilDestroyed(),
             )
-            .subscribe((rows) => {
-                this.reportData.set(rows);
+            .subscribe(({ snapshot, reservations }) => {
+                if (this.activeQueryKey !== snapshot.queryKey) return;
+
+                this.cachedReservations = reservations;
+                const latestSnapshot = this.latestFilterSnapshot;
+                if (latestSnapshot?.hasAnyFilter && latestSnapshot.queryKey === snapshot.queryKey) {
+                    this.setReportData(this.toReportRows(reservations, latestSnapshot));
+                }
             });
+    }
+
+    refreshReport() {
+        const snapshot = this.createFilterSnapshot();
+        if (!snapshot.hasAnyFilter) return;
+
+        this.latestFilterSnapshot = snapshot;
+        if (this.activeQueryKey !== snapshot.queryKey) {
+            this.activeQueryKey = snapshot.queryKey;
+            this.cachedReservations = undefined;
+            this.setReportData([]);
+        }
+        this.reservationRequests.next(snapshot);
     }
 
     studentSelected(event: NgbTypeaheadSelectItemEvent<User & { name: string }>) {
@@ -439,6 +363,7 @@ export class ReportsV2Component {
                 delete updated[columnId];
                 return updated;
             });
+            this.currentPage.set(1);
         } else {
             this.visibleColumns.set([...current, columnId]);
         }
@@ -451,20 +376,29 @@ export class ReportsV2Component {
     hideAllColumns() {
         this.visibleColumns.set([]);
         this.columnSearchTerms.set({});
+        this.currentPage.set(1);
     }
 
     setColumnSearch(columnId: string | undefined, term: string) {
         if (!columnId) return;
         this.columnSearchTerms.update((terms) => ({ ...terms, [columnId]: term }));
+        this.currentPage.set(1);
     }
 
     columnSearchTypeahead(columnId: string) {
         let typeahead = this.columnSearchTypeaheads.get(columnId);
         if (!typeahead) {
             const focus$ = new Subject<string>();
+            let lastTerm = '';
+            const languageChange$ = this.translate.onLangChange.pipe(map(() => lastTerm));
             this.columnSearchFocus.set(columnId, focus$);
             typeahead = (text$) =>
-                merge(text$, focus$).pipe(map((term) => this.columnSearchSuggestions(columnId, term)));
+                merge(text$.pipe(debounceTime(75)), focus$, languageChange$).pipe(
+                    map((term) => {
+                        lastTerm = term;
+                        return this.columnSearchSuggestions(columnId, term);
+                    }),
+                );
             this.columnSearchTypeaheads.set(columnId, typeahead);
         }
         return typeahead;
@@ -480,11 +414,28 @@ export class ReportsV2Component {
 
     sort(columnId: string) {
         const col = columnId as keyof ReportRow;
+        this.currentPage.set(1);
         if (this.sortColumn() === col) {
             this.sortDirection.update((d) => (d === 'asc' ? 'desc' : 'asc'));
         } else {
             this.sortColumn.set(col);
             this.sortDirection.set('asc');
+        }
+    }
+
+    previousPage() {
+        this.currentPage.update((page) => Math.max(1, page - 1));
+    }
+
+    nextPage() {
+        this.currentPage.update((page) => Math.min(this.totalPages(), page + 1));
+    }
+
+    pageSizeChanged(event: Event) {
+        const selectedPageSize = Number((event.target as HTMLSelectElement).value);
+        if (this.pageSizes.includes(selectedPageSize)) {
+            this.pageSize.set(selectedPageSize);
+            this.currentPage.set(1);
         }
     }
 
@@ -531,18 +482,12 @@ export class ReportsV2Component {
         const data = this.sortedReportData();
         if (data.length === 0) return;
 
-        const visibleCols = this.visibleColumns();
-        const colOptions = this.columnOptions();
+        const selectedColumnIds = new Set(this.visibleColumns());
+        const visibleColumns = this.columnOptions().filter((opt) => opt.id && selectedColumnIds.has(opt.id));
 
-        const headers = colOptions
-            .filter((opt) => opt.id && visibleCols.includes(opt.id))
-            .map((opt) => this.translate.instant(opt.label || ''));
+        const headers = visibleColumns.map((opt) => this.translate.instant(opt.label || ''));
 
-        const rows = data.map((row) =>
-            colOptions
-                .filter((opt) => opt.id && visibleCols.includes(opt.id))
-                .map((opt) => (row[opt.id as keyof ReportRow] || '').toString()),
-        );
+        const rows = data.map((row) => visibleColumns.map((opt) => (row[opt.id as keyof ReportRow] || '').toString()));
 
         this.Files.download('/app/reports/generic/xlsx', `report_${DateTime.now().toFormat('yyyy-MM-dd')}.xlsx`, {
             method: 'POST',
@@ -575,11 +520,169 @@ export class ReportsV2Component {
             ),
         );
 
+    private createFilterSnapshot(): ReportFilterSnapshot {
+        const student = this.student();
+        const exam = this.exam();
+        const teacher = this.teacher();
+        const startDate = this.startDate();
+        const endDate = this.endDate();
+        const status = this.status();
+        const course = this.course();
+
+        const params: Selection = {
+            ...(student?.id && { studentId: student.id.toString() }),
+            ...(teacher?.id && { ownerId: teacher.id.toString() }),
+            ...(exam?.id && { examId: exam.id.toString() }),
+            ...(status && { state: status }),
+        };
+
+        if (startDate) {
+            params.start = DateTime.fromJSDate(startDate).startOf('day').toISO() || '';
+        }
+        if (endDate) {
+            params.end = DateTime.fromJSDate(endDate).endOf('day').toISO() || '';
+        }
+
+        return {
+            params,
+            queryKey: JSON.stringify(params),
+            hasAnyFilter: this.isAnyFilterActive(),
+            course,
+            examType: this.examType(),
+            examMethod: this.examMethod(),
+            eppn: this.eppn().toLowerCase(),
+            studentNumber: this.studentNumber().toLowerCase(),
+            email: this.email().toLowerCase(),
+        };
+    }
+
+    private applyFilterSnapshot(snapshot: ReportFilterSnapshot) {
+        this.latestFilterSnapshot = snapshot;
+        if (!snapshot.hasAnyFilter) {
+            this.activeQueryKey = undefined;
+            this.cachedReservations = undefined;
+            this.setReportData([]);
+            this.reservationRequests.next(null);
+            return;
+        }
+
+        if (this.activeQueryKey !== snapshot.queryKey) {
+            this.activeQueryKey = snapshot.queryKey;
+            this.cachedReservations = undefined;
+            this.setReportData([]);
+            this.reservationRequests.next(snapshot);
+            return;
+        }
+
+        if (this.cachedReservations) {
+            this.setReportData(this.toReportRows(this.cachedReservations, snapshot));
+        }
+    }
+
+    private setReportData(rows: ReportRow[]) {
+        this.currentPage.set(1);
+        this.reportData.set(rows);
+    }
+
+    private toReportRows(reservations: AnyReservation[], filters: ReportFilterSnapshot): ReportRow[] {
+        return reservations
+            .filter((r) => {
+                const exam = (r.enrolment?.exam.parent || r.enrolment?.exam) as Exam;
+                if (!exam) return false;
+                const status = this.Reservation.printExamState(r);
+                if (
+                    status === 'DELETED' ||
+                    exam.state === 'DELETED' ||
+                    r.enrolment?.exam?.state === 'DELETED' ||
+                    r.enrolment?.exam?.parent?.state === 'DELETED'
+                ) {
+                    return false;
+                }
+
+                const matchCourse = !filters.course || exam.course?.id === filters.course.id;
+                const executionType = exam?.executionType;
+                const implementation = exam?.implementation;
+                const matchExamType = !filters.examType || executionType?.type === filters.examType;
+                const matchExamMethod = !filters.examMethod || implementation === filters.examMethod;
+
+                const matchEppn = !filters.eppn || r.user?.eppn?.toLowerCase().includes(filters.eppn);
+                const matchStudentNumber =
+                    !filters.studentNumber || r.user?.userIdentifier?.toLowerCase().includes(filters.studentNumber);
+                const matchEmail = !filters.email || r.user?.email?.toLowerCase().includes(filters.email);
+
+                return matchCourse && matchExamType && matchExamMethod && matchEppn && matchStudentNumber && matchEmail;
+            })
+            .map((r) => {
+                const enrolment = r.enrolment;
+                const exam = (enrolment?.exam.parent || enrolment?.exam) as Exam;
+                const participation = r.participation;
+                const executionType = exam?.executionType;
+                const implementation = exam?.implementation;
+
+                return {
+                    firstName: r.user?.firstName ?? r.externalUserRef ?? '',
+                    lastName: r.user?.lastName ?? '',
+                    studentEmail: r.user?.email ?? '',
+                    eppn: r.user?.eppn ?? '',
+                    studentNumber: r.user?.userIdentifier ?? '',
+                    courseCode: exam?.course?.code ?? '',
+                    courseName: exam?.course?.name ?? '',
+                    examName: exam?.name ?? '',
+                    teachers:
+                        (exam?.examOwners?.length ? exam.examOwners : exam?.parent?.examOwners)
+                            ?.map((o) => `${o.firstName} ${o.lastName} (${o.email})`)
+                            .join(', ') ?? '',
+                    reservationStart: r.startAt ? DateTime.fromISO(r.startAt).toFormat('yyyy-MM-dd HH:mm') : '',
+                    reservationEnd: r.endAt ? DateTime.fromISO(r.endAt).toFormat('yyyy-MM-dd HH:mm') : '',
+                    participationStart: participation?.started
+                        ? DateTime.fromISO(participation.started).toFormat('yyyy-MM-dd HH:mm')
+                        : '',
+                    participationEnd: participation?.ended
+                        ? DateTime.fromISO(participation.ended).toFormat('yyyy-MM-dd HH:mm')
+                        : '',
+                    participationDuration: participation?.duration
+                        ? DateTime.fromISO(participation.duration).toUTC().toFormat('HH:mm:ss')
+                        : '',
+                    assessmentStatus: this.Reservation.printExamState(r),
+                    gradeScale: this.CommonExam.getScaleDisplayName(exam?.gradeScale),
+                    grade: exam?.grade?.name ? this.CommonExam.getExamGradeDisplayName(exam.grade.name) : '',
+                    assessmentDate: exam?.gradedTime
+                        ? DateTime.fromISO(exam.gradedTime as unknown as string).toFormat('yyyy-MM-dd HH:mm')
+                        : '',
+                    assessmentDateLocked: exam?.examRecord?.timeStamp
+                        ? DateTime.fromISO(exam.examRecord.timeStamp).toFormat('yyyy-MM-dd HH:mm')
+                        : '',
+                    examId: exam?.id?.toString() ?? '',
+                    score: exam?.examRecord?.examScore?.examScore ?? '',
+                    language: exam?.examLanguages?.map((l) => l.name).join(', ') ?? '',
+                    organisation: exam?.organisations ?? '',
+                    additionalInfo: exam?.assessmentInfo ?? '',
+                    examType: executionType
+                        ? this.translate.instant(this.Exam.getExecutionTypeTranslation(executionType))
+                        : '',
+                    examMethod: implementation
+                        ? this.translate.instant(this.CommonExam.getExamImplementationTranslation(implementation))
+                        : '',
+                };
+            });
+    }
+
     private displayValue(row: ReportRow, columnId: string): string {
         const value = row[columnId as keyof ReportRow] ?? '';
-        return columnId === 'assessmentStatus'
-            ? this.translate.instant(`i18n_exam_status_${value.toLowerCase()}`)
-            : value;
+        if (columnId !== 'assessmentStatus') return value;
+
+        const language = this.activeLanguage();
+        if (this.translatedStatusLanguage !== language) {
+            this.translatedStatusValues.clear();
+            this.translatedStatusLanguage = language;
+        }
+
+        const cachedValue = this.translatedStatusValues.get(value);
+        if (cachedValue !== undefined) return cachedValue;
+
+        const translatedValue = this.translate.instant(`i18n_exam_status_${value.toLowerCase()}`);
+        this.translatedStatusValues.set(value, translatedValue);
+        return translatedValue;
     }
 
     private columnSearchSuggestions(columnId: string, term: string): string[] {

@@ -66,6 +66,15 @@ xm-dropdown-select {
     max-height: 70vh;
 }
 
+.reports-empty-message {
+    position: sticky;
+    left: 0;
+    display: block;
+    width: min(30rem, calc(100vw - 2rem));
+    white-space: normal;
+    text-align: center;
+}
+
 [ngbDropdownMenu] {
     z-index: 1050; // Ensure it's above sticky table headers (z-index: 1)
     min-width: 200px;
