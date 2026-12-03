@@ -383,6 +383,68 @@ describe('ReportsV2Component', () => {
         expect(component.paginatedReportData()).toHaveLength(3);
     });
 
+    it('should resize report columns without sorting and preserve widths across visibility changes', () => {
+        fixture.detectChanges();
+        const compiled = fixture.nativeElement as HTMLElement;
+        const headerCells = Array.from(compiled.querySelectorAll<HTMLTableCellElement>('.column-header-row th'));
+        headerCells.forEach((header, index) => {
+            vi.spyOn(header, 'getBoundingClientRect').mockReturnValue({
+                width: 120,
+                left: index * 120,
+                right: (index + 1) * 120,
+            } as DOMRect);
+        });
+
+        const pointerEvent = (type: string, clientX: number) =>
+            Object.assign(new Event(type, { bubbles: true }), { clientX, pointerId: 1, button: 0 });
+        const firstHeader = headerCells[0];
+        firstHeader.dispatchEvent(pointerEvent('pointerdown', 120));
+        document.dispatchEvent(pointerEvent('pointermove', 180));
+        fixture.detectChanges();
+
+        expect(component.columnWidths()['firstName']).toBe(180);
+        expect(component.resizedTableWidth()).toBe(26 * 120 + 60);
+        expect(compiled.querySelector('table')?.classList.contains('table-resizable')).toBe(true);
+
+        document.dispatchEvent(pointerEvent('pointerup', 180));
+        expect(component.resizingColumn()).toBe(false);
+        firstHeader.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, clientX: 120 }));
+        expect(component.sortColumn()).toBeUndefined();
+        firstHeader.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, clientX: 60 }));
+        expect(component.sortColumn()).toBe('firstName');
+
+        firstHeader.dispatchEvent(pointerEvent('pointerdown', 180));
+        document.dispatchEvent(pointerEvent('pointermove', 140));
+        expect(component.columnWidths()['firstName']).toBe(140);
+        document.dispatchEvent(pointerEvent('pointermove', -200));
+        expect(component.columnWidths()['firstName']).toBe(80);
+        document.dispatchEvent(pointerEvent('pointerup', -200));
+
+        component.toggleColumn('firstName');
+        fixture.detectChanges();
+        expect(compiled.querySelector('.column-header-row th')).not.toBe(firstHeader);
+        component.toggleColumn('firstName');
+        fixture.detectChanges();
+        expect(compiled.querySelector('.column-header-row th')?.textContent).toContain('i18n_firstname');
+        expect((compiled.querySelector('colgroup col') as HTMLElement).style.width).toBe('80px');
+
+        const restoredHeader = compiled.querySelector('.column-header-row th') as HTMLTableCellElement;
+        restoredHeader.dispatchEvent(pointerEvent('pointerdown', 120));
+        document.dispatchEvent(pointerEvent('pointermove', 160));
+        expect(component.columnWidths()['firstName']).toBe(120);
+        document.dispatchEvent(pointerEvent('pointercancel', 160));
+        document.dispatchEvent(pointerEvent('pointermove', 200));
+        expect(component.columnWidths()['firstName']).toBe(120);
+        expect(component.resizingColumn()).toBe(false);
+
+        component.hideAllColumns();
+        fixture.detectChanges();
+        expect(component.resizedTableWidth()).toBeNull();
+        component.showAllColumns();
+        fixture.detectChanges();
+        expect((compiled.querySelector('colgroup col') as HTMLElement).style.width).toBe('120px');
+    });
+
     it('should report large-fixture processing metrics without timing thresholds', () => {
         listReservationsMock.mockReturnValueOnce(of(createLargeResult(1003)));
         component.email.set('example.com');
@@ -1169,6 +1231,91 @@ describe('ReportsV2Component', () => {
         const data = component.reportData();
         expect(data.length).toBe(1);
         expect(data[0].score).toBe('');
+    });
+
+    it('should use the enrolled exam assessment dates in the table and Excel export', () => {
+        const gradedTime = '2026-03-02T03:04:05Z';
+        const lockedTime = '2026-03-03T04:05:06Z';
+        const directGradedTime = '2026-03-04T05:06:07Z';
+        const directLockedTime = '2026-03-05T06:07:08Z';
+        const parentGradedTime = '2026-01-01T10:00:00Z';
+        const parentLockedTime = '2026-01-02T11:00:00Z';
+        const parentExam = {
+            ...mockReservations[0].enrolment.exam,
+            gradedTime: parentGradedTime,
+            examRecord: { timeStamp: parentLockedTime },
+        };
+        const completedAttempt = {
+            ...parentExam,
+            id: 201,
+            gradedTime,
+            examRecord: { timeStamp: lockedTime },
+            parent: parentExam,
+        };
+        const directExam = {
+            ...mockReservations[1].enrolment.exam,
+            gradedTime: directGradedTime,
+            examRecord: { timeStamp: directLockedTime },
+        };
+        const ungradedAttempt = {
+            ...parentExam,
+            id: 203,
+            gradedTime: undefined,
+            examRecord: undefined,
+            parent: parentExam,
+        };
+        listReservationsMock.mockReturnValueOnce(
+            of([
+                {
+                    ...mockReservations[0],
+                    enrolment: { ...mockReservations[0].enrolment, exam: completedAttempt },
+                },
+                {
+                    ...mockReservations[1],
+                    enrolment: { ...mockReservations[1].enrolment, exam: directExam },
+                },
+                {
+                    ...mockReservations[2],
+                    enrolment: { ...mockReservations[2].enrolment, exam: ungradedAttempt },
+                },
+            ]),
+        );
+
+        component.email.set('example.com');
+        TestBed.flushEffects();
+        vi.advanceTimersByTime(350);
+
+        const formatted = (value: string) => DateTime.fromISO(value).toFormat('yyyy-MM-dd HH:mm');
+        const expectedDates = [
+            [formatted(gradedTime), formatted(lockedTime)],
+            [formatted(directGradedTime), formatted(directLockedTime)],
+            ['', ''],
+        ];
+        expect(component.reportData().map((row) => [row.assessmentDate, row.assessmentDateLocked])).toEqual(
+            expectedDates,
+        );
+        expect(component.reportData()[0].examName).toBe(parentExam.name);
+
+        fixture.detectChanges();
+        const dateColumnIndexes = ['assessmentDate', 'assessmentDateLocked'].map((column) =>
+            component.visibleColumns().indexOf(column),
+        );
+        const tableDates = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr')).map(
+            (row) => {
+                const cells = Array.from(row.querySelectorAll('td'));
+                return dateColumnIndexes.map((index) => cells[index].textContent?.trim() ?? '');
+            },
+        );
+        expect(tableDates).toEqual(expectedDates);
+
+        component.visibleColumns.set(['assessmentDate', 'assessmentDateLocked']);
+        fixture.detectChanges();
+        const exportButton = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).find(
+            (button) => button.textContent?.includes('i18n_export_excel'),
+        );
+        exportButton?.click();
+        const exportedRows = downloadMock.mock.calls[0][2].body.rows as string[][];
+        expect(exportedRows).toEqual(expectedDates);
     });
 
     it('should not display exams with DELETED state in reports', () => {

@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 
 import { CommonModule, DatePipe } from '@angular/common';
-import { Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { Component, computed, ElementRef, HostListener, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { NgbDropdownModule, NgbTypeaheadModule, NgbTypeaheadSelectItemEvent } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -71,6 +71,10 @@ interface ReportFilterSnapshot {
     email: string;
 }
 
+const COLUMN_RESIZE_HANDLE_WIDTH = 8;
+const MIN_COLUMN_WIDTH = 80;
+const DEFAULT_COLUMN_WIDTH = 150;
+
 @Component({
     selector: 'xm-reports-v2',
     standalone: true,
@@ -108,6 +112,8 @@ export class ReportsV2Component {
     readonly studentNumber = signal('');
     readonly email = signal('');
     readonly visibleColumns = signal<string[]>([]);
+    readonly columnWidths = signal<Record<string, number>>({});
+    readonly resizingColumn = signal(false);
     readonly columnSearchTerms = signal<Record<string, string>>({});
     readonly sortColumn = signal<keyof ReportRow | undefined>(undefined);
     readonly sortDirection = signal<'asc' | 'desc'>('asc');
@@ -120,6 +126,16 @@ export class ReportsV2Component {
     readonly currentPage = signal(1);
     readonly pageSize = signal(30);
     readonly pageSizes: number[] = [30, 50, 100, 250];
+    readonly displayedColumns = computed(() => {
+        const visibleColumns = new Set(this.visibleColumns());
+        return this.columnOptions().flatMap(({ id }) => (id && visibleColumns.has(id) ? [id] : []));
+    });
+    readonly resizedTableWidth = computed(() => {
+        const widths = this.columnWidths();
+        const displayedColumns = this.displayedColumns();
+        if (Object.keys(widths).length === 0 || displayedColumns.length === 0) return null;
+        return displayedColumns.reduce((total, columnId) => total + (widths[columnId] ?? DEFAULT_COLUMN_WIDTH), 0);
+    });
 
     readonly sortedReportData = computed(() => {
         const data = this.reportData();
@@ -168,6 +184,7 @@ export class ReportsV2Component {
     private activeQueryKey: string | undefined;
     private cachedReservations: AnyReservation[] | undefined;
     private latestFilterSnapshot: ReportFilterSnapshot | undefined;
+    private activeColumnResize: { id: string; startX: number; startWidth: number; pointerId: number } | undefined;
     private readonly Reservation = inject(ReservationService);
     private readonly CommonExam = inject(CommonExamService);
     private readonly Exam = inject(ExamService);
@@ -300,6 +317,25 @@ export class ReportsV2Component {
             });
     }
 
+    @HostListener('document:pointermove', ['$event'])
+    moveColumnResize(event: PointerEvent) {
+        const activeResize = this.activeColumnResize;
+        if (!activeResize || event.pointerId !== activeResize.pointerId) return;
+
+        event.preventDefault();
+        const width = Math.max(MIN_COLUMN_WIDTH, activeResize.startWidth + event.clientX - activeResize.startX);
+        this.columnWidths.update((widths) => ({ ...widths, [activeResize.id]: width }));
+    }
+
+    @HostListener('document:pointerup', ['$event'])
+    @HostListener('document:pointercancel', ['$event'])
+    endColumnResize(event: PointerEvent) {
+        if (!this.activeColumnResize || event.pointerId !== this.activeColumnResize.pointerId) return;
+
+        this.activeColumnResize = undefined;
+        this.resizingColumn.set(false);
+    }
+
     refreshReport() {
         const snapshot = this.createFilterSnapshot();
         if (!snapshot.hasAnyFilter) return;
@@ -423,6 +459,36 @@ export class ReportsV2Component {
         }
     }
 
+    sortHeader(event: MouseEvent) {
+        const column = this.columnFromHeader(event.target);
+        if (!column) return;
+        if (
+            event.detail > 0 &&
+            event.clientX >= column.header.getBoundingClientRect().right - COLUMN_RESIZE_HANDLE_WIDTH
+        )
+            return;
+        this.sort(column.id);
+    }
+
+    startColumnResize(event: PointerEvent) {
+        const column = this.columnFromHeader(event.target);
+        if (!column || event.button !== 0) return;
+
+        const headerBounds = column.header.getBoundingClientRect();
+        if (event.clientX < headerBounds.right - COLUMN_RESIZE_HANDLE_WIDTH) return;
+
+        event.preventDefault();
+        event.stopPropagation();
+        this.initializeColumnWidths(column.header.parentElement!);
+        this.activeColumnResize = {
+            id: column.id,
+            startX: event.clientX,
+            startWidth: this.columnWidths()[column.id] ?? DEFAULT_COLUMN_WIDTH,
+            pointerId: event.pointerId,
+        };
+        this.resizingColumn.set(true);
+    }
+
     previousPage() {
         this.currentPage.update((page) => Math.max(1, page - 1));
     }
@@ -520,6 +586,30 @@ export class ReportsV2Component {
             ),
         );
 
+    private columnFromHeader(target: EventTarget | null): { header: HTMLTableCellElement; id: string } | undefined {
+        if (!(target instanceof Element)) return undefined;
+
+        const header = target.closest('th');
+        if (!header?.parentElement) return undefined;
+
+        const index = Array.from(header.parentElement.children).indexOf(header);
+        const id = this.displayedColumns()[index];
+        return id ? { header, id } : undefined;
+    }
+
+    private initializeColumnWidths(headerRow: HTMLElement) {
+        const headers = Array.from(headerRow.querySelectorAll<HTMLTableCellElement>('th'));
+        this.columnWidths.update((widths) => {
+            const measuredWidths = { ...widths };
+            this.displayedColumns().forEach((columnId, index) => {
+                if (measuredWidths[columnId] === undefined && headers[index]) {
+                    measuredWidths[columnId] = Math.max(MIN_COLUMN_WIDTH, headers[index].getBoundingClientRect().width);
+                }
+            });
+            return measuredWidths;
+        });
+    }
+
     private createFilterSnapshot(): ReportFilterSnapshot {
         const student = this.student();
         const exam = this.exam();
@@ -615,6 +705,7 @@ export class ReportsV2Component {
             .map((r) => {
                 const enrolment = r.enrolment;
                 const exam = (enrolment?.exam.parent || enrolment?.exam) as Exam;
+                const gradedExam = enrolment?.exam as Exam | undefined;
                 const participation = r.participation;
                 const executionType = exam?.executionType;
                 const implementation = exam?.implementation;
@@ -646,11 +737,11 @@ export class ReportsV2Component {
                     assessmentStatus: this.Reservation.printExamState(r),
                     gradeScale: this.CommonExam.getScaleDisplayName(exam?.gradeScale),
                     grade: exam?.grade?.name ? this.CommonExam.getExamGradeDisplayName(exam.grade.name) : '',
-                    assessmentDate: exam?.gradedTime
-                        ? DateTime.fromISO(exam.gradedTime as unknown as string).toFormat('yyyy-MM-dd HH:mm')
+                    assessmentDate: gradedExam?.gradedTime
+                        ? DateTime.fromISO(gradedExam.gradedTime as unknown as string).toFormat('yyyy-MM-dd HH:mm')
                         : '',
-                    assessmentDateLocked: exam?.examRecord?.timeStamp
-                        ? DateTime.fromISO(exam.examRecord.timeStamp).toFormat('yyyy-MM-dd HH:mm')
+                    assessmentDateLocked: gradedExam?.examRecord?.timeStamp
+                        ? DateTime.fromISO(gradedExam.examRecord.timeStamp).toFormat('yyyy-MM-dd HH:mm')
                         : '',
                     examId: exam?.id?.toString() ?? '',
                     score: exam?.examRecord?.examScore?.examScore ?? '',

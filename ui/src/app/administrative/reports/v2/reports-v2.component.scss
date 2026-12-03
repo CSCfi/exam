@@ -17,6 +17,19 @@ xm-dropdown-select {
     white-space: nowrap;
     font-size: 0.875rem;
 
+    &.table-resizable {
+        table-layout: fixed;
+
+        .text-truncate {
+            max-width: none !important;
+        }
+
+        .column-search-row input {
+            min-width: 0;
+            width: 100%;
+        }
+    }
+
     thead.sticky-top {
         z-index: 1;
     }
@@ -38,6 +51,26 @@ xm-dropdown-select {
         box-shadow: 0 2px 2px -1px rgba(0, 0, 0, 0.1);
 
         &.sortable {
+            padding-right: 0.75rem;
+        }
+
+        &.sortable::after {
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 8px;
+            height: 100%;
+            border-right: 2px solid transparent;
+            content: '';
+            cursor: col-resize;
+            touch-action: none;
+        }
+
+        &.sortable:hover::after {
+            border-right-color: #6c757d;
+        }
+
+        &.sortable {
             cursor: pointer;
             user-select: none;
 
@@ -55,6 +88,11 @@ xm-dropdown-select {
                 font-size: 0.8rem;
             }
         }
+    }
+
+    &.column-resizing {
+        cursor: col-resize;
+        user-select: none;
     }
 
     td {

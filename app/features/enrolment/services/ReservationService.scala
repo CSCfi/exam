@@ -362,9 +362,11 @@ class ReservationService @Inject() (
       .find(classOf[ExamEnrolment])
       .fetch(path[ExamEnrolment]("user"), "id, firstName, lastName, email, userIdentifier")
       // duration is what the UI adds to the event start to show when the examination ends
-      .fetch(path[ExamEnrolment]("exam"), "id, name, state, trialCount, implementation, duration")
+      .fetch(
+        path[ExamEnrolment]("exam"),
+        "id, name, state, trialCount, implementation, duration, gradeScale, gradedTime"
+      )
       .fetch(path[ExamEnrolment]("exam.course"), "code")
-      .fetch(path[ExamEnrolment]("exam"), "id, name, state, trialCount, implementation, gradeScale")
       .fetch(path[ExamEnrolment]("exam.examLanguages"), "name")
       .fetch(path[ExamEnrolment]("exam.gradeScale"), "description, displayName")
       .fetch(path[ExamEnrolment]("exam.parent"), "gradeScale")

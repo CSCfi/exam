@@ -106,3 +106,63 @@ class RetentionReservationListSpec extends RetentionSpecBase:
       val url = s"/app/events?examId=${exam.id}&${window(at)}"
       listed(url, teacherSession).get(a.copy.id.longValue) mustBe Some("DELETED")
       listed(url, adminSession).get(a.copy.id.longValue) mustBe Some("DELETED")
+
+    "include assessment and lock times for reservation and event attempts" in:
+      setup()
+      val (teacher, teacherSession) = runIO(loginAsTeacher())
+      val exam                      = owned(teacher)
+      val reservationAt             = t0.plusDays(70)
+      val reservationAttempt = attempt(
+        newUser("reservation-dates", reservationAt, models.user.Role.Name.STUDENT),
+        reservationAt
+      )
+      val reservationGradedAt = reservationAt.plusDays(1)
+      val reservationLockedAt = reservationAt.plusDays(2)
+      reservationAttempt.copy.gradedTime = reservationGradedAt
+      reservationAttempt.copy.update()
+      reservationAttempt.record.timeStamp = reservationLockedAt
+      reservationAttempt.record.update()
+
+      val eventAt = reservationAt.plusDays(5)
+      val eventAttempt =
+        attempt(newUser("event-dates", eventAt, models.user.Role.Name.STUDENT), eventAt)
+      val eventGradedAt = eventAt.plusDays(1)
+      val eventLockedAt = eventAt.plusDays(2)
+      eventAttempt.copy.gradedTime = eventGradedAt
+      eventAttempt.copy.update()
+      eventAttempt.record.timeStamp = eventLockedAt
+      eventAttempt.record.update()
+      val event = new ExaminationEvent
+      event.start = eventAt
+      event.capacity = 10
+      event.save()
+      val config = new ExaminationEventConfiguration
+      config.exam = exam
+      config.examinationEvent = event
+      config.save()
+      val eventEnrolment = DB.find(classOf[ExamEnrolment], eventAttempt.enrolment.id)
+      eventEnrolment.reservation = null
+      eventEnrolment.examinationEventConfiguration = config
+      eventEnrolment.update()
+
+      def attemptExam(url: String, enrolmentId: Long): JsValue =
+        val result = runIO(get(url, session = teacherSession))
+        statusOf(result) must be(Status.OK)
+        val row = contentAsJsonOf(result).as[JsArray].value.find { item =>
+          val enrolment = (item \ "enrolment").toOption.getOrElse(item)
+          (enrolment \ "id").asOpt[Long].contains(enrolmentId)
+        }.get
+        val enrolment = (row \ "enrolment").toOption.getOrElse(row)
+        (enrolment \ "exam").get
+
+      val reservationExam =
+        attemptExam(s"/app/reservations?${window(reservationAt)}", reservationAttempt.enrolment.id)
+      Instant.parse((reservationExam \ "gradedTime").as[String]) mustBe reservationGradedAt
+      Instant.parse(
+        (reservationExam \ "examRecord" \ "timeStamp").as[String]
+      ) mustBe reservationLockedAt
+
+      val eventUrl  = s"/app/events?examId=${exam.id}&${window(eventAt)}"
+      val eventExam = attemptExam(eventUrl, eventAttempt.enrolment.id)
+      Instant.parse((eventExam \ "gradedTime").as[String]) mustBe eventGradedAt
+      Instant.parse((eventExam \ "examRecord" \ "timeStamp").as[String]) mustBe eventLockedAt
