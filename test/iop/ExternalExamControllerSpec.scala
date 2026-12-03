@@ -296,6 +296,20 @@ class ExternalExamControllerSpec
       .list
       .map(esq => Option(esq.question.parent).map(_.id.longValue))
 
+  private def attachmentsOf(attainment: Exam): Seq[Attachment] =
+    val reloaded = DB.find(classOf[Exam], attainment.id)
+    val esqs = DB.find(classOf[ExamSectionQuestion])
+      .fetch("question.attachment")
+      .fetch("essayAnswer.attachment")
+      .where()
+      .eq("examSection.exam", attainment)
+      .list
+    val fromQuestions =
+      esqs.flatMap(esq => Option(esq.question.attachment)) ++
+        esqs.flatMap(esq => Option(esq.essayAnswer).flatMap(ea => Option(ea.attachment)))
+    (Option(reloaded.attachment).toSeq ++ fromQuestions).distinctBy(_.id)
+      .map(a => DB.find(classOf[Attachment], a.id))
+
   private def postAttainment(node: JsonNode) =
     runIO(makeRequest(
       POST,
@@ -401,6 +415,27 @@ class ExternalExamControllerSpec
         val (user, session) = runIO(loginAsAdmin())
         val reviewResult    = runIO(get(s"/app/review/${attainment.id}", session = session))
         statusOf(reviewResult).must(be(Status.OK))
+
+      "not store an attachment that the proxy fails to serve" in:
+        val (exam, enrolment, _) = setupTestData()
+        setReservation(enrolment)
+        val node =
+          new ObjectMapper().readTree(new File("test/resources/externalExamAttainment.json"))
+        val servlet = attachmentServlet.getOrElse(fail("Attachment servlet not running"))
+        servlet.downloadStatus = HttpServletResponse.SC_NOT_FOUND
+        try
+          statusOf(postAttainment(node)).must(be(Status.CREATED))
+          servlet.getWaiter.tryAcquire(3, 10000, TimeUnit.MILLISECONDS) must be(true)
+          // Give the loader time to (wrongly) save an error body as the file
+          Thread.sleep(1000)
+        finally servlet.downloadStatus = HttpServletResponse.SC_OK
+
+        val attainment = Option(DB.find(classOf[Exam]).where().eq("parent", exam).findOne()) match
+          case Some(a) => a
+          case None    => fail("Attainment not found")
+        val attachments = attachmentsOf(attainment)
+        attachments must have size 3
+        attachments.foreach(a => a.filePath must be(null))
 
       "leave out parent of a question that no longer exists locally" in:
         val (exam, enrolment, _) = setupTestData()

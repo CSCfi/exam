@@ -533,6 +533,20 @@ class AttachmentControllerSpec extends BaseIntegrationSpec with EbeanQueryExtens
           runIO(delete(s"$baseUrl/question/${esq.id}/answer", session = teacherSession))
         ) mustBe Status.FORBIDDEN
 
+      "return 500 with a message when the answer file was never fetched" in:
+        val (_, studentSession) = runIO(loginAsStudent())
+        val esq                 = sectionQuestionOf("student@funet.fi")
+        upload(s"$baseUrl/question/answer", studentSession, Map("questionId" -> esq.id.toString))
+        // As left behind when fetching a visit exam attachment from XM failed
+        val attachment = reloadEsq(esq.id).essayAnswer.attachment
+        attachment.filePath = null
+        attachment.update()
+
+        val (_, teacherSession) = runIO(loginAsTeacher())
+        val result = runIO(get(s"$baseUrl/question/${esq.id}/answer", session = teacherSession))
+        statusOf(result) mustBe Status.INTERNAL_SERVER_ERROR
+        contentAsStringOf(result) mustBe "i18n_file_not_found_but_referred_in_database"
+
       "let an admin delete the answer attachment" in:
         val (_, studentSession) = runIO(loginAsStudent())
         val esq                 = sectionQuestionOf("student@funet.fi")

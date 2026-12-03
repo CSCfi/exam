@@ -8,7 +8,7 @@ import models.attachment.Attachment
 import models.exam.Exam
 import org.apache.pekko.actor.ActorSystem
 import org.apache.pekko.stream.Materializer
-import org.apache.pekko.stream.scaladsl.{FileIO, Source}
+import org.apache.pekko.stream.scaladsl.{FileIO, Sink, Source}
 import org.apache.pekko.util.ByteString
 import play.api.Logging
 import play.api.libs.ws.{WSBodyWritables, WSClient}
@@ -176,17 +176,23 @@ class ExternalAttachmentLoaderService @Inject() (
           case Some(attachmentUrl) =>
             val request = wsClient.url(attachmentUrl.toString)
             request.stream().flatMap { response =>
-              val filePath = fileHandler.createFilePath(pathParams*)
-              val sink     = FileIO.toPath(java.nio.file.Paths.get(filePath))
+              if response.status != play.api.http.Status.OK then
+                // Drain the body so the connection is released, and do not store it as the file
+                response.bodyAsSource.runWith(Sink.ignore).map { _ =>
+                  Left(s"downloading attachment $externalId failed with status ${response.status}")
+                }
+              else
+                val filePath = fileHandler.createFilePath(pathParams*)
+                val sink     = FileIO.toPath(java.nio.file.Paths.get(filePath))
 
-              response.bodyAsSource.runWith(sink).map { _ =>
-                attachment.filePath = filePath
-                attachment.save()
-                logger.info(
-                  s"Saved attachment ${attachment.externalId} locally as # ${attachment.id}"
-                )
-                Right(())
-              }
+                response.bodyAsSource.runWith(sink).map { _ =>
+                  attachment.filePath = filePath
+                  attachment.save()
+                  logger.info(
+                    s"Saved attachment ${attachment.externalId} locally as # ${attachment.id}"
+                  )
+                  Right(())
+                }
             }
 
   private def parseUrl(format: String, args: String*): Option[URL] =
