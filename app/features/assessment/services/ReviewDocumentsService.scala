@@ -73,7 +73,7 @@ class ReviewDocumentsService @Inject() (
     }.failed.foreach(e => logger.error("Error creating archive", e))
 
   private def isEligibleForArchiving(exam: Exam, start: Option[Instant], end: Option[Instant]) =
-    exam.hasState(ExamState.ABORTED, ExamState.REVIEW, ExamState.REVIEW_STARTED) &&
+    exam.hasState(ExamState.REVIEW, ExamState.REVIEW_STARTED) &&
       start.forall(!exam.created.isBefore(_)) &&
       end.forall(exam.created.isBefore(_))
 
