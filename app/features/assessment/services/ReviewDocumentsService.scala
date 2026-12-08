@@ -77,7 +77,7 @@ class ReviewDocumentsService @Inject() (
     )
 
   private def isEligibleForArchiving(exam: Exam, start: Option[DateTime], end: Option[DateTime]) =
-    exam.hasState(ExamState.ABORTED, ExamState.REVIEW, ExamState.REVIEW_STARTED) &&
+    exam.hasState(ExamState.REVIEW, ExamState.REVIEW_STARTED) &&
       start.forall(!exam.created.isBefore(_)) &&
       end.forall(exam.created.isBefore(_))
 
