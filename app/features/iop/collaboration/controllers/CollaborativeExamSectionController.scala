@@ -120,7 +120,9 @@ class CollaborativeExamSectionController @Inject() (
             (body \ "expanded").asOpt[Boolean].foreach(v => es.expanded = v)
             (body \ "lotteryOn").asOpt[Boolean].foreach(v => es.lotteryOn = v)
             (body \ "lotteryItemCount").asOpt[Int].foreach(v =>
-              es.lotteryItemCount = Math.max(1, v)
+              // A section cannot draw more questions than it has
+              val questionCount = Option(es.sectionQuestions).map(_.size()).getOrElse(0)
+              es.lotteryItemCount = Math.max(1, Math.min(v, questionCount))
             )
             (body \ "description").asOpt[String].foreach(v => es.description = v)
             None

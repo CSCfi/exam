@@ -123,6 +123,33 @@ describe('SectionComponent', () => {
             expect(emitted.at(-1)).toMatchObject({ lotteryOn: true, lotteryItemCount: 1 });
         });
 
+        it('should keep the count when switched off and back on', () => {
+            create(section({ lotteryOn: true, lotteryItemCount: 2 }));
+
+            component.sectionForm.lotteryOn().value.set(false);
+            component.toggleLottery();
+            const off = sectionPut();
+            expect(off.request.body).toMatchObject({ lotteryOn: false, lotteryItemCount: 2 });
+            off.flush({});
+            fixture.componentRef.setInput('section', emitted.at(-1));
+
+            component.sectionForm.lotteryOn().value.set(true);
+            component.toggleLottery();
+            const on = sectionPut();
+            expect(on.request.body).toMatchObject({ lotteryOn: true, lotteryItemCount: 2 });
+            on.flush({});
+            expect(emitted.at(-1)).toMatchObject({ lotteryOn: true, lotteryItemCount: 2 });
+        });
+
+        it('should not switch back on with more drawn than there are questions', () => {
+            create(section({ lotteryItemCount: 5 }));
+            component.sectionForm.lotteryOn().value.set(true);
+
+            component.toggleLottery();
+            expect(sectionPut().request.body).toMatchObject({ lotteryOn: true, lotteryItemCount: 3 });
+            expect(component.sectionForm.lotteryItemCount().value()).toBe(3);
+        });
+
         it('should not switch on when not possible', () => {
             create(section({ sectionQuestions: [sq(1)] }));
             component.sectionForm.lotteryOn().value.set(true);
@@ -160,7 +187,7 @@ describe('SectionComponent', () => {
                 name: 'Advanced',
                 description: 'Intro',
                 lotteryOn: false,
-                lotteryItemCount: 0,
+                lotteryItemCount: 1,
                 expanded: true,
                 optional: true,
             });
@@ -207,9 +234,10 @@ describe('SectionComponent', () => {
             component.clearAllQuestions();
             http.expectOne('/app/exams/7/sections/2/questions').flush(null);
             expect(emitted.at(-1)).toMatchObject({ sectionQuestions: [], lotteryOn: false });
+            fixture.componentRef.setInput('section', emitted.at(-1));
 
             component.renameSection();
-            expect(sectionPut().request.body).toMatchObject({ lotteryOn: false, lotteryItemCount: 0 });
+            expect(sectionPut().request.body).toMatchObject({ lotteryOn: false, lotteryItemCount: 1 });
         });
 
         it('should turn the lottery off when fewer than two questions remain', () => {
@@ -219,7 +247,7 @@ describe('SectionComponent', () => {
             http.expectOne('/app/exams/7/sections/2/questions/10').flush({ lotteryItemCount: 1 });
 
             expect(emitted.at(-1)).toMatchObject({ lotteryOn: false, lotteryItemCount: 1 });
-            expect(sectionPut().request.body).toMatchObject({ lotteryOn: false, lotteryItemCount: 0 });
+            expect(sectionPut().request.body).toMatchObject({ lotteryOn: false, lotteryItemCount: 1 });
         });
 
         it('should keep the lowered lottery count after a question is removed', () => {

@@ -200,20 +200,15 @@ export class SectionComponent implements OnInit {
             return;
         }
         const newLotteryOn = this.sectionForm.lotteryOn().value();
-        const updatedPayload = {
-            ...this.getSectionPayload(),
-            lotteryOn: newLotteryOn,
-            lotteryItemCount: newLotteryOn ? currentSection.lotteryItemCount || 1 : 0,
-        };
+        // The count is kept while the lottery is off, so switching it back on restores the earlier one
+        const lotteryItemCount = this.lotteryCount();
+        this.sectionForm.lotteryItemCount().value.set(lotteryItemCount);
+        const updatedPayload = { ...this.getSectionPayload(), lotteryOn: newLotteryOn };
         this.http
             .put(this.getResource(`/app/exams/${this.examId()}/sections/${currentSection.id}`), updatedPayload)
             .subscribe({
                 next: () => {
-                    const updated = {
-                        ...currentSection,
-                        lotteryOn: newLotteryOn,
-                        lotteryItemCount: newLotteryOn ? currentSection.lotteryItemCount || 1 : 0,
-                    };
+                    const updated = { ...currentSection, lotteryOn: newLotteryOn, lotteryItemCount };
                     this.updated.emit(updated);
                     this.toast.info(this.translate.instant('i18n_section_updated'));
                 },
@@ -406,11 +401,17 @@ export class SectionComponent implements OnInit {
             id: currentSection.id,
             name: this.sectionForm.name().value(),
             lotteryOn,
-            lotteryItemCount: lotteryOn ? this.sectionForm.lotteryItemCount().value() : 0,
+            lotteryItemCount: this.lotteryCount(),
             description: this.sectionForm.description().value(),
             expanded: currentSection.expanded,
             optional: this.sectionForm.optional().value(),
         };
+    }
+
+    // Between one and the number of questions in the section
+    private lotteryCount() {
+        const count = this.sectionForm.lotteryItemCount().value() || this.section().lotteryItemCount || 1;
+        return Math.max(1, Math.min(count, this.section().sectionQuestions.length));
     }
 
     private getQuestionScore(question: ExamSectionQuestion) {

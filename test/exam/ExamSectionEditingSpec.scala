@@ -180,6 +180,22 @@ class ExamSectionEditingSpec extends BaseIntegrationSpec with EbeanQueryExtensio
           ("Renamed", "Read carefully", true, 1)
         )
 
+      "not draw more questions than the section has" in:
+        val (_, session) = runIO(loginAsTeacher())
+        val e            = draft()
+        val s            = section(e, 0)
+        Seq("A", "B", "C").zipWithIndex.foreach((t, i) =>
+          ok(add(e, s, question(text = t), i, session))
+        )
+
+        ok(call(
+          "PUT",
+          s"/app/exams/${e.id}/sections/${s.id}",
+          session,
+          Some(Json.obj("name" -> "Drawn", "lotteryOn" -> true, "lotteryItemCount" -> 9))
+        ))
+        DB.find(classOf[ExamSection], s.id).lotteryItemCount must be(3)
+
       "not change optionality once students have booked" in:
         val (_, session) = runIO(loginAsTeacher())
         val e            = draft()

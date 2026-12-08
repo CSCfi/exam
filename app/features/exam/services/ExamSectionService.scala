@@ -100,7 +100,9 @@ class ExamSectionService @Inject() (
         name.foreach(v => section.name = v)
         section.expanded = expanded
         section.lotteryOn = lotteryOn
-        section.lotteryItemCount = Math.max(1, lotteryItemCount)
+        // A section cannot draw more questions than it has
+        section.lotteryItemCount =
+          Math.max(1, Math.min(lotteryItemCount, section.sectionQuestions.size()))
         description.foreach(v => section.description = v)
         // Disallow changing optionality if future reservations exist
         if section.optional != optional && !examUpdater.isAllowedToUpdate(exam, user) then
