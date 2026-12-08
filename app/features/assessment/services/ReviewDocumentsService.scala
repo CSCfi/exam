@@ -16,19 +16,21 @@ import org.joda.time.DateTime
 import org.joda.time.format.DateTimeFormat
 import org.jsoup.Jsoup
 import play.api.Logging
+import services.config.ConfigReader
 import services.csv.CsvBuilder
 
 import java.io.*
 import java.nio.charset.StandardCharsets
-import java.text.SimpleDateFormat
 import java.util.zip.GZIPOutputStream
 import javax.inject.Inject
 import scala.collection.mutable
 import scala.jdk.CollectionConverters.*
-import scala.util.Try
+import scala.util.{Try, Using}
 
-class ReviewDocumentsService @Inject() (private val csvBuilder: CsvBuilder)
-    extends EbeanQueryExtensions
+class ReviewDocumentsService @Inject() (
+    private val csvBuilder: CsvBuilder,
+    private val configReader: ConfigReader
+) extends EbeanQueryExtensions
     with EbeanJsonExtensions
     with Logging:
 
@@ -52,10 +54,11 @@ class ReviewDocumentsService @Inject() (private val csvBuilder: CsvBuilder)
       start: Option[String],
       end: Option[String]
   )(os: OutputStream): Unit =
-    val df = new SimpleDateFormat("dd.MM.yyyy")
-    val startDate =
-      start.map(txt => new DateTime(df.parse(txt)).withTimeAtStartOfDay)
-    val endDate = end.map(txt => new DateTime(df.parse(txt)).withTimeAtStartOfDay)
+    // Whole days on the organisation's calendar: from the start of the first to the end of the last
+    val df        = DateTimeFormat.forPattern("dd.MM.yyyy")
+    val zone      = configReader.getDefaultTimeZone
+    val startDate = start.map(df.parseLocalDate(_).toDateTimeAtStartOfDay(zone))
+    val endDate   = end.map(df.parseLocalDate(_).plusDays(1).toDateTimeAtStartOfDay(zone))
     Try {
       val gzip = new GZIPOutputStream(os)
       val tar  = new TarArchiveOutputStream(gzip)
@@ -74,9 +77,9 @@ class ReviewDocumentsService @Inject() (private val csvBuilder: CsvBuilder)
     )
 
   private def isEligibleForArchiving(exam: Exam, start: Option[DateTime], end: Option[DateTime]) =
-    exam.hasState(ExamState.ABORTED, ExamState.REVIEW, ExamState.REVIEW_STARTED) &&
+    exam.hasState(ExamState.REVIEW, ExamState.REVIEW_STARTED) &&
       start.forall(!exam.created.isBefore(_)) &&
-      end.forall(!exam.created.isAfter(_))
+      end.forall(exam.created.isBefore(_))
 
   private def createArchive(
       prototype: Exam,
@@ -112,7 +115,7 @@ class ReviewDocumentsService @Inject() (private val csvBuilder: CsvBuilder)
                 logger.warn(
                   s"Attachment ${attachment.get.id} is not connected to a file on disk!"
                 )
-              val entryName = s"${prototype.id}/$questionId/$uid"
+              val entryName = s"${prototype.id}/$questionIdText/$uid"
               val entry     = new TarArchiveEntry(entryName)
               aos.putArchiveEntry(entry)
               aos.closeArchiveEntry()
@@ -122,7 +125,7 @@ class ReviewDocumentsService @Inject() (private val csvBuilder: CsvBuilder)
     val entry = new TarArchiveEntry(name)
     entry.setSize(file.length)
     os.putArchiveEntry(entry)
-    IOUtils.copy(new FileInputStream(file), os)
+    Using.resource(new FileInputStream(file))(in => IOUtils.copy(in, os))
     os.closeArchiveEntry()
 
   private def addContentEntry(
@@ -145,8 +148,10 @@ class ReviewDocumentsService @Inject() (private val csvBuilder: CsvBuilder)
   ): Unit =
     val dtf = DateTimeFormat.forPattern("dd.MM.yyyy")
     val periodLine = Option.when(start.isDefined || end.isDefined) {
-      val s = start.map(dtf.print).getOrElse("")
-      val e = end.map(dtf.print).getOrElse("")
+      val zone = configReader.getDefaultTimeZone
+      val s    = start.map(d => dtf.print(d.withZone(zone))).getOrElse("")
+      // The end is the start of the day after the last one
+      val e = end.map(d => dtf.print(d.withZone(zone).minusDays(1))).getOrElse("")
       s"period: $s-$e"
     }
     val lines = periodLine.toSeq ++ Seq(
