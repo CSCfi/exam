@@ -33,20 +33,15 @@ interface Filterable<T> {
     selector: 'xm-library-search',
     templateUrl: './library-search.component.html',
     styles: `
-        @use '../../../shared/breakpoints' as bp;
-
         :host {
             display: block;
         }
         .library-search {
             display: grid;
-            grid-template-columns: minmax(0, 1fr);
-            gap: var(--xm-space-2) var(--xm-space-4);
-            align-items: center;
-
-            @include bp.up(md) {
-                grid-template-columns: repeat(2, minmax(0, 1fr));
-            }
+            gap: var(--xm-space-2);
+        }
+        .library-search form {
+            max-width: 40rem;
         }
         .search-filters {
             margin-block: var(--xm-space-3) var(--xm-space-2);

@@ -51,17 +51,15 @@ type FileResult = { errorCount: number; successCount: number };
                         </span>
                     </div>
                     <xm-library-search (updated)="resultsUpdated($event)"></xm-library-search>
-                    <strong>{{ 'i18n_actions' | translate }}:</strong>
-                    <div class="xm-cluster">
+                    <div class="xm-cluster library-actions">
                         <span ngbDropdown [autoClose]="'outside'">
                             <button
-                                class="btn btn-outline-secondary btn-sm"
+                                class="btn btn-outline-secondary"
                                 type="button"
                                 id="dropDownMenu1"
                                 ngbDropdownToggle
                             >
-                                {{ 'i18n_choose' | translate }}&nbsp;
-                                <span class="caret"></span>
+                                {{ 'i18n_actions' | translate }}
                             </button>
                             <ul class="pointer" role="menu" aria-labelledby="dropDownMenu1" ngbDropdownMenu>
                                 <li

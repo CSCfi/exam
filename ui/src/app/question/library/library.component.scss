@@ -10,6 +10,11 @@
 .library-tools {
     padding: var(--xm-space-2) calc(var(--xm-space-3) + #{grid.$col-padding}) 0;
 }
+// Actions for the selected questions, set apart from the search
+.library-actions {
+    padding-top: var(--xm-space-2);
+    border-top: 1px solid #c3c3c3;
+}
 .library-results {
     display: block;
     margin-top: var(--xm-space-3);

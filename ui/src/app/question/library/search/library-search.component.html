@@ -4,8 +4,18 @@ SPDX-FileCopyrightText: The members of the EXAM Consortium
 SPDX-License-Identifier: EUPL-1.2
 -->
 
-<!-- Filter menus and the text search side by side, stacked on phones -->
+<!-- Text search on top, the filter menus in one row beneath it -->
 <div class="library-search">
+    <form>
+        <div class="input-group">
+            <input
+                class="form-control"
+                [formField]="searchForm.text"
+                placeholder="{{ 'i18n_search_by_question_text' | translate }}"
+            />
+            <div class="input-group-append bi-search search-append"></div>
+        </div>
+    </form>
     <div class="xm-cluster">
         <xm-dropdown-select
             [options]="courseOptions()"
@@ -48,16 +58,6 @@ SPDX-License-Identifier: EUPL-1.2
             (dropdownOpenChange)="onOwnerOpen($event)"
         />
     </div>
-    <form>
-        <div class="input-group">
-            <input
-                class="form-control"
-                [formField]="searchForm.text"
-                placeholder="{{ 'i18n_search_by_question_text' | translate }}"
-            />
-            <div class="input-group-append bi-search search-append"></div>
-        </div>
-    </form>
 </div>
 @if (getFilters().length > 0) {
     <div class="xm-cluster xm-gap-1 search-filters">
