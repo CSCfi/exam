@@ -30,6 +30,7 @@ SPDX-License-Identifier: EUPL-1.2
                     [ariaLabel]="questionTitle()"
                     [id]="sq().id.toString()"
                     [allowExternalContent]="false"
+                    [spellcheck]="false"
                 />
             } @else {
                 <xm-ckeditor
@@ -38,6 +39,7 @@ SPDX-License-Identifier: EUPL-1.2
                     [data]="isPreview() ? '' : (sq().essayAnswer.answer ?? '')"
                     (dataChange)="answerChanged($event)"
                     [allowExternalContent]="false"
+                    [spellcheck]="false"
                 />
             }
         </div>
