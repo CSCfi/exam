@@ -201,6 +201,15 @@ export class CKEditorComponent implements AfterViewInit, AfterViewChecked, OnDes
      * arrive by paste or through the source editing view.
      */
     readonly allowExternalContent = input(true, { transform: booleanAttribute });
+    /**
+     * Whether the browser's own spell checker underlines words in this editor.
+     *
+     * Turn it off for the student answer editors. CKEditor 4 did that for every editor by default
+     * (`disableNativeSpellChecker`), so up to 6.x students never saw it; CKEditor 5 has no such
+     * option. This is only a hint to the browser, not a control: extensions and browser writing
+     * aids ignore it. Locking those down belongs to SEB or browser policy.
+     */
+    readonly spellcheck = input(true, { transform: booleanAttribute });
     readonly id = input('word-count-id');
     readonly dataChange = output<string>();
 
@@ -303,6 +312,11 @@ export class CKEditorComponent implements AfterViewInit, AfterViewChecked, OnDes
     onReady(e: Editor) {
         this.editorInstance = e;
         this.initializationService.initializeEditor(e, this.id());
+
+        if (!this.spellcheck()) {
+            const root = e.editing.view.document.getRoot();
+            if (root) e.editing.view.change((writer) => writer.setAttribute('spellcheck', 'false', root));
+        }
 
         const trailingBlockNames = new Set(['codeBlock', 'table', 'blockQuote', 'horizontalLine']);
         e.model.document.registerPostFixer((writer) => {
