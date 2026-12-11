@@ -17,6 +17,7 @@ import org.apache.commons.compress.compressors.CompressorStreamFactory
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Element, TextNode}
 import play.api.Logging
+import services.config.ConfigReader
 import services.file.FileHandler
 
 import java.io.{BufferedOutputStream, File}
@@ -26,7 +27,7 @@ import javax.inject.Inject
 import scala.util.control.NonFatal
 import scala.xml.*
 
-class MoodleXmlImporterImpl @Inject() (fileHandler: FileHandler)
+class MoodleXmlImporterImpl @Inject() (fileHandler: FileHandler, configReader: ConfigReader)
     extends MoodleXmlImporter
     with EbeanQueryExtensions
     with Logging:
@@ -207,11 +208,14 @@ class MoodleXmlImporterImpl @Inject() (fileHandler: FileHandler)
     question.options.forEach(_.save())
     question
 
-  // Moodle writes true/false or 1/0 and shuffles by default, as does EXAM's own editor
+  // Without the 6.4 multichoice features the shuffle checkbox is hidden, so always shuffle as
+  // 6.3 did. With them, follow Moodle (true/false or 1/0), which shuffles by default.
   private def shuffleAnswers(src: Node): Boolean =
-    (src \ "shuffleanswers").text.trim.toLowerCase match
-      case "false" | "0" => false
-      case _             => true
+    !configReader.areNewMultichoiceFeaturesEnabled ||
+      ((src \ "shuffleanswers").text.trim.toLowerCase match
+        case "false" | "0" => false
+        case _             => true
+      )
 
   private def convertMultiChoice(src: Node, user: User): Question =
     val question = src \ "single" match
