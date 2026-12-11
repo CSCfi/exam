@@ -5,7 +5,10 @@
 package functional
 
 import base.BaseIntegrationSpec
-import services.xml.MoodleXmlImporter
+import com.typesafe.config.{Config, ConfigFactory}
+import services.config.ConfigReaderImpl
+import services.file.FileHandler
+import services.xml.{MoodleXmlImporter, MoodleXmlImporterImpl}
 
 import java.nio.file.{Files, Path}
 import scala.jdk.CollectionConverters.*
@@ -13,6 +16,15 @@ import scala.jdk.CollectionConverters.*
 class MoodleImporterSpec extends BaseIntegrationSpec:
 
   private lazy val moodleXmlImporter = app.injector.instanceOf(classOf[MoodleXmlImporter])
+
+  private def importer(newFeatures: Boolean): MoodleXmlImporter =
+    val config = ConfigFactory
+      .parseString(s"exam.multichoice.features.640.on = $newFeatures")
+      .withFallback(app.injector.instanceOf(classOf[Config]))
+    new MoodleXmlImporterImpl(
+      app.injector.instanceOf(classOf[FileHandler]),
+      new ConfigReaderImpl(config)
+    )
 
   "MoodleXmlImporter" when:
     "importing essay questions" should:
@@ -65,12 +77,12 @@ class MoodleImporterSpec extends BaseIntegrationSpec:
         questions.head.options must have size 4
         errors must be(empty)
 
-    "importing option shuffling" should:
+    "importing option shuffling with the 6.4 multichoice features on" should:
       "turn shuffling on when the file asks for it" in:
         val (user, _) = runIO(loginAsAdmin())
         val content   = Files.readString(Path.of("test/resources/multichoice-quiz.xml"))
 
-        val (questions, errors) = moodleXmlImporter.convert(content, user)
+        val (questions, errors) = importer(newFeatures = true).convert(content, user)
 
         errors must be(empty)
         questions.head.defaultOptionShufflingOn must be(true)
@@ -81,7 +93,7 @@ class MoodleImporterSpec extends BaseIntegrationSpec:
           .readString(Path.of("test/resources/weighted-multichoice-quiz.xml"))
           .replace("<shuffleanswers>true</shuffleanswers>", "<shuffleanswers>0</shuffleanswers>")
 
-        val (questions, errors) = moodleXmlImporter.convert(content, user)
+        val (questions, errors) = importer(newFeatures = true).convert(content, user)
 
         errors must be(empty)
         questions.head.defaultOptionShufflingOn must be(false)
@@ -92,7 +104,19 @@ class MoodleImporterSpec extends BaseIntegrationSpec:
           .readString(Path.of("test/resources/multichoice-quiz.xml"))
           .replace("<shuffleanswers>true</shuffleanswers>", "")
 
-        val (questions, errors) = moodleXmlImporter.convert(content, user)
+        val (questions, errors) = importer(newFeatures = true).convert(content, user)
+
+        errors must be(empty)
+        questions.head.defaultOptionShufflingOn must be(true)
+
+    "importing option shuffling with the 6.4 multichoice features off" should:
+      "turn shuffling on even when the file says otherwise" in:
+        val (user, _) = runIO(loginAsAdmin())
+        val content = Files
+          .readString(Path.of("test/resources/weighted-multichoice-quiz.xml"))
+          .replace("<shuffleanswers>true</shuffleanswers>", "<shuffleanswers>0</shuffleanswers>")
+
+        val (questions, errors) = importer(newFeatures = false).convert(content, user)
 
         errors must be(empty)
         questions.head.defaultOptionShufflingOn must be(true)
