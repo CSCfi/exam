@@ -69,7 +69,7 @@ SPDX-License-Identifier: EUPL-1.2
                     <button
                         (click)="removeOption(i)"
                         class="question-option-trash btn btn-link"
-                        [disabled]="!allowOptionRemoval() || lotteryOn()"
+                        [disabled]="!allowOptionRemoval()"
                         [title]="getRemoveTooltip(i)"
                     >
                         <i class="bi-trash"></i>
