@@ -188,6 +188,11 @@ export class QuestionComponent implements CanComponentDeactivate, OnInit, OnDest
 
         // For claimChoice, use getRawValue() to include disabled controls (skip option text)
         const questionBodyControl = this.questionForm.get('questionBody');
+        // Option groups too: scores locked by the lottery are disabled but must still be saved
+        const rawGroup = <T>(name: string): T | undefined => {
+            const control = questionBodyControl instanceof FormGroup ? questionBodyControl.get(name) : null;
+            return control instanceof FormGroup ? (control.getRawValue() as T) : undefined;
+        };
         const claimChoiceControl =
             questionBodyControl instanceof FormGroup ? questionBodyControl.get('claimChoice') : null;
         const claimChoice =
@@ -202,8 +207,8 @@ export class QuestionComponent implements CanComponentDeactivate, OnInit, OnDest
             baseInformation: questionBody.baseInformation || {},
             additionalInfo: questionBody.additionalInfo || {},
             essay: questionBody.essay || {},
-            multipleChoice: questionBody.multipleChoice || {},
-            weightedMc: questionBody.weightedMc || {},
+            multipleChoice: rawGroup<typeof questionBody.multipleChoice>('multipleChoice') || {},
+            weightedMc: rawGroup<typeof questionBody.weightedMc>('weightedMc') || {},
             claimChoice,
         };
     }
