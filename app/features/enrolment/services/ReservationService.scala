@@ -228,6 +228,8 @@ class ReservationService @Inject() (
           .eq("room.id", roomId)
           .ne("outOfService", true)
           .ne("archived", true)
+          .isNotNull("ipAddress")
+          .isNotNull("name")
           .ne("id", reservation.machine.id)
           .list
 

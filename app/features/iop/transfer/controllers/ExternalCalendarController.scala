@@ -182,6 +182,8 @@ class ExternalCalendarController @Inject() (
                       .eq("room.id", room.id)
                       .ne("outOfService", true)
                       .ne("archived", true)
+                      .isNotNull("ipAddress")
+                      .isNotNull("name")
                       .list
 
                     // Maintenance periods

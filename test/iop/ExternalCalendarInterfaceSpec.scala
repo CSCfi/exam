@@ -15,6 +15,7 @@ import io.ebean.DB
 import jakarta.servlet.http.{HttpServlet, HttpServletRequest, HttpServletResponse}
 import models.admin.GeneralSettings
 import models.assessment.{AutoEvaluationConfig, AutoEvaluationReleaseType, GradeEvaluation}
+import models.calendar.DefaultWorkingHours
 import models.enrolment.{ExamEnrolment, ExternalReservation, Reservation}
 import models.exam.{Exam, ExamState}
 import models.facility.ExamRoom
@@ -342,6 +343,36 @@ class ExternalCalendarInterfaceSpec
           (slot \ "availableMachines").as[Int] must be(machineCount)
           (slot \ "ownReservation").as[Boolean] must be(false)
           (slot \ "conflictingExam").asOpt[String] must be(None)
+        }
+
+      "not count machines without an IP address" in:
+        val (_, _, room, _) = setupTestData()
+        val bookable =
+          room.examMachines.asScala.filter(m => !m.outOfService && m.ipAddress != null).toList
+        bookable.size must be > 1
+        val noIp = bookable.last
+        noIp.ipAddress = null
+        noIp.update()
+        Seq("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY").foreach {
+          day =>
+            val dwh = new DefaultWorkingHours()
+            dwh.weekday = day
+            dwh.room = room
+            dwh.startTime = fixedNow.withTimeAtStartOfDay()
+            dwh.endTime = dwh.startTime.withTime(20, 59, 59, 999)
+            dwh.timezoneOffset = 7200000
+            dwh.save()
+        }
+        val url =
+          s"/integration/iop/slots?roomId=${room.externalRef}&date=${ISODateTimeFormat.date().print(LocalDate.now())}&start=${ISODateTimeFormat
+              .dateTime()
+              .print(DateTime.now().minusDays(7))}&end=${ISODateTimeFormat.dateTime().print(DateTime.now().plusDays(7))}&duration=180"
+        val slotsResult = runIO(get(url))
+        statusOf(slotsResult).must(be(Status.OK))
+        val slots = contentAsJsonOf(slotsResult).as[JsArray].value
+        slots must not be empty
+        slots.foreach { slot =>
+          (slot \ "availableMachines").as[Int] must be(bookable.size - 1)
         }
 
       "exclude day before exam start after DST change" in:
