@@ -144,6 +144,11 @@ export class ExamQuestionComponent implements OnInit, OnDestroy {
                     formValue.questionBody.claimChoice = claimChoiceRaw;
                 }
             }
+            // Option scores locked by the lottery are disabled but must still be saved
+            const weightedMcControl = questionBodyControl.get('weightedMc');
+            if (weightedMcControl instanceof FormGroup && formValue.questionBody?.weightedMc) {
+                formValue.questionBody.weightedMc = weightedMcControl.getRawValue();
+            }
         }
 
         // Use adapter to convert form values to ExamSectionQuestion updates
