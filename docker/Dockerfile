@@ -12,7 +12,7 @@ WORKDIR /app
 RUN corepack enable
 
 # Copy frontend dependencies
-COPY package.json pnpm-lock.yaml ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY angular.json .
 COPY tsconfig*.json ./
 
