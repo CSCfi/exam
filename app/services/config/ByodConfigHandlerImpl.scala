@@ -19,7 +19,7 @@ import java.util.zip.GZIPOutputStream
 import javax.inject.Inject
 import javax.xml.parsers.SAXParserFactory
 import scala.io.Source
-import scala.xml.{Node, XML}
+import scala.xml.{Elem, Node, XML}
 
 object ByodConfigHandlerImpl:
   private val StartUrlPlaceholder      = "*** startURL ***"
@@ -77,6 +77,10 @@ class ByodConfigHandlerImpl @Inject() (configReader: ConfigReader, env: Environm
     os.close()
     compress(os.toByteArray)
 
+  // Element children only: without the external DTD the parser keeps the whitespace between
+  // elements as text nodes, which would break the positional key/value pairing below
+  private def elements(node: Node): Seq[Node] = node.child.collect { case e: Elem => e }
+
   // The template is ours, so a Left here means it has gained content this has no rule for
   private def nodeToJson(node: Node): Either[String, Option[JsValue]] = node.label match
     case "string" | "data" =>
@@ -90,11 +94,11 @@ class ByodConfigHandlerImpl @Inject() (configReader: ConfigReader, env: Environm
         .toRight(s"non-integer ${node.label} '${node.text}'")
         .map(n => Some(JsNumber(n)))
     case "array" =>
-      node.child.toList.traverse(nodeToJson).map(items => Some(JsArray(items.flatten)))
+      elements(node).toList.traverse(nodeToJson).map(items => Some(JsArray(items.flatten)))
     case "dict" => dictToJson(node)
     case other  => Left(s"unsupported plist element '$other'")
 
-  private def dictToJson(dict: Node): Either[String, Option[JsValue]] = dict.child match
+  private def dictToJson(dict: Node): Either[String, Option[JsValue]] = elements(dict) match
     case Seq() => Right(None)
     case children =>
       children
@@ -178,10 +182,14 @@ class ByodConfigHandlerImpl @Inject() (configReader: ConfigReader, env: Environm
         Some(Results.Unauthorized("Wrong configuration key digest"))
 
   override def calculateConfigKey(hash: String, quitPwd: String): Either[String, String] =
-    // Override the DTD setting. We need it with PLIST format and to integrate with SBT
+    // The PLIST template has a DOCTYPE, so it must be allowed. Never load the external DTD
+    // (it would be fetched from apple.com on every call) or resolve external entities.
     val parser = XML.withSAXParser {
       val factory = SAXParserFactory.newInstance()
       factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", false)
+      factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
+      factory.setFeature("http://xml.org/sax/features/external-general-entities", false)
+      factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false)
       factory.newSAXParser()
     }
     val plist: Node = parser.loadString(getTemplate(hash, quitPwd))
