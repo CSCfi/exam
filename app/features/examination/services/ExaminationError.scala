@@ -17,4 +17,5 @@ object ExaminationError:
   case object InvalidExamState                extends ExaminationError
   case object WrongExamMachine                extends ExaminationError
   case object FailedToCreateExam              extends ExaminationError
+  case object ExamTimeExpired                 extends ExaminationError
   case class ValidationError(message: String) extends ExaminationError
