@@ -56,6 +56,7 @@ class ExaminationController @Inject() (
       case ExaminationError.InvalidExamState         => Forbidden("Invalid exam state")
       case ExaminationError.WrongExamMachine         => Forbidden("i18n_wrong_exam_machine")
       case ExaminationError.FailedToCreateExam       => InternalServerError("Failed to create exam")
+      case ExaminationError.ExamTimeExpired          => Forbidden("i18n_answer_not_saved_time_up")
       case ExaminationError.ValidationError(message) => Forbidden(message)
 
   def startExam(hash: String): Action[AnyContent] =

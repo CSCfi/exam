@@ -258,7 +258,7 @@ class ExaminationService @Inject() (
       requestData: RequestData
   )(f: ExamSectionQuestion => A): Future[Either[ExaminationError, A]] =
     (for
-      _ <- EitherT(validateEnrolment(hash, user, requestData))
+      _ <- EitherT(validateAnswering(hash, user, requestData))
       question <- EitherT.fromOption[Future](
         findOwnSectionQuestion(questionId, hash, user),
         QuestionNotFound
@@ -292,7 +292,8 @@ class ExaminationService @Inject() (
     ep.ended = clock.now()
     ep.duration = Instant.ofEpochMilli(ep.ended.toEpochMilli - ep.started.toEpochMilli)
 
-  private def validateEnrolment(
+  // Answers are only accepted on an ongoing exam with time left
+  private def validateAnswering(
       hash: String,
       user: User,
       requestData: RequestData
@@ -304,7 +305,23 @@ class ExaminationService @Inject() (
       .eq(path[ExamEnrolment]("exam.creator"), user)
       .eq(path[ExamEnrolment]("exam.state"), ExamState.STUDENT_STARTED)
       .findOne()
-    validateEnrolment(enrolment, requestData)
+    validateEnrolment(enrolment, requestData).map(_.flatMap(_ => validateTimeLeft(enrolment)))
+
+  /** The exam ends at the start of its reservation or examination event plus its duration, as in
+    * ExamAutoSaverService, which closes it at its next run. Until then an answer arrives late only
+    * if it was sent as time ran out, so it is accepted for a grace period; after that the exam has
+    * ended whether the job has run or not. Without a known start or duration nothing is checked.
+    */
+  private def validateTimeLeft(enrolment: ExamEnrolment): Either[ExaminationError, Unit] =
+    val start = Option(enrolment.reservation)
+      .map(_.startAt)
+      .orElse(Option(enrolment.examinationEventConfiguration).map(_.examinationEvent.start))
+    val duration = Option(enrolment.exam).flatMap(e => Option(e.duration))
+    (start, duration) match
+      case (Some(s), Some(d)) =>
+        val limit = s.plus(Duration.ofMinutes(d.toLong)).plus(ExaminationService.AnswerGracePeriod)
+        Either.cond(!clock.now().isAfter(limit), (), ExamTimeExpired)
+      case _ => Right(())
 
   private def validateEnrolment(
       enrolment: ExamEnrolment,
@@ -364,6 +381,9 @@ class ExaminationService @Inject() (
     }
 
 object ExaminationService:
+  /** How long after the time limit an answer is still saved */
+  val AnswerGracePeriod: Duration = Duration.ofMinutes(1)
+
   // An inline val rather than a stripMargin string, so that both getPath variants reach the props
   // macro as literals and get checked
   private inline val ExamSpec = "(*, " +
