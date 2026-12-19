@@ -185,6 +185,38 @@ class ExaminationControllerSpec extends BaseIntegrationSpec with BeforeAndAfterE
     val oids = JsArray(options.map(option => JsNumber(BigDecimal(option.id))))
     Json.obj("oids" -> oids)
 
+  /** Starts an exam, then moves its reservation back so that the time limit passed `overdue` ago,
+    * and answers a multiple choice question. Returns the student exam, status and body.
+    */
+  private def answerAfterTimeLimit(overdue: Duration): (Exam, Int, String) =
+    val (_, session)         = runIO(loginAsStudent())
+    val (exam, _, enrolment) = setupTestData()
+    val studentExam          = prepareExamination(exam.hash, session)
+
+    val reservation = enrolment.reservation
+    reservation.startAt =
+      Instant.now().minus(Duration.ofMinutes(studentExam.duration.toLong)).minus(overdue)
+    reservation.update()
+
+    val question = DB
+      .find(classOf[ExamSectionQuestion])
+      .where()
+      .eq("examSection.exam", studentExam)
+      .eq("question.type", QuestionType.MultipleChoiceQuestion)
+      .list
+      .headOption
+      .getOrElse(fail("Multiple choice question not found"))
+    val answerData = createMultipleChoiceAnswerData(question.options.asScala.toList.head)
+    val result = runIO(
+      makeRequest(
+        POST,
+        s"/app/student/exam/${studentExam.hash}/question/${question.id}/option",
+        Some(answerData),
+        session = session
+      )
+    )
+    (studentExam, statusOf(result), contentAsStringOf(result))
+
   "ExaminationController" when:
     "creating student exams" should:
       "create student exam successfully" in:
@@ -318,6 +350,15 @@ class ExaminationControllerSpec extends BaseIntegrationSpec with BeforeAndAfterE
           )
         )
         statusOf(result2) must be(Status.OK)
+
+      "accept an answer within the grace period after the time limit" in:
+        val (_, status, _) = answerAfterTimeLimit(Duration.ofSeconds(30))
+        status must be(Status.OK)
+
+      "reject an answer once the grace period has passed" in:
+        val (_, status, body) = answerAfterTimeLimit(Duration.ofMinutes(2))
+        status must be(Status.FORBIDDEN)
+        body must be("i18n_answer_not_saved_time_up")
 
       "reject answer with wrong IP" in:
         val (user, session)    = runIO(loginAsStudent())

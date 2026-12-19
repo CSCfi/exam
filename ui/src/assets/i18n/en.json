@@ -282,6 +282,7 @@
     "i18n_reservation_not_found": "The reservation cannot be found",
     "i18n_reservation_machine_not_found": "The computer cannot be found",
     "i18n_wrong_exam_machine": "You are on a wrong computer. You should be in",
+    "i18n_answer_not_saved_time_up": "Exam time is up. The answer was not saved.",
     "i18n_exam_record_language": "Language in exam",
     "i18n_reservations": "Students",
     "i18n_reservations_new": "Reservations",
