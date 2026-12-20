@@ -5,7 +5,6 @@
 package features.examination.controllers
 
 import database.EbeanJsonExtensions
-import features.examination.services.ExaminationService.getPath
 import features.examination.services.{ExaminationError, ExaminationService, RequestData}
 import io.ebean.text.PathProperties
 import models.user.Role
@@ -63,7 +62,7 @@ class ExaminationController @Inject() (
         val user = request.attrs(Auth.ATTR_USER)
         examinationService.prepareExam(hash, user, extractRequestData(request)).map {
           case Left(error) => toResult(error)
-          case Right(exam) => Ok(exam.asJson(getPath(false)))
+          case Right(exam) => Ok(exam.asJson(ExaminationService.StudentView))
         }
     }
 
