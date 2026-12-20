@@ -245,6 +245,15 @@ class ExaminationControllerSpec extends BaseIntegrationSpec with BeforeAndAfterE
             participation.user.id must be(user.id)
           case None => fail("Participation not found")
 
+      "keep the correct answers and scores out of the student's exam" in:
+        val (_, session) = runIO(loginAsStudent())
+        val (exam, _, _) = setupTestData()
+        val hash         = prepareExamination(exam.hash, session).hash
+        val body = contentAsJsonOf(runIO(get(s"/app/student/exam/$hash", session = session)))
+        (body \\ "options") must not be empty
+        for field <- Seq("score", "defaultScore", "correctOption", "claimChoiceType", "configKey")
+        do withClue(field)((body \\ field) mustBe empty)
+
       "include every section of a BYOD exam, optional ones included" in:
         val (_, session) = runIO(loginAsStudent())
         val (exam, _)    = setupByodTestData()

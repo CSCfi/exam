@@ -60,7 +60,7 @@ class ExaminationController @Inject() (
       case ExaminationError.ValidationError(message) => Forbidden(message)
 
   def startExam(hash: String): Action[AnyContent] =
-    authenticated.andThen(authorized(Seq(Role.Name.STUDENT))).andThen(examActionRouter).async {
+    secureAction.andThen(authorized(Seq(Role.Name.STUDENT))).andThen(examActionRouter).async {
       request =>
         val user = request.attrs(Auth.ATTR_USER)
         examinationService.prepareExam(hash, user, extractRequestData(request)).map {
@@ -70,7 +70,7 @@ class ExaminationController @Inject() (
     }
 
   def initializeExam(hash: String): Action[AnyContent] =
-    audited.andThen(authenticated).andThen(authorized(Seq(Role.Name.STUDENT))).andThen(
+    audited.andThen(secureAction).andThen(authorized(Seq(Role.Name.STUDENT))).andThen(
       examActionRouter
     ).async {
       request =>
@@ -82,7 +82,7 @@ class ExaminationController @Inject() (
     }
 
   def turnExam(hash: String): Action[AnyContent] =
-    audited.andThen(authenticated).andThen(authorized(Seq(Role.Name.STUDENT))).async { request =>
+    audited.andThen(secureAction).andThen(authorized(Seq(Role.Name.STUDENT))).async { request =>
       val user = request.attrs(Auth.ATTR_USER)
       Future.successful(
         examinationService.turnExam(hash, user, extractRequestData(request)) match
@@ -94,7 +94,7 @@ class ExaminationController @Inject() (
     }
 
   def abortExam(hash: String): Action[AnyContent] =
-    audited.andThen(authenticated).andThen(authorized(Seq(Role.Name.STUDENT))).async { request =>
+    audited.andThen(secureAction).andThen(authorized(Seq(Role.Name.STUDENT))).async { request =>
       val user = request.attrs(Auth.ATTR_USER)
       Future.successful(
         examinationService.abortExam(hash, user, extractRequestData(request)) match
@@ -107,7 +107,7 @@ class ExaminationController @Inject() (
 
   def answerEssay(hash: String, questionId: Long): Action[JsValue] =
     audited
-      .andThen(authenticated)
+      .andThen(secureAction)
       .andThen(authorized(Seq(Role.Name.STUDENT)))
       .andThen(EssayAnswerValidator.filter)
       .async(parse.json) { request =>
@@ -126,7 +126,7 @@ class ExaminationController @Inject() (
       }
 
   def answerMultiChoice(hash: String, qid: Long): Action[JsValue] =
-    audited.andThen(authenticated).andThen(authorized(Seq(Role.Name.STUDENT))).async(parse.json) {
+    audited.andThen(secureAction).andThen(authorized(Seq(Role.Name.STUDENT))).async(parse.json) {
       request =>
         val user      = request.attrs(Auth.ATTR_USER)
         val optionIds = (request.body \ "oids").asOpt[Seq[Long]].getOrElse(Seq.empty)
@@ -144,7 +144,7 @@ class ExaminationController @Inject() (
 
   def answerClozeTest(hash: String, questionId: Long): Action[JsValue] =
     audited
-      .andThen(authenticated)
+      .andThen(secureAction)
       .andThen(authorized(Seq(Role.Name.STUDENT)))
       .andThen(ClozeTestAnswerValidator.filter)
       .async(parse.json) { request =>
