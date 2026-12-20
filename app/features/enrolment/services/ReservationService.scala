@@ -240,6 +240,8 @@ class ReservationService @Inject() (
         .eq(path[ExamMachine]("room.id"), roomId)
         .ne(path[ExamMachine]("outOfService"), true)
         .ne(path[ExamMachine]("archived"), true)
+        .isNotNull(path[ExamMachine]("ipAddress"))
+        .isNotNull(path[ExamMachine]("name"))
         .ne(path[ExamMachine]("id"), reservation.machine.id)
         .list
     yield
