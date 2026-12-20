@@ -254,6 +254,8 @@ class ExternalCalendarController @Inject() (
             .fetch(path[ExamEnrolment]("reservation"))
             .fetch(path[ExamEnrolment]("exam.examSections"))
             .fetch(path[ExamEnrolment]("exam.examSections.examMaterials"))
+            .fetch(path[ExamEnrolment]("exam.examSections.sectionQuestions"))
+            .fetch(path[ExamEnrolment]("exam.examSections.sectionQuestions.question"))
             .where()
             .eq(path[ExamEnrolment]("user.id"), user.id)
             .eq(path[ExamEnrolment]("exam.id"), examId)
@@ -266,6 +268,10 @@ class ExternalCalendarController @Inject() (
 
         enrolmentOpt match
           case None => Future.successful(Forbidden("i18n_error_enrolment_not_found"))
+          // Tell the student now rather than on exam day: an LTI question can only be launched by
+          // the installation registered with the tool. See docs/lti-and-exam-visits.md.
+          case Some(enrolment) if enrolment.exam.hasLtiQuestions =>
+            Future.successful(Forbidden("i18n_error_exam_not_available_externally"))
           case Some(enrolment) =>
             val sectionIdsSeq = sectionIds.getOrElse(List.empty)
             calendarHandler.checkEnrolment(enrolment, user, sectionIdsSeq) match

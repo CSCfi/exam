@@ -42,7 +42,10 @@ describe('Question option editing', () => {
                     },
                 },
                 { provide: SessionService, useValue: { getUser: () => ({ id: 1 }) } },
-                { provide: QuestionService, useValue: { updateQuestion$, getInvalidClaimOptionTypes: () => [] } },
+                {
+                    provide: QuestionService,
+                    useValue: { updateQuestion$, getInvalidClaimOptionTypes: () => [], isLtiActive$: () => of(false) },
+                },
                 {
                     provide: QuestionScoringService,
                     useValue: { calculateDefaultMaxPoints: () => 0, calculateDefaultMinPoints: () => 0 },

@@ -14,6 +14,7 @@ import { clozePreview } from './cloze-preview';
 import { DynamicClozeTestComponent } from './dynamic-cloze-test.component';
 import { ExaminationClozeTestComponent } from './examination-cloze-test.component';
 import { ExaminationEssayQuestionComponent } from './examination-essay-question.component';
+import { ExaminationLtiComponent } from './examination-lti-question.component';
 import { ExaminationMultiChoiceComponent } from './examination-multi-choice-question.component';
 import { ExaminationWeightedMultiChoiceComponent } from './examination-weighted-multi-choice-question.component';
 
@@ -29,6 +30,7 @@ import { ExaminationWeightedMultiChoiceComponent } from './examination-weighted-
         ExaminationWeightedMultiChoiceComponent,
         UpperCasePipe,
         TranslateModule,
+        ExaminationLtiComponent,
     ],
     styleUrls: ['../examination.shared.scss', './question.shared.scss', './examination-question.component.scss'],
 })

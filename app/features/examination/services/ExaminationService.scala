@@ -292,6 +292,16 @@ class ExaminationService @Inject() (
     ep.ended = clock.now()
     ep.duration = Instant.ofEpochMilli(ep.ended.toEpochMilli - ep.started.toEpochMilli)
 
+  /** Whether the user is taking the exam right now: started, on the right machine (or in SEB) and
+    * with time left. Saving an answer requires this, and so does an LTI launch from the exam, since
+    * the tool keeps its answer out of EXAM's reach.
+    */
+  def validateOngoing(
+      hash: String,
+      user: User,
+      requestData: RequestData
+  ): Future[Either[ExaminationError, Unit]] = validateAnswering(hash, user, requestData)
+
   // Answers are only accepted on an ongoing exam with time left
   private def validateAnswering(
       hash: String,

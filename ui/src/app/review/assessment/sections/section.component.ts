@@ -11,6 +11,7 @@ import { QuestionScoringService } from 'src/app/question/question-scoring.servic
 import { ExamSectionQuestion } from 'src/app/question/question.model';
 import { ClozeTestComponent } from 'src/app/review/assessment/questions/cloze-test.component';
 import { EssayQuestionComponent } from 'src/app/review/assessment/questions/essay-question.component';
+import { LtiQuestionComponent } from 'src/app/review/assessment/questions/lti-question.component';
 import { MultiChoiceQuestionComponent } from 'src/app/review/assessment/questions/multi-choice-question.component';
 import { isNumber } from 'src/app/shared/miscellaneous/helpers';
 import { OrderByPipe } from 'src/app/shared/sorting/order-by.pipe';
@@ -48,7 +49,14 @@ import { OrderByPipe } from 'src/app/shared/sorting/order-by.pipe';
             padding-top: calc(var(--xm-space-4) + var(--xm-space-2));
         }
     `,
-    imports: [MultiChoiceQuestionComponent, EssayQuestionComponent, ClozeTestComponent, TranslateModule, OrderByPipe],
+    imports: [
+        MultiChoiceQuestionComponent,
+        EssayQuestionComponent,
+        ClozeTestComponent,
+        TranslateModule,
+        OrderByPipe,
+        LtiQuestionComponent,
+    ],
 })
 export class ExamSectionComponent implements OnInit {
     readonly section = input.required<ExamSection>();
@@ -82,7 +90,17 @@ export class ExamSectionComponent implements OnInit {
     getReviewProgress = () => {
         const sectionValue = this.section();
         return sectionValue.sectionQuestions.filter((q: ExamSectionQuestion) => {
-            return q.question.type !== 'EssayQuestion' || isNumber(q.essayAnswer?.evaluatedScore);
+            if (q.question.type === 'EssayQuestion') {
+                // Essay is reviewed when evaluatedScore is set
+                return isNumber(q.essayAnswer?.evaluatedScore);
+            }
+            if (q.question.type === 'LtiQuestion') {
+                // LTI answers are scored through the essay answer until score passback lands
+                return isNumber(q.essayAnswer?.evaluatedScore);
+            }
+
+            // All other question types are automatically evaluated
+            return true;
         }).length;
     };
 

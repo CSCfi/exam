@@ -7,7 +7,7 @@ import { inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { concat, Observable, of, throwError } from 'rxjs';
-import { catchError, map, switchMap } from 'rxjs/operators';
+import { catchError, map, shareReplay, switchMap } from 'rxjs/operators';
 import { ClozeTestAnswer, EssayAnswer } from 'src/app/question/question.model';
 import { ToastService } from 'src/app/shared/toast/toast.service';
 import type { Examination, ExaminationQuestion, ExaminationSection } from './examination.model';
@@ -52,8 +52,24 @@ export class ExaminationService {
     private readonly toast = inject(ToastService);
     private readonly answerTextCache = new WeakMap<EssayAnswer, { answer: string; hasText: boolean }>();
 
+    // The LTI launch has to originate from the platform's own public origin, which is not
+    // necessarily where the UI is served from, so the backend hands us an absolute URL. None
+    // while LTI, an optional integration, is not in use (the endpoint answers 404 then).
+    private readonly ltiLoginUrl$ = this.http.get<{ url: string }>('/app/lti/login-url').pipe(
+        map((data): string | null => data.url),
+        catchError(() => of(null)),
+        shareReplay(1),
+    );
+
+    getLtiLoginUrl$ = (): Observable<string | null> => this.ltiLoginUrl$;
+
     startExam$(hash: string, isPreview: boolean, isCollaboration: boolean, id: number): Observable<Examination> {
+        console.log('startExam');
         const getUrl = (h: string) => (isPreview && id ? `/app/exams/${id}/preview` : `/app/student/exam/${h}`);
+        // const ltiUrl = (h: string) => (isPreview ? `/app/lti/start-login` : null);
+
+        // this.http.get('/app/lti/start-login').subscribe();
+
         return this.http.get<void>('/app/session').pipe(
             switchMap(() =>
                 this.http.get<Examination>(isCollaboration ? getUrl(hash).replace('/app/', '/app/iop/') : getUrl(hash)),

@@ -59,6 +59,9 @@ SPDX-License-Identifier: EUPL-1.2
                     [multichoiceFeaturesOn]="multichoiceFeaturesOn()"
                 ></xm-weighted-multiple-choice>
             }
+            @case ('LtiQuestion') {
+                <xm-lti [question]="question()" [lotteryOn]="lotteryOn()"></xm-lti>
+            }
         }
 
         <!-- Max score (not shown for WeightedMultipleChoiceQuestion and ClaimChoiceQuestion - calculated from options) -->
