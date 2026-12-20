@@ -373,7 +373,7 @@ class ReservationService @Inject() (
       // Ebean keeps only the last fetch per path, so all exam props must be listed here.
       .fetch(
         path[ExamEnrolment]("exam"),
-        "id, name, state, trialCount, implementation, duration, gradeScale"
+        "id, name, state, trialCount, implementation, duration, gradeScale, anonymous"
       )
       .fetch(path[ExamEnrolment]("exam.examLanguages"), "name")
       .fetch(path[ExamEnrolment]("exam.gradeScale"), "description, displayName")
@@ -471,6 +471,23 @@ class ReservationService @Inject() (
           eventEnd.isBefore(endDate)
         }
       }
+      .map(hideAnonymousStudent(user))
+
+  /** Anonymous exams hide who the student is from everyone but admins and support, as 6.x did for
+    * these lists. They are serialized straight from the loaded rows (the reservations as a stream),
+    * so the identity is cleared on the rows themselves; nothing here is saved.
+    */
+  private def hideAnonymousStudent(user: User)(enrolment: ExamEnrolment): ExamEnrolment =
+    if !user.isAdminOrSupport && Option(enrolment.exam).exists(_.anonymous) then
+      enrolment.user = null
+    enrolment
+
+  private def hideAnonymousStudent(user: User)(reservation: Reservation): Reservation =
+    val anonymous = Option(reservation.enrolment).flatMap(e => Option(e.exam)).exists(_.anonymous)
+    if !user.isAdminOrSupport && anonymous then
+      reservation.user = null
+      reservation.externalUserRef = null
+    reservation
 
   /** Reservations matching the filters, ordered by start time and streamed in keyset pages so that
     * an unfiltered search does not load the whole history. Dates and state are parsed up front so
@@ -509,6 +526,7 @@ class ReservationService @Inject() (
         .setMaxRows(PageSize)
         .list
     }(_.distinctBy(_.id)) // Joins through exam owners can repeat a reservation
+      .map(_.map(hideAnonymousStudent(user)))
 
   private def reservationQuery(
       state: Option[String],
@@ -529,7 +547,7 @@ class ReservationService @Inject() (
       .fetch(path[Reservation]("participation"), "started, ended, duration")
       .fetch(
         path[Reservation]("enrolment.exam"),
-        "id, name, state, trialCount, implementation, gradeScale, grade, gradedTime, totalScore, maxScore, examLanguages"
+        "id, name, state, trialCount, implementation, gradeScale, grade, gradedTime, totalScore, maxScore, examLanguages, anonymous"
       )
       .fetch(path[Reservation]("enrolment.exam.examLanguages"), "name")
       .fetch(path[Reservation]("enrolment.exam.examRecord"), "timeStamp")

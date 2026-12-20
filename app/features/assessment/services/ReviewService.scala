@@ -494,7 +494,10 @@ class ReviewService @Inject() (
       |    course(*, organisation(*), gradeScale(*, grades(*))),
       |    parent(*, creator(*), gradeScale(*, grades(*)), examOwners(*), examFeedbackConfig(*)),
       |    examOwners(*),
-      |    examEnrolments(information, reservation(*, machine(*, room(*))), examinationEventConfiguration(*, examinationEvent(*))),
+      |    examEnrolments(information,
+      |      reservation(*, machine(id, name, room(id, name, roomCode))),
+      |      examinationEventConfiguration(*, examinationEvent(*))
+      |    ),
       |    examInspections(*, user(*)),
       |    examType(*),
       |    executionType(*),

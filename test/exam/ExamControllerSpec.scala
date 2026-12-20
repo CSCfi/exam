@@ -17,6 +17,26 @@ import java.time.{Duration, Instant}
 class ExamControllerSpec extends BaseIntegrationSpec with EbeanQueryExtensions:
 
   "ExamController" when:
+    "listing exam types, grade scales, execution types and printouts" should:
+      "require a login" in:
+        ensureTestDataLoaded()
+        for url <-
+            Seq("/app/examtypes", "/app/gradescales", "/app/executiontypes", "/app/exam/printouts")
+        do withClue(url)(statusOf(runIO(get(url))) must be(Status.UNAUTHORIZED))
+
+      "give the lists to teachers but not to students" in:
+        val (_, teacher) = runIO(loginAsTeacher())
+        val (_, student) = runIO(loginAsStudent())
+        for url <- Seq("/app/examtypes", "/app/gradescales", "/app/executiontypes") do
+          withClue(url)(statusOf(runIO(get(url, session = teacher))) must be(Status.OK))
+          withClue(url)(statusOf(runIO(get(url, session = student))) must be(Status.FORBIDDEN))
+
+      "give printouts to admins only" in:
+        val (_, teacher) = runIO(loginAsTeacher())
+        val (_, admin)   = runIO(loginAsAdmin())
+        statusOf(runIO(get("/app/exam/printouts", session = teacher))) must be(Status.FORBIDDEN)
+        statusOf(runIO(get("/app/exam/printouts", session = admin))) must be(Status.OK)
+
     "getting active exams" should:
       "deny access to students" in:
         val (user, session) = runIO(loginAsStudent())
