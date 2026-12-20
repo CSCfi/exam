@@ -74,6 +74,8 @@ class EnrolmentRepository @Inject() (
 
   private def doGetStudentEnrolments(user: User): List[ExamEnrolment] =
     val now = clock.now()
+    // The student's own enrolments, as listed on their dashboard: no room passwords and only the
+    // names of the exam's teachers (as in 6.x).
     val pp = props[ExamEnrolment](
       """(*,
         |examinationEventConfiguration(
@@ -85,18 +87,19 @@ class EnrolmentRepository @Inject() (
         |    examinationEvent(*)
         |  ),
         |  executionType(*),
-        |  examSections(*),
-        |  course(*),
+        |  examSections(name, description, optional),
+        |  course(code, name),
         |  examLanguages(*),
-        |  examOwners(*),
-        |  examInspections(*, user(*))
+        |  examOwners(firstName, lastName),
+        |  examInspections(user(firstName, lastName))
         |),
-        |reservation(*,
+        |reservation(startAt, endAt, externalRef,
         |  externalReservation(*,
         |    mailAddress(*)
         |  ),
-        |  machine(*,
-        |    room(*)
+        |  machine(name,
+        |    room(name, roomCode, buildingName, localTimezone, roomInstruction, roomInstructionEN,
+        |      roomInstructionSV)
         |  )
         |),
         |optionalSections(*,

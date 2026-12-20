@@ -417,6 +417,33 @@ object ExaminationService:
     ")" +
     ")"
 
+  /** What a student's exam view gets of their exam: what the UI shows and nothing else. The answer
+    * key (option scores, correct options) and staff details stay on the server; getPath, which
+    * loads the exam, keeps every field because cloning and grading need them.
+    */
+  val StudentView: PathProperties = props[Exam](
+    """(id, name, state, instruction, hash, duration, cloned, external, implementation,
+      |course(id, code, name),
+      |examType(id, type),
+      |executionType(id, type),
+      |examParticipation(id),
+      |examLanguages(code),
+      |attachment(id, fileName),
+      |examOwners(id, firstName, lastName),
+      |examInspections(id, user(id, firstName, lastName)),
+      |examSections(id, name, sequenceNumber, description, lotteryOn, lotteryItemCount, optional,
+      |  examMaterials(id, name, author, isbn),
+      |  sectionQuestions(id, sequenceNumber, maxScore, answerInstructions, expectedWordCount,
+      |    evaluationType, derivedMaxScore, derivedMinScore,
+      |    question(id, type, question, attachment(id, fileName)),
+      |    options(id, answered, option(id, option)),
+      |    essayAnswer(id, answer, objectVersion, attachment(id, fileName)),
+      |    clozeTestAnswer(id, question, answer, objectVersion)
+      |  )
+      |)
+      |)""".stripMargin
+  )
+
   def getPath(includeEnrolment: Boolean): PathProperties =
     if includeEnrolment then props[ExamEnrolment]("(exam" + ExamSpec + ")")
     else props[Exam](ExamSpec)
