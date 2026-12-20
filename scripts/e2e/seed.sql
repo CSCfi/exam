@@ -58,7 +58,7 @@ VALUES (990001, 'E2E Aquarium', 'E2E-1', 'Test building', 'Test campus', true, f
        (990002, 'E2E Other Room', 'E2E-2', 'Other building', 'Test campus', true, false, 'SAVED',
         'Europe/Helsinki', 990002, 1);
 
--- The browser always reaches Play through nginx, so every request comes from E2E-PC-01. The
+-- Every browser request comes from the host, i.e. from E2E-PC-01 (see run.sh). The
 -- other machines only exist to be reserved: a reservation on PC-02 is the wrong machine in the
 -- right room, one on PC-03 the wrong room.
 INSERT INTO exam_machine (id, name, ip_address, room_id, archived, out_of_service, object_version)

@@ -36,7 +36,11 @@ else
     docker compose up -d --build --wait
 fi
 
-machine_ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' exam-nginx)
+# The exam machine is the browser's address as the app sees it. nginx forwards the client address
+# and the app trusts it (docker.conf), so that is the host on the stack's network, i.e. its gateway,
+# not nginx's own address.
+network=$(docker inspect -f '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}}{{end}}' exam-nginx)
+machine_ip=$(docker network inspect -f '{{range .IPAM.Config}}{{.Gateway}}{{end}}' "$network")
 docker exec -i exam-postgres psql -U exam -d exam -v ON_ERROR_STOP=1 -v machine_ip="$machine_ip" \
     < scripts/e2e/seed.sql > /dev/null
 

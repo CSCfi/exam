@@ -65,8 +65,9 @@ video.
   wait for a start or an end move it to a few seconds after their login themselves. The server's
   "today" ends at midnight UTC, so the two tests with a reservation 90 minutes ahead fail from
   22:30 to 00:00 UTC (00:30-02:00 in Finland in winter, 01:30-03:00 in summer).
-- **Machine IP.** The seeded exam machine E2E-PC-01 has the nginx container's IP, which is what
-  Play sees for browser requests, so the browser counts as being on that machine. E2E-PC-02 (same
+- **Machine IP.** The seeded exam machine E2E-PC-01 has the stack network's gateway IP. nginx
+  forwards the browser's address and Play trusts it, so that is the address Play sees for browser
+  requests, and the browser counts as being on that machine. E2E-PC-02 (same
   room) and E2E-PC-03 (_E2E Other Room_) have unused documentation IPs and only carry
   reservations. The not-an-exam-machine tests move E2E-PC-01 to another IP for their duration.
 - **App restarts.** The visitor test (a user from another organisation) needs
