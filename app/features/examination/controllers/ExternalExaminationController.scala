@@ -6,7 +6,7 @@ package features.examination.controllers
 
 import database.EbeanJsonExtensions
 import database.EbeanPaths.props
-import features.examination.services.ExaminationService.getPath
+import features.examination.services.ExaminationService
 import features.examination.services.{
   ExternalExaminationError,
   ExternalExaminationService,
@@ -61,7 +61,7 @@ class ExternalExaminationController @Inject() (
       val user = request.attrs(Auth.ATTR_USER)
       externalExaminationService.startExam(hash, user, extractRequestData(request)).map {
         case Left(error) => toResult(error)
-        case Right(exam) => Ok(exam.asJson(getPath(false)))
+        case Right(exam) => Ok(exam.asJson(ExaminationService.StudentView))
       }
     }
 
