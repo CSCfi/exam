@@ -261,6 +261,7 @@
     "i18n_reservation_not_found": "Bokningen hittas inte",
     "i18n_reservation_machine_not_found": "Tentamensdatorn finns inte",
     "i18n_wrong_exam_machine": "Du är vid fel dator. Du borde vara vid",
+    "i18n_answer_not_saved_time_up": "Tentamenstiden är slut. Svaret sparades inte.",
     "i18n_exam_record_language": "Prestationsspråk",
     "i18n_reservations": "Studerande",
     "i18n_reservations_new": "Bokningar",
