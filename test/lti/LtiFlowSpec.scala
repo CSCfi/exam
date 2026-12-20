@@ -6,12 +6,14 @@ package lti
 
 import com.nimbusds.jose.jwk.JWKSet
 import io.ebean.DB
+import models.exam.{ExamImplementation, ExamState}
 import models.questions.QuestionType
 import models.sections.ExamSectionQuestion
 import play.api.http.Status
 import play.api.mvc.Session
 
 import java.net.URI
+import java.time.Duration
 import scala.jdk.CollectionConverters.*
 
 /** End-to-end test of the LTI 1.3 platform side, with this spec standing in for the tool.
@@ -22,8 +24,8 @@ import scala.jdk.CollectionConverters.*
   * [[features.lti.controllers.JwksController]] hands out.
   *
   * The platform settings and the CSP come from `conf/lti.conf` and `conf/application.conf`, so a
-  * change there that breaks the flow (a CSP that blocks the launch POST) fails here rather than at a
-  * real tool. The tools are the test ones of [[LtiIntegrationSpec]].
+  * change there that breaks the flow (a CSP that blocks the launch POST) fails here rather than at
+  * a real tool. The tools are the test ones of [[LtiIntegrationSpec]].
   */
 class LtiFlowSpec extends LtiIntegrationSpec:
 
@@ -102,6 +104,52 @@ class LtiFlowSpec extends LtiIntegrationSpec:
       val (_, studentSession)     = runIO(loginAsStudent())
       statusOf(initiateLogin(studentSession, esqId)._1) must be(Status.NOT_FOUND)
 
+    // The tool keeps the answer, so the exam's own rules apply when it is opened.
+    "let a student launch from the exam they are taking" in:
+      val (student, studentSession) = runIO(loginAsStudent())
+      val esqId                     = setUpLtiQuestion(student, Some(findExam(2L)))
+      takingExam(student)
+      statusOf(initiateLogin(studentSession, esqId)._1) must be(Status.SEE_OTHER)
+
+    "refuse a student whose exam is no longer in progress" in:
+      val (student, studentSession) = runIO(loginAsStudent())
+      val esqId                     = setUpLtiQuestion(student, Some(findExam(2L)))
+      takingExam(student)
+      val exam = findExam(1L)
+      exam.state = ExamState.REVIEW
+      exam.update()
+      statusOf(initiateLogin(studentSession, esqId)._1) must be(Status.FORBIDDEN)
+
+    "refuse a student who is not on their exam machine" in:
+      val (student, studentSession) = runIO(loginAsStudent())
+      val esqId                     = setUpLtiQuestion(student, Some(findExam(2L)))
+      val machine                   = takingExam(student).machine
+      machine.ipAddress = "127.0.0.2"
+      machine.update()
+      statusOf(initiateLogin(studentSession, esqId)._1) must be(Status.FORBIDDEN)
+
+    "refuse a student once the exam time and its grace period are over" in:
+      val (student, studentSession) = runIO(loginAsStudent())
+      val esqId                     = setUpLtiQuestion(student, Some(findExam(2L)))
+      takingExam(student, startedAgo = Duration.ofMinutes(62))
+      statusOf(initiateLogin(studentSession, esqId)._1) must be(Status.FORBIDDEN)
+
+    "not open in a window of its own for a student in an exam room" in:
+      val (student, studentSession) = runIO(loginAsStudent())
+      val esqId                     = setUpLtiQuestion(student, Some(findExam(2L)))
+      takingExam(student)
+      val query  = s"sectionQuestionId=$esqId&examHash=${encode(ExamHash)}&target=window"
+      val result = runIO(get(s"/integration/lti/start-login?$query", session = studentSession))
+      statusOf(result) must be(Status.FORBIDDEN)
+
+    "open in a window of its own for a student in a home exam" in:
+      val (student, studentSession) = runIO(loginAsStudent())
+      val esqId                     = setUpLtiQuestion(student, Some(findExam(2L)))
+      takingExam(student, ExamImplementation.WHATEVER)
+      val query  = s"sectionQuestionId=$esqId&examHash=${encode(ExamHash)}&target=window"
+      val result = runIO(get(s"/integration/lti/start-login?$query", session = studentSession))
+      statusOf(result) must be(Status.SEE_OTHER)
+
     "require an authenticated user" in:
       val (_, _, esqId) = teacherReadyToLaunch()
       val query         = s"sectionQuestionId=$esqId&examHash=$ExamHash"
@@ -157,7 +205,8 @@ class LtiFlowSpec extends LtiIntegrationSpec:
         .headOption
         .getOrElse(fail("Prototype exam has no section questions"))
         .question
-      val esqId    = setUpLtiQuestion(student, Some(prototype))
+      val esqId = setUpLtiQuestion(student, Some(prototype))
+      takingExam(student)
       val question = DB.find(classOf[ExamSectionQuestion], esqId).question
       question.parent = original
       question.update()
@@ -180,8 +229,9 @@ class LtiFlowSpec extends LtiIntegrationSpec:
       val (student, studentSession) = runIO(loginAsStudent())
       val prototype                 = findExam(2L)
       val esqId                     = setUpLtiQuestion(student, Some(prototype))
-      val hint                      = loginHintOf(studentSession, esqId)
-      val claims                    = claimsOf(callback(toolParams(hint)))
+      takingExam(student)
+      val hint    = loginHintOf(studentSession, esqId)
+      val claims  = claimsOf(callback(toolParams(hint)))
       val context = claims.getJSONObjectClaim("https://purl.imsglobal.org/spec/lti/claim/context")
       context.get("id") must be(s"exam-${prototype.id}")
       context.get("title") must be(prototype.name)
@@ -190,8 +240,9 @@ class LtiFlowSpec extends LtiIntegrationSpec:
     "assert a student as a Learner" in:
       val (student, studentSession) = runIO(loginAsStudent())
       val esqId                     = setUpLtiQuestion(student, Some(findExam(2L)))
-      val hint                      = loginHintOf(studentSession, esqId)
-      val claims                    = claimsOf(callback(toolParams(hint)))
+      takingExam(student)
+      val hint   = loginHintOf(studentSession, esqId)
+      val claims = claimsOf(callback(toolParams(hint)))
       claims.getStringListClaim("https://purl.imsglobal.org/spec/lti/claim/roles").asScala must
         be(Seq("http://purl.imsglobal.org/vocab/lis/v2/membership#Learner"))
 

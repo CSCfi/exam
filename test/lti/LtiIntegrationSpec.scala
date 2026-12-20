@@ -11,7 +11,9 @@ import com.nimbusds.jose.jwk.JWKSet
 import com.nimbusds.jwt.{JWTClaimsSet, SignedJWT}
 import com.typesafe.config.ConfigFactory
 import io.ebean.DB
-import models.exam.Exam
+import models.enrolment.{ExamEnrolment, Reservation}
+import models.exam.{Exam, ExamImplementation, ExamState}
+import models.facility.ExamRoom
 import models.questions.QuestionType
 import models.user.User
 import play.api.http.Status
@@ -23,6 +25,7 @@ import java.net.{URLDecoder, URLEncoder}
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path}
 import java.security.KeyPairGenerator
+import java.time.{Duration, Instant}
 import java.util.Base64
 import scala.jdk.CollectionConverters.*
 
@@ -150,6 +153,40 @@ abstract class LtiIntegrationSpec extends BaseIntegrationSpec:
     esq.question.ltiCustom = new java.util.HashMap[String, Object](custom.asJava)
     esq.question.update()
     esq.id
+
+  /** `student` is taking the exam [[setUpLtiQuestion]] made for them: it has started, and their
+    * reservation, which began `startedAgo`, is on a machine at this test client's address. Returns
+    * the reservation, for a spec to move or the machine to change.
+    */
+  protected def takingExam(
+      student: User,
+      implementation: ExamImplementation = ExamImplementation.AQUARIUM,
+      startedAgo: Duration = Duration.ofMinutes(10)
+  ): Reservation =
+    val exam = findExam(1L)
+    exam.state = ExamState.STUDENT_STARTED
+    exam.implementation = implementation
+    exam.duration = Integer.valueOf(60)
+    exam.update()
+    DB.find(classOf[ExamEnrolment]).where().eq("exam.id", exam.id).findList().forEach(_.delete())
+    val machine = Option(DB.find(classOf[ExamRoom], 1L))
+      .getOrElse(fail("Test room not found"))
+      .examMachines
+      .getFirst
+    machine.ipAddress = "127.0.0.1"
+    machine.update()
+    val reservation = new Reservation()
+    reservation.machine = machine
+    reservation.user = student
+    reservation.startAt = Instant.now().minus(startedAgo)
+    reservation.endAt = reservation.startAt.plus(Duration.ofMinutes(70))
+    reservation.save()
+    val enrolment = new ExamEnrolment()
+    enrolment.exam = exam
+    enrolment.user = student
+    enrolment.reservation = reservation
+    enrolment.save()
+    reservation
 
   /** Step 1: the user starts a launch. Returns the redirect the browser would follow and the
     * session after it.

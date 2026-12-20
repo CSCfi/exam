@@ -162,7 +162,12 @@ The launch runs in an iframe in the examination view (`ExaminationLtiComponent`)
 1. The iframe opens `GET /integration/lti/start-login?sectionQuestionId=<id>&examHash=<hash>`.
    `LtiController.startLogin` looks up the question in that exam and checks that the user may
    open it:
-    - a student must be taking their own copy of the exam
+    - a student must be taking their own copy of the exam right now: the same checks as saving an
+      answer (`ExaminationService.validateOngoing`), so the exam is started, the student is on the
+      reserved machine or in SEB as configured, and the exam time with its one-minute grace period
+      is not over. The tool keeps the answer, so this is the only place the exam's rules reach it.
+      A launch already open in the frame keeps working in the tool, so a close time on the tool's
+      activity is still worth setting.
     - a teacher must own, have created or inspect the exam
     - an admin may open any exam
 
@@ -170,12 +175,17 @@ The launch runs in an iframe in the examination view (`ExaminationLtiComponent`)
     `login_hint`. The login is kept on the server under that hint (`LtiLogins`): who started it,
     in which role, and for which question and exam, or which deep linking request.
 
+    `target=window` asks for the launch in a window of its own. A student gets it only in a home
+    exam (`WHATEVER`); in exam rooms and SEB exams it is refused with `403`.
+
 2. The tool redirects back to `GET /integration/lti/oidc/login` with its own `state` and `nonce`.
    EXAM takes the login by its `login_hint`, which works once and for five minutes,
    resolves the question again for the user who started it, and checks that `client_id` is the one of the question's tool and
    that `redirect_uri` is one of that tool's `redirect-uris`.
 3. EXAM answers with a self-submitting form that POSTs the signed `id_token` and the tool's
-   `state` to the `redirect_uri`.
+   `state` to the `redirect_uri`, and logs one INFO line for it: the user id and role, the tool,
+   and the question, exam and target (or the deep linking request). The answer itself stays in
+   the tool, so this line is EXAM's record of the launch.
 
 The callback does not use EXAM's session. It reaches EXAM through a redirect from the tool, and when
 the tool is on another site (`exam.uni.fi` and `moodle.other.fi`) Firefox treats it as a cross-site

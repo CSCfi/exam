@@ -11,7 +11,7 @@ import com.nimbusds.jwt.{JWTClaimsSet, SignedJWT}
 import com.typesafe.config.Config
 import database.EbeanQueryExtensions
 import io.ebean.DB
-import models.exam.Exam
+import models.exam.{Exam, ExamImplementation}
 import models.questions.QuestionType
 import models.sections.ExamSectionQuestion
 import models.user.{Role, User}
@@ -130,7 +130,13 @@ class LtiService @Inject() (private val config: Config) extends Logging with Ebe
           custom <- tool.customParameters(esq.question.ltiCustomParameters)
         yield
           val context = launchContext(esq.examSection.exam)
-          LtiLaunch(tool, custom, resourceLinkId(esq, context), context)
+          LtiLaunch(
+            tool,
+            custom,
+            resourceLinkId(esq, context),
+            context,
+            esq.examSection.exam.implementation
+          )
       }
 
   /** Identifies where in the context the question is placed, so the tool can tell apart two exams,
@@ -431,13 +437,15 @@ object LtiService:
     config.hasPath("lti.active") && config.getBoolean("lti.active")
 
 /** The LTI question being launched: the tool, the custom parameters naming the content in it, the
-  * question's placement (the LTI resource link) and the exam it is launched from.
+  * question's placement (the LTI resource link), the exam it is launched from and how that exam is
+  * taken.
   */
 final case class LtiLaunch(
     tool: LtiTool,
     custom: Map[String, String],
     resourceLinkId: String,
-    context: LtiContext
+    context: LtiContext,
+    implementation: ExamImplementation
 )
 
 final case class LtiContext(id: String, label: String, title: String)

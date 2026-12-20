@@ -96,7 +96,8 @@ class AplusContractSpec extends LtiIntegrationSpec:
       val (student, session) = runIO(loginAsStudent())
       student.userIdentifier = "123456"
       student.update()
-      val esqId       = setUpLtiQuestion(student, Some(findExam(2L)), "aplus", Exercise)
+      val esqId = setUpLtiQuestion(student, Some(findExam(2L)), "aplus", Exercise)
+      takingExam(student)
       val (_, claims) = launchAs(session, esqId, tool = "aplus")
       claims.getJSONObjectClaim(s"$Lti/lis").get("person_sourcedid") must be("123456")
 
@@ -117,7 +118,8 @@ class AplusContractSpec extends LtiIntegrationSpec:
     "enrol a student into the course by the Learner role" in:
       val (student, session) = runIO(loginAsStudent())
       val esqId              = setUpLtiQuestion(student, Some(findExam(2L)), "aplus", Exercise)
-      val (_, claims)        = launchAs(session, esqId, tool = "aplus")
+      takingExam(student)
+      val (_, claims) = launchAs(session, esqId, tool = "aplus")
       claims.getStringListClaim(s"$Lti/roles").asScala must contain(
         "http://purl.imsglobal.org/vocab/lis/v2/membership#Learner"
       )

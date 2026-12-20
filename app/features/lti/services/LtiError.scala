@@ -23,5 +23,9 @@ enum LtiError(val message: String):
   case ToolKeysUnavailable     extends LtiError("The LTI tool's keys could not be fetched")
   case InvalidDeepLinkResponse(reason: String)
       extends LtiError(s"Invalid deep linking response: $reason")
+  case ExamNotOngoing
+      extends LtiError("The exam is not in progress, or not on this machine")
+  case WindowNotAllowed
+      extends LtiError("This exam does not allow opening the tool in a window of its own")
   case CspNonceUnavailable
       extends LtiError("No CSP nonce for the launch script; check play.filters.csp.nonce")

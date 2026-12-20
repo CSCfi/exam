@@ -4,9 +4,12 @@
 
 package features.lti.controllers
 
+import features.examination.services.{ExaminationService, RequestData}
 import features.lti.services.*
 import io.ebean.DB
+import models.exam.ExamImplementation
 import models.user.{Role, User}
+import play.api.Logging
 import play.api.libs.json.{JsValue, Json}
 import play.api.mvc.*
 import play.api.mvc.request.RequestAttrKey
@@ -15,16 +18,19 @@ import security.Auth.{AuthenticatedAction, authorized}
 import security.BlockingIOExecutionContext
 
 import javax.inject.Inject
+import scala.concurrent.Future
 
 class LtiController @Inject() (
     private val ltiService: LtiService,
     private val deepLinks: LtiDeepLinkService,
     private val logins: LtiLogins,
+    private val examinationService: ExaminationService,
     ltiActive: LtiActive,
     authenticatedAction: AuthenticatedAction,
     val controllerComponents: ControllerComponents,
     implicit val ec: BlockingIOExecutionContext
-) extends BaseController:
+) extends BaseController
+    with Logging:
 
   // Every LTI endpoint is checked for lti.active first, before authentication.
   private val authenticated = Action.andThen(ltiActive).andThen(authenticatedAction)
@@ -41,6 +47,8 @@ class LtiController @Inject() (
       case LtiError.LaunchNotFound      => NotFound(error.message)
       case LtiError.DeepLinkNotFound    => NotFound(error.message)
       case LtiError.ToolKeysUnavailable => BadGateway(error.message)
+      case LtiError.ExamNotOngoing      => Forbidden(error.message)
+      case LtiError.WindowNotAllowed    => Forbidden(error.message)
       case _                            => BadRequest(error.message)
 
   /** Hands the UI the absolute URL its LTI iframe should point at. */
@@ -66,11 +74,16 @@ class LtiController @Inject() (
       }))
     }
 
-  /** Starts the OIDC third-party-initiated login against the question's tool. */
+  /** Starts the OIDC third-party-initiated login against the question's tool.
+    *
+    * A student launches only from an exam they are taking: the tool keeps the answer, so this is
+    * where the exam's own rules apply to it, the same as when an answer is saved. A teacher's
+    * preview is not bound to them.
+    */
   def startLogin: Action[AnyContent] =
     authenticated.andThen(
       authorized(Seq(Role.Name.TEACHER, Role.Name.ADMIN, Role.Name.STUDENT))
-    ) { request =>
+    ).async { request =>
       val target =
         for
           sectionQuestionId <- request.getQueryString("sectionQuestionId").flatMap(_.toLongOption)
@@ -81,26 +94,52 @@ class LtiController @Inject() (
       val documentTarget =
         if request.getQueryString("target").contains("window") then LtiDocumentTarget.Window
         else LtiDocumentTarget.Iframe
+      val user      = request.attrs(Auth.ATTR_USER)
+      val isStudent = user.loginRole == Role.Name.STUDENT
+      val launch =
+        for
+          (sectionQuestionId, examHash) <- target.toRight(LtiError.MissingLaunchTarget)
+          launch                        <- ltiService.findLaunch(sectionQuestionId, examHash, user)
+          // In an exam room or SEB the exam view is the only window; only home exams allow another.
+          _ <- Either.cond(
+            !isStudent || documentTarget == LtiDocumentTarget.Iframe ||
+              launch.implementation == ExamImplementation.WHATEVER,
+            (),
+            LtiError.WindowNotAllowed
+          )
+        yield (sectionQuestionId, examHash, launch)
+      val ongoing: Future[Either[LtiError, (Long, String, LtiLaunch)]] = launch match
+        case Right((_, examHash, _)) if isStudent =>
+          val requestData = RequestData(
+            remoteAddress = request.remoteAddress,
+            headers = request.headers.toMap,
+            uri = request.uri,
+            host = request.host
+          )
+          examinationService
+            .validateOngoing(examHash, user, requestData)
+            .map(_.left.map(_ => LtiError.ExamNotOngoing).flatMap(_ => launch))
+        case other => Future.successful(other)
       // Fail before redirecting to the tool rather than in the callback, the user sees it sooner.
       // state and nonce here are spurious: the tool generates its own for the authorization
       // request. They are sent for parity with the original implementation; login_hint is
       // what actually ties the callback back to this login, see LtiLogins.
-      val user = request.attrs(Auth.ATTR_USER)
-      val result =
-        for
-          (sectionQuestionId, examHash) <- target.toRight(LtiError.MissingLaunchTarget)
-          launch                        <- ltiService.findLaunch(sectionQuestionId, examHash, user)
-          url <- ltiService.buildLoginRedirect(
-            launch.tool,
-            logins.start(
-              user,
-              LtiLoginTarget.Launch(sectionQuestionId, examHash, documentTarget)
-            ),
-            ltiService.generateNonce,
-            java.util.UUID.randomUUID.toString
-          )
-        yield Redirect(url)
-      result.fold(toResult, identity)
+      ongoing.map { checked =>
+        val result =
+          for
+            (sectionQuestionId, examHash, launch) <- checked
+            url <- ltiService.buildLoginRedirect(
+              launch.tool,
+              logins.start(
+                user,
+                LtiLoginTarget.Launch(sectionQuestionId, examHash, documentTarget)
+              ),
+              ltiService.generateNonce,
+              java.util.UUID.randomUUID.toString
+            )
+          yield Redirect(url)
+        result.fold(toResult, identity)
+      }
     }
 
   /** Starts a deep linking request, for the question editor to pick content in the tool. Answers
@@ -227,7 +266,9 @@ class LtiController @Inject() (
             .get(RequestAttrKey.CSPNonce)
             .toRight(LtiError.CspNonceUnavailable)
           idToken <- signFor(validatedUri)
-        yield ltiService.buildAutoPostHtml(validatedUri, idToken, toolState, cspNonce)
+        yield
+          logLaunch(user, tool, login.target)
+          ltiService.buildAutoPostHtml(validatedUri, idToken, toolState, cspNonce)
 
       result match
         case Left(error) => toResult(error)
@@ -236,6 +277,16 @@ class LtiController @Inject() (
             .as("text/html")
             .withHeaders("Cache-Control" -> "no-store", "Pragma" -> "no-cache")
     }
+
+  /** One line per message signed for a tool: who, in which role, into which tool, for what. The
+    * tool keeps what the user does there, so this is EXAM's record of it.
+    */
+  private def logLaunch(user: User, tool: LtiTool, target: LtiLoginTarget): Unit =
+    val what = target match
+      case LtiLoginTarget.Launch(sectionQuestionId, examHash, documentTarget) =>
+        s"launch of section question $sectionQuestionId in exam $examHash (${documentTarget.claim})"
+      case LtiLoginTarget.DeepLink(id) => s"deep linking request $id"
+    logger.info(s"LTI: user ${user.id} as ${user.loginRole} to tool ${tool.key}: $what")
 
   /** The user who started the login, in the role they started it in. */
   private def loginUser(login: LtiLogin): Either[LtiError, User] =
