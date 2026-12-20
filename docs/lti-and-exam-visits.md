@@ -16,8 +16,9 @@ questions cannot be taken as a visit to another installation.
 
 ## Turning LTI on
 
-LTI is an optional integration and off by default. Set `lti.active = true` to use it. While it is
-off:
+LTI is an optional integration and off by default. Its settings, with commented examples, are in
+`conf/lti.conf`, which `conf/application.conf` includes; set them in the installation's override
+file like any other setting. Set `lti.active = true` to use it. While it is off:
 
 - the other `lti.*` settings are not read, and every LTI endpoint answers `404`
 - the CSP gets no LTI origins (see below)
@@ -33,7 +34,7 @@ The UI asks `GET /app/settings/lti` whether LTI is on.
 LTI is a mutual registration between one EXAM installation and one tool, and an installation can
 be registered with several tools. Both sides are set up by hand. On the EXAM side the platform's
 own settings are under `lti.platform`, shared by every tool, and each tool is an entry of
-`lti.tools`, keyed by an id that questions store. The LTI section of `conf/application.conf`
+`lti.tools`, keyed by an id that questions store. The LTI settings in `conf/lti.conf` (included from `conf/application.conf`)
 describes every value and has an example for Moodle and for A+; no tool is configured by
 default. For local development, see the
 commented-out block in `conf/dev.conf`.
