@@ -1,11 +1,11 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
 package services.iop
 
-import com.fasterxml.jackson.databind.{JsonNode, ObjectMapper}
 import com.fasterxml.jackson.databind.node.ObjectNode
+import com.fasterxml.jackson.databind.{JsonNode, ObjectMapper}
 import database.EbeanJsonExtensions
 import database.EbeanPaths.props
 import io.ebean.DB
@@ -14,7 +14,7 @@ import models.enrolment.ExamParticipation
 import models.exam.Exam
 import models.facility.ExamRoom
 import models.iop.ExternalExam
-import play.api.libs.json.{JsArray, JsObject, JsValue, Json}
+import play.api.libs.json.*
 import services.json.EbeanMapper
 
 import java.time.Instant

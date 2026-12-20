@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -30,6 +30,14 @@ import { UsageComponent } from './usage.component';
 @Component({
     selector: 'xm-question-body',
     templateUrl: './question-body.component.html',
+    styles: `
+        .question-body {
+            margin-top: var(--xm-space-3);
+        }
+        .max-score {
+            max-width: 9.5rem;
+        }
+    `,
     viewProviders: [{ provide: ControlContainer, useExisting: FormGroupDirective }],
     imports: [
         ReactiveFormsModule,

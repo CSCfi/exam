@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -50,6 +50,7 @@ export class ExaminationService {
     private readonly http = inject(HttpClient);
     private readonly translate = inject(TranslateService);
     private readonly toast = inject(ToastService);
+    private readonly answerTextCache = new WeakMap<EssayAnswer, { answer: string; hasText: boolean }>();
 
     // The LTI launch has to originate from the platform's own public origin, which is not
     // necessarily where the UI is served from, so the backend hands us an absolute URL. None
@@ -165,7 +166,7 @@ export class ExaminationService {
         switch (sq.question.type) {
             case 'EssayQuestion': {
                 const essayAnswer = sq.essayAnswer;
-                isAnswered = essayAnswer && essayAnswer.answer && this.stripHtml(essayAnswer.answer).length > 0;
+                isAnswered = essayAnswer && essayAnswer.answer && this.hasText(essayAnswer, essayAnswer.answer);
                 break;
             }
             case 'MultipleChoiceQuestion':
@@ -272,6 +273,18 @@ export class ExaminationService {
             default:
                 return false;
         }
+    };
+
+    // isAnswered is bound in the question card template, so it runs on every change detection pass for
+    // every question in the open section: the exam clock alone triggers one per second. Parsing each
+    // answer on each pass built a throwaway HTML document per answered essay per pass, which pinned the
+    // CPU and grew browser memory on exams with many answered essays. Parse only when the text changes.
+    private hasText = (essayAnswer: EssayAnswer, answer: string) => {
+        const cached = this.answerTextCache.get(essayAnswer);
+        if (cached?.answer === answer) return cached.hasText;
+        const hasText = this.stripHtml(answer).length > 0;
+        this.answerTextCache.set(essayAnswer, { answer, hasText });
+        return hasText;
     };
 
     private stripHtml = (text: string) => {

@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -83,7 +83,8 @@ trait EmailComposer {
     */
   def composeExternalReservationCancellationNotification(
       reservation: Reservation,
-      message: Option[String]
+      message: Option[String],
+      hostOrganisation: Option[String]
   ): Unit
 
   /** Message sent to a student when a reservation has been changed.

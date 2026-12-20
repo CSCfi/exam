@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -10,6 +10,7 @@ import { ExaminationService } from 'src/app/examination/examination.service';
 import { EssayAnswer } from 'src/app/question/question.model';
 import { AttachmentService } from 'src/app/shared/attachment/attachment.service';
 import { RichTextDirective } from 'src/app/shared/rich-text/rich-text.directive';
+import { clozePreview } from './cloze-preview';
 import { DynamicClozeTestComponent } from './dynamic-cloze-test.component';
 import { ExaminationClozeTestComponent } from './examination-cloze-test.component';
 import { ExaminationEssayQuestionComponent } from './examination-essay-question.component';
@@ -47,6 +48,11 @@ export class ExaminationQuestionComponent {
         return {};
     });
     readonly expanded = signal(true);
+    readonly isCloze = computed(() => this.sq().question.type === 'ClozeTestQuestion');
+    // Collapsed cloze card: the question with its blanks shown as the answers given so far
+    readonly clozePreviewHtml = computed(() =>
+        clozePreview(this.sq().clozeTestAnswer?.question ?? '', this.clozeAnswer()),
+    );
 
     readonly sq = computed(() => {
         // Return the original object directly – no spread – so child-component mutations
@@ -102,6 +108,7 @@ export class ExaminationQuestionComponent {
             } else {
                 this.Attachment.downloadQuestionAttachment(currentSq.question);
             }
+        } else {
             console.error('Cannot retrieve attachment without exam.');
         }
     }

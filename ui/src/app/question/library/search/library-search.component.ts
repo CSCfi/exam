@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -32,6 +32,21 @@ interface Filterable<T> {
 @Component({
     selector: 'xm-library-search',
     templateUrl: './library-search.component.html',
+    styles: `
+        :host {
+            display: block;
+        }
+        .library-search {
+            display: grid;
+            gap: var(--xm-space-2);
+        }
+        .library-search form {
+            max-width: 40rem;
+        }
+        .search-filters {
+            margin-block: var(--xm-space-3) var(--xm-space-2);
+        }
+    `,
     imports: [DropdownSelectComponent, FormField, TranslateModule],
 })
 export class LibrarySearchComponent implements AfterViewInit, OnDestroy {

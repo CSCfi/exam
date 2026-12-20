@@ -1,11 +1,11 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
 package models.exam
 
 import cats.syntax.all.*
-import com.fasterxml.jackson.annotation.{JsonBackReference, JsonManagedReference}
+import com.fasterxml.jackson.annotation.{JsonBackReference, JsonIgnore, JsonManagedReference}
 import features.exam.copy.ExamCopyContext
 import jakarta.persistence.*
 import models.assessment.*
@@ -162,6 +162,16 @@ class Exam extends OwnedModel with Ordered[Exam] with AttachmentContainer:
       languageInspection != null &&
       languageInspection.assignee != null
 
+  /** Who may write the teacher's feedback (text or attachment) on a student's exam copy: the same
+    * users who may open its assessment (ReviewService.getReview). Students are kept out by the role
+    * checks on the routes, not here.
+    */
+  def isFeedbackWritableBy(user: User): Boolean =
+    user.isAdminOrSupport || isChildInspectedOrCreatedOrOwnedBy(user) ||
+      isViewableForLanguageInspector(user)
+
+  // These are derived from fields that are sent themselves, so they stay off the JSON
+  @JsonIgnore
   def isPrivate: Boolean =
     executionType != null &&
       executionType.`type` != ExamExecutionType.Type.PUBLIC.toString &&
@@ -173,9 +183,11 @@ class Exam extends OwnedModel with Ordered[Exam] with AttachmentContainer:
   def markLocked(at: Instant): Unit =
     if lockedAt == null then lockedAt = at
 
+  @JsonIgnore
   def isPrintout: Boolean =
     executionType != null && executionType.`type` == ExamExecutionType.Type.PRINTOUT.toString
 
+  @JsonIgnore
   def isMaturity: Boolean =
     executionType != null && executionType.`type` == ExamExecutionType.Type.MATURITY.toString
 
@@ -187,8 +199,12 @@ class Exam extends OwnedModel with Ordered[Exam] with AttachmentContainer:
   def supportsOptionalSections: Boolean =
     (implementation == null || implementation == ExamImplementation.AQUARIUM) && !isMaturity
 
+  /** Taken outside an exam room: a home exam or one started with SEB. No implementation means an
+    * aquarium exam, as in supportsOptionalSections.
+    */
+  @JsonIgnore
   def isUnsupervised: Boolean =
-    executionType == null || executionType.`type` != ExamImplementation.AQUARIUM.toString
+    implementation != null && implementation != ExamImplementation.AQUARIUM
 
   /** An LTI question is a live pointer into a tool this installation is registered with as an LTI
     * platform - the registration is installation-global config, not exam content. Only the tool key

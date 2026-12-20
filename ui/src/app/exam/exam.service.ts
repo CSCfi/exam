@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -218,9 +218,6 @@ export class ExamService {
 
     addSection$ = (exam: Exam, collaborative: boolean): Observable<ExamSection> =>
         this.http.post<ExamSection>(this.getResource(`/app/exams/${exam.id}/sections`, collaborative), {});
-
-    removeSection$ = (exam: Exam, section: ExamSection): Observable<void> =>
-        this.http.delete<void>(this.getResource(`/app/exams/${exam.id}/sections/${section.id}`));
 
     addExaminationEvent$ = (
         examId: number,

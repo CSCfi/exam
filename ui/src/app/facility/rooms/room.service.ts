@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -89,9 +89,11 @@ export class RoomService {
         callBack: (exception: ExceptionWorkingHours[]) => void,
         outOfService?: boolean,
         exceptions?: ExceptionWorkingHours[],
+        timeZone?: string,
     ) => {
         const modalRef = this.modal.openRef(ExceptionDialogComponent, { size: 'lg' });
         modalRef.componentInstance.outOfService.set(outOfService ?? true);
+        modalRef.componentInstance.timeZone.set(timeZone);
         modalRef.componentInstance.exceptions.set(exceptions ?? []);
         this.modal.result$<ExceptionWorkingHours[]>(modalRef).subscribe(callBack);
     };
@@ -110,7 +112,7 @@ export class RoomService {
         return this.updateExamStartingHours$(data).pipe(
             tap({
                 next: () => this.toast.info(this.translate.instant('i18n_exam_starting_hours_updated')),
-                error: (error) => this.toast.error(error.data),
+                error: (error) => this.toast.error(error),
             }),
             map(() => void 0),
         );

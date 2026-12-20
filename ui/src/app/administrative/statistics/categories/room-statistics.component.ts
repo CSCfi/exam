@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -13,10 +13,10 @@ import { StatisticsService } from 'src/app/administrative/statistics/statistics.
 @Component({
     template: `
         @if (queryParams()) {
-            <div class="row">
-                <div class="col-12 table-responsive">
-                    <table class="table table-sm table-bordered table-striped">
-                        <thead>
+            <div class="table-responsive">
+                <table class="table table-sm table-bordered table-striped">
+                    <thead>
+                        <tr>
                             <th>
                                 <strong>{{ 'i18n_year' | translate }}</strong>
                             </th>
@@ -29,40 +29,40 @@ import { StatisticsService } from 'src/app/administrative/statistics/statistics.
                             <th>
                                 <strong>{{ 'i18n_total' | translate }}</strong>
                             </th>
-                        </thead>
-                        <tbody>
-                            @for (month of months(); track month.toISOString()) {
-                                <tr>
-                                    <td>
-                                        <strong>{{ month | date: 'yyyy' }}</strong>
-                                    </td>
-                                    <td>
-                                        <strong>{{ month | date: 'M' }}</strong>
-                                    </td>
-                                    @for (room of rooms(); track room) {
-                                        <td>{{ totalParticipations(month, room) }}</td>
-                                    }
-                                    <td>
-                                        <strong>{{ totalParticipations(month) }}</strong>
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                        <tfoot>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (month of months(); track month.toISOString()) {
                             <tr>
-                                <td colspan="2">
-                                    <strong>{{ 'i18n_total' | translate }}</strong>
+                                <td>
+                                    <strong>{{ month | date: 'yyyy' }}</strong>
+                                </td>
+                                <td>
+                                    <strong>{{ month | date: 'M' }}</strong>
                                 </td>
                                 @for (room of rooms(); track room) {
-                                    <td>{{ totalParticipations(undefined, room) }}</td>
+                                    <td>{{ totalParticipations(month, room) }}</td>
                                 }
                                 <td>
-                                    <b>{{ totalParticipations() }}</b>
+                                    <strong>{{ totalParticipations(month) }}</strong>
                                 </td>
                             </tr>
-                        </tfoot>
-                    </table>
-                </div>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td colspan="2">
+                                <strong>{{ 'i18n_total' | translate }}</strong>
+                            </td>
+                            @for (room of rooms(); track room) {
+                                <td>{{ totalParticipations(undefined, room) }}</td>
+                            }
+                            <td>
+                                <b>{{ totalParticipations() }}</b>
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
             </div>
         }
     `,
@@ -99,43 +99,36 @@ export class RoomStatisticsComponent {
     totalParticipations(month?: Date, room?: string): number {
         const currentParticipations = this.participations();
         if (!currentParticipations) return 0;
+        // From the start of the month up to, not including, the start of the next one
         const isWithinBounds = (data: { date: string }) => {
             const date = new Date(data.date);
             const current = month ? new Date(month) : new Date();
-            const min = new Date(current.getFullYear(), current.getMonth(), 1);
-            const max = new Date(current.getFullYear(), current.getMonth() + 1, 0, 23, 59, 59);
-            return date > min && date < max;
+            const start = new Date(current.getFullYear(), current.getMonth(), 1);
+            const next = new Date(current.getFullYear(), current.getMonth() + 1, 1);
+            return date >= start && date < next;
         };
         const rp = room ? currentParticipations[room] : Object.values(currentParticipations).flat();
         return month ? rp.filter(isWithinBounds).length : rp.length;
     }
 
+    /** The first day of each month from the earliest date to the latest, both included */
     private calculateMonths(params: QueryParams) {
         const currentParticipations = this.participations();
         if (Object.keys(currentParticipations).length === 0) {
             return [];
         }
-        const months: Date[] = [];
         const limits = this.getMinAndMaxDates(params);
-        months.push(limits.min);
-        let current = new Date(limits.min);
-        let next = new Date(new Date(current).setMonth(current.getMonth() + 1));
-        const last = new Date(limits.max);
-        while (this.isBefore(next, last)) {
-            months.push(next);
-            current = next;
-            next = new Date(new Date(current).setMonth(current.getMonth() + 1));
-        }
-        if (this.isBefore(new Date(limits.min), last)) {
-            months.push(limits.max);
+        const last = new Date(limits.max.getFullYear(), limits.max.getMonth(), 1);
+        const months: Date[] = [];
+        // Stepping from the first day, as from the 31st a month later would skip a shorter month
+        for (
+            let month = new Date(limits.min.getFullYear(), limits.min.getMonth(), 1);
+            month <= last;
+            month = new Date(month.getFullYear(), month.getMonth() + 1, 1)
+        ) {
+            months.push(month);
         }
         return months;
-    }
-
-    private isBefore(a: Date, b: Date): boolean {
-        return (
-            a.getFullYear() < b.getFullYear() || (a.getFullYear() === b.getFullYear() && a.getMonth() < b.getMonth())
-        );
     }
 
     private getMinAndMaxDates(params: QueryParams): { min: Date; max: Date } {

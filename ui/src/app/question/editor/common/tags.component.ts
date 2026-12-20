@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -16,6 +16,11 @@ import { SessionService } from 'src/app/session/session.service';
 @Component({
     selector: 'xm-question-tags',
     templateUrl: './tags.component.html',
+    styles: `
+        .tag-input {
+            flex: 0 1 15rem;
+        }
+    `,
     imports: [TranslateModule, NgbPopover, NgbTypeahead],
 })
 export class TagsComponent {

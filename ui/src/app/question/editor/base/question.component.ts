@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -16,21 +16,13 @@ import type { User } from 'src/app/session/session.model';
 import { SessionService } from 'src/app/session/session.service';
 import { PageContentComponent } from 'src/app/shared/components/page-content.component';
 import { PageHeaderComponent } from 'src/app/shared/components/page-header.component';
-import { HistoryBackComponent } from 'src/app/shared/history/history-back.component';
 import { ToastService } from 'src/app/shared/toast/toast.service';
 
 @Component({
     selector: 'xm-question',
     templateUrl: './question.component.html',
     styleUrls: ['../question.shared.scss'],
-    imports: [
-        ReactiveFormsModule,
-        TranslateModule,
-        PageHeaderComponent,
-        PageContentComponent,
-        HistoryBackComponent,
-        QuestionBodyComponent,
-    ],
+    imports: [ReactiveFormsModule, TranslateModule, PageHeaderComponent, PageContentComponent, QuestionBodyComponent],
 })
 export class QuestionComponent implements CanComponentDeactivate, OnInit, OnDestroy {
     // Inputs - simplified API
@@ -133,7 +125,7 @@ export class QuestionComponent implements CanComponentDeactivate, OnInit, OnDest
             // In modal, emit cancelled event
             this.cancelled.emit();
         } else {
-            // In route, use browser history back (same as HistoryBackComponent)
+            // In route, use browser history back (same as the header's back button)
             window.history.back();
         }
     }
@@ -173,12 +165,12 @@ export class QuestionComponent implements CanComponentDeactivate, OnInit, OnDest
                 multipleChoice?: {
                     defaultNegativeScoreAllowed?: boolean;
                     defaultOptionShufflingOn?: boolean;
-                    options?: Array<{ optionText?: string; correctOption?: boolean }>;
+                    options?: Array<{ id?: number | null; optionText?: string; correctOption?: boolean }>;
                 };
                 weightedMc?: {
                     negativeScore?: boolean;
                     optionShuffling?: boolean;
-                    options?: Array<{ optionText?: string; defaultScore?: number }>;
+                    options?: Array<{ id?: number | null; optionText?: string; defaultScore?: number }>;
                 };
                 claimChoice?: {
                     options?: Array<{ optionText?: string; score?: number; isSkipOption?: boolean }>;
@@ -189,6 +181,11 @@ export class QuestionComponent implements CanComponentDeactivate, OnInit, OnDest
 
         // For claimChoice, use getRawValue() to include disabled controls (skip option text)
         const questionBodyControl = this.questionForm.get('questionBody');
+        // Option groups too: scores locked by the lottery are disabled but must still be saved
+        const rawGroup = <T>(name: string): T | undefined => {
+            const control = questionBodyControl instanceof FormGroup ? questionBodyControl.get(name) : null;
+            return control instanceof FormGroup ? (control.getRawValue() as T) : undefined;
+        };
         const claimChoiceControl =
             questionBodyControl instanceof FormGroup ? questionBodyControl.get('claimChoice') : null;
         const claimChoice =
@@ -204,8 +201,8 @@ export class QuestionComponent implements CanComponentDeactivate, OnInit, OnDest
             additionalInfo: questionBody.additionalInfo || {},
             essay: questionBody.essay || {},
             lti: questionBody.lti || {},
-            multipleChoice: questionBody.multipleChoice || {},
-            weightedMc: questionBody.weightedMc || {},
+            multipleChoice: rawGroup<typeof questionBody.multipleChoice>('multipleChoice') || {},
+            weightedMc: rawGroup<typeof questionBody.weightedMc>('weightedMc') || {},
             claimChoice,
         };
     }
@@ -251,12 +248,16 @@ export class QuestionComponent implements CanComponentDeactivate, OnInit, OnDest
         });
     }
 
+    // By id: after a removal the rows no longer line up with the stored options by position
+    private findOption = (options: MultipleChoiceOption[], id?: number | null) =>
+        id != null ? options.find((o) => o.id === id) : undefined;
+
     private mapMultipleChoiceOptions(
-        formOptions: Array<{ optionText?: string; correctOption?: boolean }>,
+        formOptions: Array<{ id?: number | null; optionText?: string; correctOption?: boolean }>,
         currentOptions: MultipleChoiceOption[],
     ): MultipleChoiceOption[] {
-        return formOptions.map((formOption, index) => {
-            const existingOption = currentOptions[index];
+        return formOptions.map((formOption) => {
+            const existingOption = this.findOption(currentOptions, formOption.id);
             return {
                 ...(existingOption || {}),
                 option: formOption.optionText || '',
@@ -267,11 +268,11 @@ export class QuestionComponent implements CanComponentDeactivate, OnInit, OnDest
     }
 
     private mapWeightedMcOptions(
-        formOptions: Array<{ optionText?: string; defaultScore?: number }>,
+        formOptions: Array<{ id?: number | null; optionText?: string; defaultScore?: number }>,
         currentOptions: MultipleChoiceOption[],
     ): MultipleChoiceOption[] {
-        return formOptions.map((formOption, index) => {
-            const existingOption = currentOptions[index];
+        return formOptions.map((formOption) => {
+            const existingOption = this.findOption(currentOptions, formOption.id);
             const score = formOption.defaultScore ?? 0;
             return {
                 ...(existingOption || {}),

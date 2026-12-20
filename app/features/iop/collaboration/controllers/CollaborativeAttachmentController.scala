@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -11,14 +11,11 @@ import features.iop.collaboration.services.{
   CollaborativeExamService
 }
 import io.ebean.DB
-import models.assessment.Comment
 import models.attachment.{Attachment, AttachmentContainer}
 import models.enrolment.ExamEnrolment
 import models.exam.Exam
 import models.iop.CollaborativeExam
-import models.questions.EssayAnswer
 import models.sections.ExamSectionQuestion
-import models.user.PermissionType
 import models.user.{Role, User}
 import org.apache.pekko.stream.Materializer
 import org.apache.pekko.stream.scaladsl.{FileIO, Source}
@@ -29,7 +26,7 @@ import play.api.libs.json.*
 import play.api.libs.ws.WSClient
 import play.api.mvc.*
 import security.Auth.{AuthenticatedAction, authorized}
-import security.{Auth, BlockingIOExecutionContext, PermissionFilter}
+import security.{Auth, BlockingIOExecutionContext}
 import services.config.ConfigReader
 import services.file.ChunkMaker
 import system.AuditedAction
@@ -101,38 +98,30 @@ class CollaborativeAttachmentController @Inject() (
       assessment: JsValue
   ): Future[Option[JsValue]] =
     val externalId = getExternalId(assessment)
-    parseUrl("/api/attachments/%s", externalId) match
+    // Without feedback there is nothing to refer to the file from, so it is not sent at all
+    (assessment \ "exam" \ "examFeedback").asOpt[JsObject]
+      .zip(parseUrl("/api/attachments/%s", externalId)) match
       case None => Future.successful(None)
-      case Some(url) =>
+      case Some((feedback, url)) =>
         val request = wsClient.url(url.toString)
         val source  = createMultipartSource(filePart)
 
         val responseFuture =
           if externalId.isBlank then request.post(source) else request.put(source)
 
-        responseFuture.flatMap { response =>
-          if response.status != CREATED && response.status != OK then Future.successful(None)
+        responseFuture.map { response =>
+          if response.status != CREATED && response.status != OK then None
           else
-            val root        = response.json
-            val newId       = (root \ "id").as[String]
-            val mimeType    = (root \ "mimeType").as[String]
-            val displayName = (root \ "displayName").as[String]
-
-            val feedbackPath = assessment \ "exam" \ "examFeedback"
-            feedbackPath.asOpt[JsObject] match
-              case Some(feedback) =>
-                val attachment = Json.obj(
-                  "externalId" -> newId,
-                  "mimeType"   -> mimeType,
-                  "fileName"   -> displayName
-                )
-                val updatedFeedback = feedback + ("attachment" -> attachment)
-                val updatedExam =
-                  (assessment \ "exam").as[JsObject] + ("examFeedback" -> updatedFeedback)
-                val updatedAssessment = assessment.as[JsObject] + ("exam" -> updatedExam)
-                Future.successful(Some(updatedAssessment))
-              case None =>
-                Future.successful(None)
+            val root = response.json
+            val attachment = Json.obj(
+              "externalId" -> (root \ "id").as[String],
+              "mimeType"   -> (root \ "mimeType").as[String],
+              "fileName"   -> (root \ "displayName").as[String]
+            )
+            val updatedFeedback = feedback + ("attachment" -> attachment)
+            val updatedExam =
+              (assessment \ "exam").as[JsObject] + ("examFeedback" -> updatedFeedback)
+            Some(assessment.as[JsObject] + ("exam"                 -> updatedExam))
         }
 
   private def removeAssessmentAttachment(assessment: JsValue): Future[Result] =
@@ -228,8 +217,9 @@ class CollaborativeAttachmentController @Inject() (
   private def updateExternalAssessment(
       examId: Long,
       assessmentRef: String
-  ): Action[MultipartFormData[play.api.libs.Files.TemporaryFile]] = Action
-    .andThen(audited)
+  ): Action[MultipartFormData[play.api.libs.Files.TemporaryFile]] = audited
+    .andThen(authenticated)
+    .andThen(authorized(Seq(Role.Name.TEACHER, Role.Name.ADMIN)))
     .async(parse.multipartFormData) { request =>
       getExternalExam(examId).flatMap {
         case None => Future.successful(NotFound)
@@ -259,7 +249,7 @@ class CollaborativeAttachmentController @Inject() (
     }
 
   private def deleteExternalAssessment(examId: Long, assessmentRef: String): Action[AnyContent] =
-    Action.async { _ =>
+    authenticated.andThen(authorized(Seq(Role.Name.TEACHER, Role.Name.ADMIN))).async { _ =>
       getExternalExam(examId).flatMap {
         case None => Future.successful(NotFound)
         case Some(exam) =>
@@ -338,13 +328,6 @@ class CollaborativeAttachmentController @Inject() (
     exam.examSections.asScala
       .flatMap(_.sectionQuestions.asScala)
       .find(_.id == qid)
-
-  private def findEssayAnswerWithAttachment(esq: ExamSectionQuestion): Option[EssayAnswer] =
-    Option(esq.essayAnswer) match
-      case Some(ea)
-          if Option(ea.attachment).flatMap(a => Option(a.externalId)).exists(_.nonEmpty) =>
-        Some(ea)
-      case _ => None
 
   private def uploadAttachment(
       filePart: MultipartFormData.FilePart[play.api.libs.Files.TemporaryFile],
@@ -504,84 +487,6 @@ class CollaborativeAttachmentController @Inject() (
       }
     }
 
-  def addAttachmentToQuestionAnswer()
-      : Action[MultipartFormData[play.api.libs.Files.TemporaryFile]] =
-    audited.andThen(authenticated).andThen(authorized(Seq(Role.Name.STUDENT))).async(
-      parse.multipartFormData
-    ) {
-      request =>
-        val formData  = request.body.asFormUrlEncoded
-        val examIdOpt = formData.get("examId").flatMap(_.headOption).flatMap(_.toLongOption)
-        val questionIdOpt =
-          formData.get("questionId").flatMap(_.headOption).flatMap(_.toLongOption)
-
-        (examIdOpt, questionIdOpt) match
-          case (Some(examId), Some(questionId)) =>
-            getExternalExam(examId).flatMap {
-              case None => Future.successful(NotFound)
-              case Some(ce) =>
-                examLoader.downloadExam(ce).flatMap {
-                  case None => Future.successful(NotFound)
-                  case Some(exam) =>
-                    findSectionQuestion(questionId, exam) match
-                      case None => Future.successful(NotFound)
-                      case Some(sq) =>
-                        if sq.essayAnswer == null then sq.essayAnswer = new EssayAnswer()
-                        request.body.file("file") match
-                          case None => Future.successful(BadRequest("Missing file"))
-                          case Some(filePart) =>
-                            val user = request.attrs(Auth.ATTR_USER)
-                            uploadAttachment(filePart, ce, exam, sq.essayAnswer, user)
-                }
-            }
-          case _ => Future.successful(BadRequest("Missing or invalid examId or questionId"))
-    }
-
-  def deleteQuestionAnswerAttachment(qid: Long, eid: Long): Action[AnyContent] =
-    authenticated.andThen(authorized(Seq(Role.Name.ADMIN, Role.Name.STUDENT))).async { request =>
-      getExternalExam(eid).flatMap {
-        case None => Future.successful(NotFound)
-        case Some(ce) =>
-          examLoader.downloadExam(ce).flatMap {
-            case None => Future.successful(NotFound)
-            case Some(exam) =>
-              findSectionQuestion(qid, exam) match
-                case None => Future.successful(NotFound)
-                case Some(sq) =>
-                  findEssayAnswerWithAttachment(sq) match
-                    case None => Future.successful(NotFound)
-                    case Some(ea) =>
-                      val user = request.attrs(Auth.ATTR_USER)
-                      deleteExternalAttachment(ea, ce, exam, user)
-          }
-      }
-    }
-
-  def downloadQuestionAnswerAttachment(qid: Long, eid: Long): Action[AnyContent] =
-    authenticated.andThen(
-      authorized(Seq(Role.Name.TEACHER, Role.Name.ADMIN, Role.Name.STUDENT))
-    ).async { request =>
-      val user = request.attrs(Auth.ATTR_USER)
-      getExternalExam(eid).flatMap {
-        case None => Future.successful(NotFound)
-        case Some(ce) if !studentEnrolledOrNotStudent(ce.id, user) =>
-          Future.successful(Forbidden)
-        case Some(ce) =>
-          examLoader.downloadExam(ce).flatMap {
-            case None => Future.successful(NotFound)
-            case Some(exam) =>
-              findSectionQuestion(qid, exam) match
-                case None => Future.successful(NotFound)
-                case Some(sq) =>
-                  findEssayAnswerWithAttachment(sq) match
-                    case None => Future.successful(NotFound)
-                    case Some(ea) =>
-                      val attachment = ea.attachment
-                      downloadExternalAttachment(attachment)
-          }
-      }
-    }
-
   def addAttachmentToExam(): Action[MultipartFormData[TemporaryFile]] =
     audited
       .andThen(authenticated)
@@ -617,75 +522,6 @@ class CollaborativeAttachmentController @Inject() (
             case Some(exam) =>
               val user = request.attrs(Auth.ATTR_USER)
               deleteExternalAttachment(exam, ce, exam, user)
-          }
-      }
-    }
-
-  def addStatementAttachment(id: Long): Action[MultipartFormData[TemporaryFile]] =
-    audited
-      .andThen(authenticated)
-      .andThen(PermissionFilter(PermissionType.CAN_INSPECT_LANGUAGE))
-      .async(parse.multipartFormData) { request =>
-        getExternalExam(id).flatMap {
-          case None => Future.successful(NotFound)
-          case Some(ce) =>
-            examLoader.downloadExam(ce).flatMap {
-              case None => Future.successful(NotFound)
-              case Some(exam) =>
-                Option(exam.languageInspection) match
-                  case None => Future.successful(NotFound)
-                  case Some(li) =>
-                    val user = request.attrs(Auth.ATTR_USER)
-                    if li.statement == null then
-                      val comment = new Comment()
-                      comment.setCreatorWithDate(user)
-                      li.statement = comment
-                    request.body.file("file") match
-                      case None => Future.successful(BadRequest("Missing file"))
-                      case Some(filePart) =>
-                        uploadAttachment(filePart, ce, exam, li.statement, user)
-            }
-        }
-      }
-
-  def deleteStatementAttachment(id: Long): Action[AnyContent] =
-    authenticated.andThen(PermissionFilter(PermissionType.CAN_INSPECT_LANGUAGE)).async { request =>
-      getExternalExam(id).flatMap {
-        case None => Future.successful(NotFound)
-        case Some(ce) =>
-          examLoader.downloadExam(ce).flatMap {
-            case None => Future.successful(NotFound)
-            case Some(exam) =>
-              val statementOpt = Option(exam.languageInspection)
-                .flatMap(li => Option(li.statement))
-                .filter(s =>
-                  Option(s.attachment).flatMap(a => Option(a.externalId)).exists(_.nonEmpty)
-                )
-              statementOpt match
-                case None => Future.successful(NotFound)
-                case Some(_) =>
-                  val user = request.attrs(Auth.ATTR_USER)
-                  deleteExternalAttachment(exam.languageInspection.statement, ce, exam, user)
-          }
-      }
-    }
-
-  def downloadStatementAttachment(id: Long): Action[AnyContent] =
-    authenticated.andThen(
-      authorized(Seq(Role.Name.TEACHER, Role.Name.ADMIN, Role.Name.STUDENT))
-    ).async { request =>
-      val user = request.attrs(Auth.ATTR_USER)
-      getExternalExam(id).flatMap {
-        case None => Future.successful(NotFound)
-        case Some(ce) if !studentEnrolledOrNotStudent(ce.id, user) =>
-          Future.successful(Forbidden)
-        case Some(ce) =>
-          examLoader.downloadExam(ce).flatMap {
-            case None => Future.successful(NotFound)
-            case Some(exam) =>
-              Option(exam.languageInspection).flatMap(li => Option(li.statement)) match
-                case None            => Future.successful(NotFound)
-                case Some(statement) => downloadExternalAttachment(statement.attachment)
           }
       }
     }

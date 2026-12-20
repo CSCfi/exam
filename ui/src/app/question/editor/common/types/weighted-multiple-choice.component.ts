@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -97,10 +97,8 @@ export class WeightedMultipleChoiceComponent implements OnInit, AfterViewInit {
                 optionsArray.controls.forEach((control) => {
                     const group = control as FormGroup;
                     if (lotteryOn) {
-                        group.get('optionText')?.disable({ emitEvent: false });
                         group.get('defaultScore')?.disable({ emitEvent: false });
                     } else {
-                        group.get('optionText')?.enable({ emitEvent: false });
                         group.get('defaultScore')?.enable({ emitEvent: false });
                     }
                 });
@@ -149,6 +147,7 @@ export class WeightedMultipleChoiceComponent implements OnInit, AfterViewInit {
         }
         const optionsArray = this.optionsFormArray;
         const newOptionGroup = new FormGroup({
+            id: new FormControl<number | null>(null),
             optionText: new FormControl('', [Validators.required]),
             defaultScore: new FormControl(0, [Validators.required]),
         });
@@ -232,9 +231,10 @@ export class WeightedMultipleChoiceComponent implements OnInit, AfterViewInit {
             for (let i = currentLength; i < newLength; i++) {
                 const option = options[i];
                 const optionGroup = new FormGroup({
-                    optionText: new FormControl({ value: option.option || '', disabled: this.lotteryOn() }, [
-                        Validators.required,
-                    ]),
+                    // Saving matches rows to the stored options by id, not by position
+                    id: new FormControl<number | null>(option.id ?? null),
+                    optionText: new FormControl(option.option || '', [Validators.required]),
+                    // The lottery needs equal max points, so scores are locked while it is on
                     defaultScore: new FormControl({ value: option.defaultScore || 0, disabled: this.lotteryOn() }, [
                         Validators.required,
                     ]),
@@ -253,6 +253,7 @@ export class WeightedMultipleChoiceComponent implements OnInit, AfterViewInit {
             if (formGroup) {
                 formGroup.patchValue(
                     {
+                        id: option.id ?? null,
                         optionText: option.option || '',
                         defaultScore: option.defaultScore || 0,
                     },
@@ -260,13 +261,10 @@ export class WeightedMultipleChoiceComponent implements OnInit, AfterViewInit {
                 );
 
                 // Update disabled state
-                const optionTextControl = formGroup.get('optionText');
                 const scoreControl = formGroup.get('defaultScore');
                 if (this.lotteryOn()) {
-                    optionTextControl?.disable({ emitEvent: false });
                     scoreControl?.disable({ emitEvent: false });
                 } else {
-                    optionTextControl?.enable({ emitEvent: false });
                     scoreControl?.enable({ emitEvent: false });
                 }
             }

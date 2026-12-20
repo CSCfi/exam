@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -25,5 +25,18 @@
         td {
             padding-right: 0.75rem;
         }
+    }
+}
+
+/* Warning icon beside the location comparison and the log out action */
+.location-alert {
+    display: flex;
+    gap: var(--xm-space-3);
+
+    > div {
+        flex: 1;
+    }
+    .logout {
+        align-self: start;
     }
 }

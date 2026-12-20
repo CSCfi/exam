@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -18,10 +18,19 @@ import { ExceptionDialogRepetitionOptionsComponent } from './exception-repetitio
     imports: [TranslateModule, ExceptionDialogRepetitionOptionsComponent, NgbDropdownModule],
     templateUrl: './exception-dialog.component.html',
     styleUrls: ['../rooms/rooms.component.scss'],
-    styles: '.blue-shadow-hover:hover { box-shadow: 0 0 1px 3px rgba(0, 117, 255, 1); }',
+    styles: `
+        .blue-shadow-hover:hover {
+            box-shadow: 0 0 1px 3px rgba(0, 117, 255, 1);
+        }
+        .whole-day {
+            margin-top: var(--xm-space-4);
+        }
+    `,
 })
 export class ExceptionDialogComponent {
     readonly outOfService = signal(true);
+    /** The room's zone. The pickers give wall times on this browser's clock, which are taken as room time. */
+    readonly timeZone = signal<string | undefined>(undefined);
     readonly exceptions = signal<ExceptionWorkingHours[]>([]);
 
     readonly wholeDay = signal(false);
@@ -82,8 +91,8 @@ export class ExceptionDialogComponent {
     }
 
     private repeatOnce() {
-        const startDate = DateTime.fromJSDate(this.options().start);
-        const endDate = DateTime.fromJSDate(this.options().end);
+        const startDate = this.inRoomTime(this.options().start);
+        const endDate = this.inRoomTime(this.options().end);
         const result: ExceptionWorkingHours[] = [
             {
                 id: 0,
@@ -92,7 +101,7 @@ export class ExceptionDialogComponent {
                 outOfService: this.outOfService(),
             },
         ];
-        const overlapCheck = [{ start: this.options().start, end: this.options().end }];
+        const overlapCheck = [{ start: startDate.toJSDate(), end: endDate.toJSDate() }];
         if (this.isOverlapping(this.exceptions(), overlapCheck)) {
             return;
         }
@@ -167,7 +176,8 @@ export class ExceptionDialogComponent {
                 .eachDayOfInterval(minDateTime.startOf('month').toJSDate(), minDateTime.minus({ days: 1 }).toJSDate())
                 .filter((d) => d.weekday === currentOptions.monthlyWeekday?.ord),
         );
-        const grouped = groupBy(datesFromBeginningOfMonth, (d) => d.month.toString());
+        // By year too, or the same month of different years would count as one
+        const grouped = groupBy(datesFromBeginningOfMonth, (d) => `${d.year}-${d.month}`);
         const index = (xs: unknown[]) => {
             if (ord == 5) return xs.length - 1;
             else if (ord - 1 > xs.length - 1) return -1;
@@ -193,7 +203,11 @@ export class ExceptionDialogComponent {
         }));
     }
 
-    private endDialogue(repetitionMessage: string, result: { start: Date; end: Date }[]) {
+    private endDialogue(repetitionMessage: string, localResult: { start: Date; end: Date }[]) {
+        const result = localResult.map((r) => ({
+            start: this.inRoomTime(r.start).toJSDate(),
+            end: this.inRoomTime(r.end).toJSDate(),
+        }));
         if (this.isOverlapping(this.exceptions(), result)) {
             return;
         }
@@ -216,6 +230,11 @@ export class ExceptionDialogComponent {
             next: () => this.activeModal.close(results),
         });
     }
+
+    private inRoomTime = (d: Date) => {
+        const zone = this.timeZone();
+        return zone ? DateTime.fromJSDate(d).setZone(zone, { keepLocalTime: true }) : DateTime.fromJSDate(d);
+    };
 
     private isOverlapping(existing: ExceptionWorkingHours[], fresh: { start: Date; end: Date }[]) {
         const intervals = existing.map((oe) => ({ start: oe.startDate, end: oe.endDate }));

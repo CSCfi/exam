@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -53,7 +53,7 @@ export class MachineListComponent {
                 // Update local machines signal
                 this.machines.set(this.sort([...currentRoom.examMachines]));
             },
-            error: (err) => this.toast.error(err.data),
+            error: (err) => this.toast.error(err),
         });
     }
 

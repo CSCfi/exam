@@ -1,10 +1,11 @@
 /*
- * SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+ * SPDX-FileCopyrightText: The members of the EXAM Consortium
  *
  * SPDX-License-Identifier: EUPL-1.2
  */
 
 @use '../../../shared/definitions.scss' as shared;
+@use '../../../shared/grid';
 
 .wrapper {
     padding: 1em;
@@ -13,7 +14,8 @@
     right: 50px;
     border-radius: 25px;
     border: 1px solid;
-    background: rgba(255, 255, 255, 0.7);
+    // Opaque: page content showing through hurt legibility and button contrast
+    background: var(--bs-body-bg);
     width: 620px;
     margin: 2px;
     // Keep the panel inside the viewport so the footer buttons stay reachable
@@ -35,13 +37,31 @@
     min-height: 0;
 }
 
+// The toggle in a twelfth of the panel, the title beside it, as in the former grid
+.header {
+    display: grid;
+    grid-template-columns: grid.share(calc(1 / 12)) minmax(0, 1fr);
+    column-gap: grid.$gutter;
+    align-items: center;
+}
+
 // The editor is the only part that scrolls; header, attachment row and buttons stay put.
 .editor-area {
+    margin-block: var(--xm-space-2) var(--xm-space-1);
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
 }
 
+.attachment {
+    display: flex;
+    justify-content: flex-end;
+}
+
+// Attach at the start, save at the end
 .footer {
     flex: 0 0 auto;
+    display: flex;
+    justify-content: space-between;
+    margin-top: var(--xm-space-2);
 }

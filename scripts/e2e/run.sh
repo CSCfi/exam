@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+# SPDX-FileCopyrightText: The members of the EXAM Consortium
 #
 # SPDX-License-Identifier: EUPL-1.2
 #
@@ -40,4 +40,5 @@ machine_ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}
 docker exec -i exam-postgres psql -U exam -d exam -v ON_ERROR_STOP=1 -v machine_ip="$machine_ip" \
     < scripts/e2e/seed.sql > /dev/null
 
-pnpm exec playwright test -c scripts/e2e/playwright.config.ts "$@"
+# E2E_CONFIG picks another Playwright config, e.g. playwright.probe.config.ts for the probes
+pnpm exec playwright test -c "${E2E_CONFIG:-scripts/e2e/playwright.config.ts}" "$@"

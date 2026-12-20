@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -23,6 +23,11 @@ import { MaintenancePeriodDialogComponent } from './schedule/maintenance-period-
 
 @Component({
     templateUrl: './facility.component.html',
+    styles: `
+        .rooms-tabs {
+            margin-top: var(--xm-space-2);
+        }
+    `,
     selector: 'xm-facility',
     imports: [
         NgbNavModule,

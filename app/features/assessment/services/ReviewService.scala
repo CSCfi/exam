@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -134,6 +134,7 @@ class ReviewService @Inject() (
         |examLanguages(*),
         |parent(*,
         |  course(*),
+        |  gradeScale(*),
         |  examOwners(*),
         |  examInspections(*, user(*))
         |),
@@ -202,7 +203,7 @@ class ReviewService @Inject() (
             question.essayAnswer = answer
             question.update()
             answer
-        essayAnswer.evaluatedScore = round(score.fold(null: java.lang.Double)(Double.box))
+        essayAnswer.evaluatedScore = rounded(score)
         essayAnswer.update()
         Right(())
       case None => Left(ReviewError.QuestionNotFound)
@@ -232,7 +233,7 @@ class ReviewService @Inject() (
         then
           Left(ReviewError.InvalidScoreRange)
         else
-          esq.forcedScore = round(score.fold(null: java.lang.Double)(Double.box))
+          esq.forcedScore = rounded(score)
           esq.update()
           Right(())
       case None => Left(ReviewError.QuestionNotFound)
@@ -361,6 +362,8 @@ class ReviewService @Inject() (
       .fetch(path[ExamEnrolment]("collaborativeExam"))
       .fetch(path[ExamEnrolment]("exam.executionType"))
       .fetch(path[ExamEnrolment]("reservation"))
+      .fetch(path[ExamEnrolment]("reservation.machine.room"), "localTimezone")
+      .fetch(path[ExamEnrolment]("reservation.externalReservation"), "roomTz")
       .fetch(path[ExamEnrolment]("examinationEventConfiguration.examinationEvent"))
       .fetch(path[ExamEnrolment]("user"), "id, firstName, lastName, email, userIdentifier")
       .fetch(path[ExamEnrolment]("exam.course"), "code, credits")
@@ -391,9 +394,11 @@ class ReviewService @Inject() (
       case Some(exam) =>
         if exam.hasState(ExamState.ABORTED, ExamState.GRADED_LOGGED, ExamState.ARCHIVED) then
           Left(ReviewError.Forbidden)
+        else if !exam.isFeedbackWritableBy(user) then Left(ReviewError.Forbidden)
         else
+          // An existing comment can only be this exam's feedback, not any comment by id
           val comment = commentId match
-            case Some(id) => DB.find(classOf[Comment], id)
+            case Some(id) => Option(exam.examFeedback).filter(_.id.longValue == id).orNull
             case None     => new Comment
           if Option(comment).isEmpty then Left(ReviewError.CommentNotFound)
           else
@@ -562,3 +567,7 @@ class ReviewService @Inject() (
     }
 
   private def round(src: Double): Double = Math.round(src * 100) / 100.0
+
+  /** No score (a cleared field) stays null; unboxed for rounding, it became 0 */
+  private def rounded(score: Option[Double]): java.lang.Double =
+    score.map(s => Double.box(round(s))).orNull

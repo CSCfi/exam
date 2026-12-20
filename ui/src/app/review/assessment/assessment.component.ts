@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -32,6 +32,16 @@ import { ExamSectionComponent } from './sections/section.component';
 @Component({
     selector: 'xm-assessment',
     templateUrl: './assessment.component.html',
+    styles: `
+        .grading-heading {
+            margin-top: var(--xm-space-2);
+        }
+        // The margins inside stay inside, as they did in the former grid column (the collapse
+        // rule hiding the area is more specific)
+        .grading-area {
+            display: flow-root;
+        }
+    `,
     imports: [
         CourseCodeComponent,
         NgbCollapse,

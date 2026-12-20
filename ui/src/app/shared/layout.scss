@@ -1,0 +1,164 @@
+/*
+ * SPDX-FileCopyrightText: The members of the EXAM Consortium
+ *
+ * SPDX-License-Identifier: EUPL-1.2
+ */
+
+// Design tokens and layout primitives that replace Bootstrap's grid (row/col-*) and layout
+// utilities (d-flex, gap-*, m*-/p*-). Loaded once globally from styles.scss.
+// Primitives only arrange their direct children; they set no colours or typography.
+@use './breakpoints' as bp;
+@use './grid';
+
+:root {
+    --xm-space-1: 0.25rem;
+    --xm-space-2: 0.5rem;
+    --xm-space-3: 1rem;
+    --xm-space-4: 1.5rem;
+    --xm-space-5: 3rem;
+
+    // Distance of the page header and the page content from the edges of the main view. Both
+    // use it, so the header (back button included) never starts right of the content.
+    --xm-page-inset: calc(var(--xm-space-3) + #{grid.$col-padding});
+}
+
+// Vertical flow with even spacing between children.
+.xm-stack {
+    display: flex;
+    flex-direction: column;
+    gap: var(--xm-space-3);
+
+    // Spacing comes from gap; drop default margins (p, dl, .alert…) of the children
+    > * {
+        margin-block: 0;
+    }
+}
+
+// Horizontal group that wraps: buttons, badges, checkboxes.
+.xm-cluster {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--xm-space-2);
+}
+
+// First child at the start, last at the end: title + icon, title + actions.
+.xm-split {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--xm-space-2);
+
+    // The first item (usually a title) shrinks and wraps its own text before the
+    // last item is pushed onto a new line
+    > :first-child {
+        flex: 1 1 12rem;
+        min-width: 0;
+    }
+}
+
+// Icon beside a text that may wrap: the text wraps next to the icon, never below it.
+.xm-icon-text {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--xm-space-2);
+
+    > img,
+    > i {
+        flex-shrink: 0;
+    }
+}
+
+// Label/value pairs, normally on <dl>. Stacked on phones, two aligned columns from sm up.
+// The label column is as wide as the longest label but never more than 40% of the row.
+.xm-details {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0 var(--xm-space-3);
+    margin: 0;
+
+    > dt {
+        font-weight: inherit;
+    }
+    > dd {
+        min-width: 0;
+        min-height: 1lh; // an empty value still takes a line
+        margin: 0 0 var(--xm-space-2);
+        overflow-wrap: anywhere;
+    }
+    > dd:last-child {
+        margin-bottom: 0;
+    }
+    // A further value for the same label (dt, dd, dd) stays in the value column
+    > dd + dd {
+        grid-column: -2 / -1;
+    }
+    // A long value (comment, rich text) under its label, using the full row: put the class
+    // on both the dt and its dd
+    > .xm-details-wide {
+        grid-column: 1 / -1;
+    }
+
+    @include bp.up(sm) {
+        grid-template-columns: fit-content(40%) minmax(0, 1fr);
+    }
+}
+
+// Form fields (label above control) side by side, as many per row as fit; one column on
+// phones. Controls line up at the bottom even when a label wraps. An optional trailing
+// action (search, download…) goes to the last column of its row: .xm-fields-action.
+.xm-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr));
+    gap: var(--xm-space-2) var(--xm-space-3);
+    align-items: end;
+
+    > * > label {
+        display: block;
+    }
+    > .btn {
+        justify-self: start;
+    }
+    > .xm-fields-action {
+        grid-column-end: -1;
+        justify-self: end;
+    }
+}
+
+// Form row: label (with its tooltip) beside the control, stacked on phones. The label column
+// has a fixed share of the row, so rows in different components line up with each other.
+// Further children (a list under the field, help text) stay in the control column.
+.xm-form-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--xm-space-1) var(--xm-space-3);
+    align-items: baseline;
+
+    > :nth-child(n + 3) {
+        grid-column: -2 / -1;
+    }
+
+    @include bp.up(md) {
+        grid-template-columns: 25% minmax(0, 1fr);
+    }
+}
+
+// Buttons at the end of a dialog, aligned right, written in the order they are shown (Cancel
+// first), so the tab order follows the screen.
+.xm-dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--xm-space-3);
+    margin: var(--xm-space-3);
+}
+
+// Gap modifiers, combine with xm-stack / xm-cluster / xm-split: class="xm-stack xm-gap-1".
+// Defined after the primitives so they win at equal specificity. They set gap itself rather
+// than a custom property, which would inherit into nested primitives.
+@for $i from 1 through 5 {
+    .xm-gap-#{$i} {
+        gap: var(--xm-space-#{$i});
+    }
+}

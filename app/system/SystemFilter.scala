@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -67,7 +67,6 @@ class SystemFilter @Inject() (config: Config)(implicit val mat: Materializer, ec
                 )
               case _ => response.withSession(s)
             }
-          case path if path.contains("logout") => response.withSession(s)
           case _ =>
             response.withSession(
               s + ("since" -> DateTimeFormatter.ISO_INSTANT.format(Instant.now()))
@@ -75,7 +74,8 @@ class SystemFilter @Inject() (config: Config)(implicit val mat: Materializer, ec
 
   override def apply(next: RequestHeader => Future[Result])(rh: RequestHeader): Future[Result] =
     rh.path match
-      case "/app/logout" => next.apply(rh)
+      // Logging out clears the session, which must not be put back from the request
+      case "/app/session" if rh.method == "DELETE" => next.apply(rh)
       case p if p.startsWith("/integration/iop/") =>
         val id    = rh.headers.get(IopProtocol.RequestIdHeader).filter(IopProtocol.isRequestId)
         val start = System.nanoTime()
@@ -85,8 +85,11 @@ class SystemFilter @Inject() (config: Config)(implicit val mat: Materializer, ec
           IopLog.received(rh.method, rh.path, id, result.header.status, start)
           id.fold(result)(i => result.withHeaders(IopProtocol.RequestIdHeader -> i))
         }
+      // Integration API consumers were written against the millisecond timestamps of 7.0 and older
+      case p if p.startsWith("/integration") =>
+        next.apply(rh).map(r => IopTimestamps.normalise(processResult(r)(using rh)))
       // Disable caching for the index page so that CSRF cookie can be injected without worries
-      case p if p.startsWith("/app") | p.startsWith("/integration") =>
+      case p if p.startsWith("/app") =>
         next.apply(rh).map(processResult(_)(using rh))
       case _ =>
         next.apply(rh).map(

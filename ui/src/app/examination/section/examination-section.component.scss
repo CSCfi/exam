@@ -1,10 +1,17 @@
 /*
- * SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+ * SPDX-FileCopyrightText: The members of the EXAM Consortium
  *
  * SPDX-License-Identifier: EUPL-1.2
  */
 
+.section {
+    margin-top: var(--xm-space-3);
+    padding-inline-start: var(--xm-space-3);
+}
 .section-score-details {
     font-size: 1.125rem;
     margin-top: 30px;
+}
+.material {
+    margin-top: var(--xm-space-1);
 }

@@ -1,5 +1,5 @@
 // Copyright (c) 2018 Exam Consortium
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -8,10 +8,10 @@ package assessment
 import base.BaseIntegrationSpec
 import database.EbeanQueryExtensions
 import io.ebean.DB
-import models.assessment.{ExamInspection, ExamRecord}
+import models.assessment.*
 import models.enrolment.ExamParticipation
 import models.exam.*
-import models.user.User
+import models.user.{Permission, PermissionType, User}
 import play.api.http.Status
 import play.api.libs.json.*
 import play.api.mvc.Session
@@ -67,6 +67,9 @@ class ReviewControllerSpec extends BaseIntegrationSpec with EbeanQueryExtensions
     "getting exam reviews as teacher" should:
       "return reviews with grade scale information" in:
         val (user, session) = loginAsTeacherWithExamInspection()
+        val parent          = exam.get.parent
+        parent.gradeScale = exam.get.gradeScale
+        parent.update()
         // Execute
         val result = runIO(get(s"/app/reviews/$examParentId", session = session))
 
@@ -76,6 +79,9 @@ class ReviewControllerSpec extends BaseIntegrationSpec with EbeanQueryExtensions
         json.mustBe(a[JsArray])
         val participationArray = json.as[JsArray]
         participationArray.value must have size 1
+        // The parent's scale is needed in full to name grades of copies without their own scale
+        (participationArray.value.head \ "exam" \ "parent" \ "gradeScale" \ "description")
+          .as[String] must be(parent.gradeScale.description)
 
         val participation  = participationArray.value.head
         val examGradeScale = (participation \ "exam" \ "gradeScale").as[JsObject]
@@ -207,6 +213,58 @@ class ReviewControllerSpec extends BaseIntegrationSpec with EbeanQueryExtensions
         after.state must be(ExamState.ARCHIVED)
         after.lockedAt must be(locked.lockedAt)
 
+      "register an auto-graded exam and credit the registering teacher" in:
+        val (user, session) = loginAsAdminWithExamInspection()
+        // Mirror AutoEvaluationHandler: graded, but no graded-by-user
+        val config = new AutoEvaluationConfig
+        config.releaseType = AutoEvaluationReleaseType.IMMEDIATE
+        config.exam = exam.get
+        config.save()
+        val autoGraded = reload()
+        autoGraded.autoEvaluationConfig = config
+        autoGraded.grade = gradeNamed("APPROVED")
+        autoGraded.gradingType = GradeType.GRADED
+        autoGraded.creditType = autoGraded.examType
+        autoGraded.answerLanguage = "fi"
+        autoGraded.gradedByUser = null
+        autoGraded.state = ExamState.GRADED
+        autoGraded.update()
+        val registered = runIO(
+          makeRequest(
+            "POST",
+            "/app/exam/record",
+            Some(Json.obj("id" -> JsNumber(BigDecimal(exam.get.id)))),
+            session = session
+          )
+        )
+        statusOf(registered) must be(Status.OK)
+        val locked = reload()
+        locked.state must be(ExamState.GRADED_LOGGED)
+        locked.gradedByUser.id must be(user.id)
+        val record = DB.find(classOf[ExamRecord]).where().eq("exam.id", exam.get.id).find
+        record.map(_.teacher.id) must be(Some(user.id))
+
+      "refuse to register a manually reviewed exam with no grader" in:
+        val (_, session) = loginAsAdminWithExamInspection()
+        val noGrader     = reload()
+        noGrader.grade = gradeNamed("APPROVED")
+        noGrader.gradingType = GradeType.GRADED
+        noGrader.creditType = noGrader.examType
+        noGrader.answerLanguage = "fi"
+        noGrader.gradedByUser = null
+        noGrader.state = ExamState.GRADED
+        noGrader.update()
+        val registered = runIO(
+          makeRequest(
+            "POST",
+            "/app/exam/record",
+            Some(Json.obj("id" -> JsNumber(BigDecimal(exam.get.id)))),
+            session = session
+          )
+        )
+        statusOf(registered) must be(Status.FORBIDDEN)
+        reload().state must be(ExamState.GRADED)
+
       "leave the exam unlocked if registering fails" in:
         val (_, session) = loginAsAdminWithExamInspection()
         val grade        = gradeNamed("APPROVED")
@@ -267,3 +325,81 @@ class ReviewControllerSpec extends BaseIntegrationSpec with EbeanQueryExtensions
         val locked = reload()
         locked.state must be(ExamState.REJECTED)
         Option(locked.lockedAt) must not be None
+
+    "updating the feedback comment" should:
+      def userNamed(eppn: String): User =
+        DB.find(classOf[User]).where().eq("eppn", eppn).find.getOrElse(fail(s"$eppn missing"))
+
+      // Detach the exam copy and its parent from teacher@funet.fi (the test data creator)
+      def detachFromTeacher(): Unit =
+        val child = reload()
+        child.creator = userNamed("student@funet.fi")
+        child.update()
+        val parent = DB.find(classOf[Exam], examParentId)
+        parent.creator = userNamed("teacher@b.funet.fi")
+        parent.update()
+
+      def saveFeedback(session: Session, body: JsObject) =
+        runIO(put(s"/app/review/${exam.get.id}/comment", body, session = session))
+
+      "create and then update the feedback for an inspector" in:
+        val (_, session) = loginAsTeacherWithExamInspection()
+        detachFromTeacher()
+
+        val created = saveFeedback(session, Json.obj("comment" -> "first"))
+        statusOf(created) must be(Status.OK)
+        val id = (contentAsJsonOf(created) \ "id").as[Long]
+        reload().examFeedback.id must be(id)
+
+        val updated = saveFeedback(session, Json.obj("id" -> id, "comment" -> "second"))
+        statusOf(updated) must be(Status.OK)
+        DB.find(classOf[Comment], id).comment must be("second")
+
+      "forbid a teacher who does not review the exam" in:
+        val (_, session) = runIO(loginAsTeacher())
+        detachFromTeacher()
+
+        val result = saveFeedback(session, Json.obj("comment" -> "nope"))
+        statusOf(result) must be(Status.FORBIDDEN)
+        reload().examFeedback must be(null)
+
+      "allow an admin without any relation to the exam" in:
+        val (_, session) = runIO(loginAsAdmin())
+        detachFromTeacher()
+        statusOf(saveFeedback(session, Json.obj("comment" -> "admin"))) must be(Status.OK)
+
+      "allow the assigned language inspector of a maturity exam" in:
+        val (inspector, _) = runIO(loginAsTeacher())
+        detachFromTeacher()
+        val perm = new Permission
+        perm.`type` = PermissionType.CAN_INSPECT_LANGUAGE
+        perm.save()
+        inspector.permissions.add(perm)
+        inspector.update()
+        val child = reload()
+        child.executionType = DB.find(classOf[ExamExecutionType])
+          .where()
+          .eq("type", ExamExecutionType.Type.MATURITY.toString)
+          .find
+          .getOrElse(fail("no maturity type"))
+        child.update()
+        val li = new LanguageInspection
+        li.exam = child
+        li.assignee = inspector
+        li.save()
+        // permissions are read into the session at login
+        val (_, inspectorSession) = runIO(loginAsTeacher())
+
+        statusOf(saveFeedback(inspectorSession, Json.obj("comment" -> "lang"))) must be(Status.OK)
+
+      "refuse to update a comment that is not this exam's feedback" in:
+        val (teacher, session) = loginAsTeacherWithExamInspection()
+        val other              = new Comment
+        other.comment = "someone else's"
+        other.setCreatorWithDate(teacher)
+        other.save()
+
+        val result =
+          saveFeedback(session, Json.obj("id" -> other.id.longValue, "comment" -> "hijack"))
+        statusOf(result) must be(Status.NOT_FOUND)
+        DB.find(classOf[Comment], other.id).comment must be("someone else's")

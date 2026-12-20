@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -120,7 +120,9 @@ class CollaborativeExamSectionController @Inject() (
             (body \ "expanded").asOpt[Boolean].foreach(v => es.expanded = v)
             (body \ "lotteryOn").asOpt[Boolean].foreach(v => es.lotteryOn = v)
             (body \ "lotteryItemCount").asOpt[Int].foreach(v =>
-              es.lotteryItemCount = Math.max(1, v)
+              // A section cannot draw more questions than it has
+              val questionCount = Option(es.sectionQuestions).map(_.size()).getOrElse(0)
+              es.lotteryItemCount = Math.max(1, Math.min(v, questionCount))
             )
             (body \ "description").asOpt[String].foreach(v => es.description = v)
             None
@@ -140,7 +142,7 @@ class CollaborativeExamSectionController @Inject() (
       val updater = (exam: Exam, _: User) =>
         ((request.body \ "from").asOpt[Int], (request.body \ "to").asOpt[Int]) match
           case (Some(from), Some(to)) =>
-            checkBounds(from, to) match
+            checkBounds(from, to, exam.examSections.size) match
               case Some(err) => Some(err)
               case None      =>
                 // Reorder by sequenceNumber (TreeSet orders the collection based on it)
@@ -165,12 +167,12 @@ class CollaborativeExamSectionController @Inject() (
       val updater = (exam: Exam, _: User) =>
         ((request.body \ "from").asOpt[Int], (request.body \ "to").asOpt[Int]) match
           case (Some(from), Some(to)) =>
-            checkBounds(from, to) match
-              case Some(err) => Some(err)
-              case None =>
-                exam.examSections.asScala.find(_.id == sectionId) match
-                  case None     => Some(NotFound("i18n_error_not_found"))
-                  case Some(es) =>
+            exam.examSections.asScala.find(_.id == sectionId) match
+              case None => Some(NotFound("i18n_error_not_found"))
+              case Some(es) =>
+                checkBounds(from, to, es.sectionQuestions.size) match
+                  case Some(err) => Some(err)
+                  case None      =>
                     // Reorder by sequenceNumber
                     val questions =
                       es.sectionQuestions.asScala.toSeq.sortBy(_.sequenceNumber).toBuffer

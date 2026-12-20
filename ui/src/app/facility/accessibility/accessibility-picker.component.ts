@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -11,35 +11,33 @@ import { AccessibilityService } from './accessibility.service';
 
 @Component({
     selector: 'xm-accessibility-picker',
-    template: `<div class="row">
-        <div class="col-md-12">
-            <div class="facility-info-text">{{ 'i18n_room_accessibility_info' | translate }}</div>
-            <span class="dropdown" ngbDropdown>
-                <button
-                    ngbDropdownToggle
-                    class="btn btn-outline-secondary"
-                    type="button"
-                    id="dropDownMenu1"
-                    aria-expanded="true"
-                >
-                    {{ selectedAccessibilities() }}&nbsp;<span class="caret"></span>
-                </button>
-                <div ngbDropdownMenu role="menu" aria-labelledby="dropDownMenu1">
-                    @for (ac of accessibilities(); track ac) {
-                        <button
-                            ngbDropdownItem
-                            role="presentation"
-                            class="pointer"
-                            [class.active]="isSelected(ac)"
-                            (click)="updateAccessibility(ac)"
-                            (keydown.enter)="updateAccessibility(ac)"
-                        >
-                            {{ ac.name }}
-                        </button>
-                    }
-                </div>
-            </span>
-        </div>
+    template: `<div>
+        <div class="facility-info-text">{{ 'i18n_room_accessibility_info' | translate }}</div>
+        <span class="dropdown" ngbDropdown>
+            <button
+                ngbDropdownToggle
+                class="btn btn-outline-secondary"
+                type="button"
+                id="dropDownMenu1"
+                aria-expanded="true"
+            >
+                {{ selectedAccessibilities() }}&nbsp;<span class="caret"></span>
+            </button>
+            <div ngbDropdownMenu role="menu" aria-labelledby="dropDownMenu1">
+                @for (ac of accessibilities(); track ac) {
+                    <button
+                        ngbDropdownItem
+                        role="presentation"
+                        class="pointer"
+                        [class.active]="isSelected(ac)"
+                        (click)="updateAccessibility(ac)"
+                        (keydown.enter)="updateAccessibility(ac)"
+                    >
+                        {{ ac.name }}
+                    </button>
+                }
+            </div>
+        </span>
     </div>`,
     imports: [NgbDropdownModule, TranslateModule],
 })

@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -33,6 +33,7 @@ import { ToastService } from 'src/app/shared/toast/toast.service';
 @Component({
     selector: 'xm-section-question',
     templateUrl: './section-question.component.html',
+    styleUrl: './sections.shared.scss',
     imports: [
         CdkDragHandle,
         NgbPopover,
@@ -93,8 +94,9 @@ export class SectionQuestionComponent {
         const currentSectionQuestion = this.sectionQuestion();
         if (this.collaborative()) {
             this.Attachment.downloadCollaborativeQuestionAttachment(this.examId(), currentSectionQuestion);
+        } else {
+            this.Attachment.downloadQuestionAttachment(currentSectionQuestion.question);
         }
-        this.Attachment.downloadQuestionAttachment(currentSectionQuestion.question);
     }
 
     removeQuestion() {

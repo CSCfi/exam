@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -16,10 +16,10 @@ import scala.compiletime.uninitialized
 
 @Entity
 class ExamRecord extends GeneratedIdentityModel:
-  @OneToOne
+  @ManyToOne
   var teacher: User = uninitialized
 
-  @OneToOne
+  @ManyToOne
   var student: User = uninitialized
 
   @OneToOne

@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -32,6 +32,39 @@ interface RoomWithAddressVisibility extends ExamRoom {
 @Component({
     selector: 'xm-opening-hours',
     templateUrl: './opening-hours.component.html',
+    styles: `
+        @use '../../shared/grid';
+
+        /* Weekday, hours and actions in 2/12, 8/12 and 2/12 of the row (5/12, 5/12, 2/12 for a new row) */
+        .hours-row {
+            display: grid;
+            grid-template-columns: minmax(0, 2fr) minmax(0, 8fr) minmax(0, 2fr);
+            align-items: center;
+            column-gap: grid.$gutter;
+            margin-top: var(--xm-space-1);
+        }
+        /* The new row's time pickers need more room: it wraps instead (the add button below) */
+        .new-hours {
+            display: flex;
+            flex-wrap: wrap;
+            gap: var(--xm-space-2) grid.$gutter;
+        }
+        /* Start time at the start, end time at the end */
+        .hours-range {
+            display: flex;
+            align-items: center;
+
+            > span:first-child,
+            > span:last-child {
+                flex: 1;
+            }
+        }
+        .hours-edit {
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+        }
+    `,
     imports: [NgbTimepicker, FormsModule, NgbDropdownModule],
 })
 export class OpenHoursComponent {
@@ -72,9 +105,19 @@ export class OpenHoursComponent {
             return;
         }
         const id = wh.id;
+        // Saving replaces only the hours the new ones overlap, so hours moved clear of their old time
+        // have to be removed separately
+        const replacesOld =
+            this.toMinutes(wh.displayStartingTime) < this.toMinutes(wh.pickEndingTime) &&
+            this.toMinutes(wh.pickStartingTime) < this.toMinutes(wh.displayEndingTime);
         this.roomService
             .updateWorkingHours$({ startTime: start, endTime: end, weekday: wh.weekday }, [this.room().id])
             .subscribe((data) => {
+                if (id && !replacesOld) {
+                    this.roomService
+                        .removeWorkingHours$(id, this.room().id)
+                        .subscribe({ error: (err) => this.toast.error(err) });
+                }
                 const updatedWh = { ...wh, id: data.id, editing: false };
                 updatedWh.displayStartingTime = updatedWh.pickStartingTime;
                 updatedWh.displayEndingTime = updatedWh.pickEndingTime;

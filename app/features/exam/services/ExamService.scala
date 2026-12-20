@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -83,7 +83,7 @@ class ExamService @Inject() (
       .where()
       .eq(path[Exam]("executionType.type"), ExamExecutionType.Type.PRINTOUT.toString)
       .eq(path[Exam]("state"), ExamState.PUBLISHED)
-      .ge(path[Exam]("examinationDates.date"), LocalDate.now())
+      .ge(path[Exam]("examinationDates.date"), LocalDate.now(configReader.getDefaultTimeZone))
       .list
 
   def listExams(
@@ -535,7 +535,7 @@ class ExamService @Inject() (
       .fetch(path[Exam]("gradeScale"))
       .fetch(path[Exam]("gradeScale.grades"))
       .fetch(path[Exam]("grade"))
-      .fetch(path[Exam]("examEnrolments"), "preEnrolledUserEmail")
+      .fetch(path[Exam]("examEnrolments"), "preEnrolledUserEmail, noShow")
       .fetch(path[Exam]("examEnrolments.user"))
       .fetch(path[Exam]("examEnrolments.reservation"), "endAt")
       .fetch(path[Exam]("children"), "id")

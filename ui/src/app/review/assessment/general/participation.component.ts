@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -7,14 +7,15 @@ import { Component, inject, input } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { ExamParticipation } from 'src/app/enrolment/enrolment.model';
+import type { GradeScale } from 'src/app/exam/exam.model';
 import { SessionService } from 'src/app/session/session.service';
 import { CommonExamService } from 'src/app/shared/miscellaneous/common-exam.service';
 
 @Component({
     selector: 'xm-r-participation',
     template: `
-        <div class="col-md-2 ">{{ participation().started | date: 'dd.MM.yyyy' }}</div>
-        <div class="col-md-4 ">
+        <div>{{ participation().started | date: 'dd.MM.yyyy' }}</div>
+        <div>
             <span
                 [class.text-danger]="participation().exam.state === 'ABORTED'"
                 [class.text-success]="participation().exam.state !== 'ABORTED'"
@@ -22,11 +23,11 @@ import { CommonExamService } from 'src/app/shared/miscellaneous/common-exam.serv
                 {{ 'i18n_exam_status_' + participation().exam.state | lowercase | translate }}
             </span>
         </div>
-        <div class="col-md-2 general-info-title" [hidden]="hideGrade()">
+        <div class="general-info-title" [hidden]="hideGrade()">
             {{ 'i18n_grade' | translate }}:<span class="text-success ms-2">{{ translateGrade() }}</span>
         </div>
         @if (!hideAnswerLink()) {
-            <div class="col-md-4 xm-link">
+            <div class="xm-link">
                 <button type="button" class="btn btn-link" (click)="viewAnswers()">
                     {{ 'i18n_view_answers' | translate }}
                 </button>
@@ -38,6 +39,8 @@ import { CommonExamService } from 'src/app/shared/miscellaneous/common-exam.serv
 export class ParticipationComponent {
     readonly participation = input.required<ExamParticipation>();
     readonly collaborative = input(false);
+    // Scale of the exam under review: earlier participations of the same exam share it
+    readonly gradeScale = input<GradeScale>();
 
     private readonly route = inject(ActivatedRoute);
     private readonly Exam = inject(CommonExamService);
@@ -66,6 +69,7 @@ export class ParticipationComponent {
         if (!participationValue.exam?.grade) {
             return;
         }
-        return this.Exam.getExamGradeDisplayName(participationValue.exam.grade.name);
+        const scale = this.Exam.resolveGradeScale(participationValue.exam) ?? this.gradeScale();
+        return this.Exam.getExamGradeDisplayName(participationValue.exam.grade.name, scale);
     };
 }

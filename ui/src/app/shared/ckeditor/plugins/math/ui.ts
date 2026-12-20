@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -57,6 +57,14 @@ export class MathUI extends Plugin {
             this.showUI();
         });
     };
+
+    override destroy() {
+        super.destroy();
+        // clickOutsideHandler hangs a mousedown listener on the document off the form view, and only
+        // destroying the view removes it. Left in place, it keeps this editor, its DOM and everything
+        // it references alive for the rest of the page: every essay editor on every section switch.
+        this.formView?.destroy();
+    }
 
     showUI(expressionOverride?: string, targetElement?: HTMLElement) {
         const commandValue = this.editor.commands.get('insertMath')!.value as CommandValue | null;
@@ -147,11 +155,16 @@ export class MathUI extends Plugin {
 
     private getBalloonPositionData = (): Partial<DomOptimalPositionOptions> => {
         const view = this.editor.editing.view;
-        const viewDocument = view.document;
-        const range = viewDocument.selection.getFirstRange();
 
-        // Set a target position by converting view selection range to DOM.
-        if (range) return { target: () => view.domConverter.viewRangeToDom(range) };
-        return { target: undefined };
+        // Read the selection when the balloon is pinned, not when it is opened. Other balloons
+        // (the table toolbar) re-pin the shared balloon after every change, and a range captured
+        // here points to view nodes that inserting the content has already replaced. Converting
+        // that to DOM throws, which makes the watchdog restart the editor (CSCEXAM-1728).
+        return {
+            target: () => {
+                const range = view.document.selection.getFirstRange();
+                return range ? view.domConverter.viewRangeToDom(range) : this.editor.ui.getEditableElement()!;
+            },
+        };
     };
 }

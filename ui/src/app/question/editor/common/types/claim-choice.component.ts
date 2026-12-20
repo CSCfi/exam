@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -56,11 +56,12 @@ export class ClaimChoiceComponent implements OnInit, AfterViewInit {
                 optionsArray.controls.forEach((control) => {
                     const group = control as FormGroup;
                     const isSkipOption = group.get('isSkipOption')?.value;
+                    if (!isSkipOption) {
+                        group.get('optionText')?.enable({ emitEvent: false });
+                    }
                     if (lotteryOn || isSkipOption) {
-                        group.get('optionText')?.disable({ emitEvent: false });
                         group.get('score')?.disable({ emitEvent: false });
                     } else {
-                        group.get('optionText')?.enable({ emitEvent: false });
                         group.get('score')?.enable({ emitEvent: false });
                     }
                 });
@@ -154,10 +155,9 @@ export class ClaimChoiceComponent implements OnInit, AfterViewInit {
                 const isSkipOption = option.claimChoiceType === 'SkipOption';
                 optionsArray.push(
                     new FormGroup({
-                        optionText: new FormControl(
-                            { value: option.option || '', disabled: this.lotteryOn() || isSkipOption },
-                            [Validators.required],
-                        ),
+                        optionText: new FormControl({ value: option.option || '', disabled: isSkipOption }, [
+                            Validators.required,
+                        ]),
                         score: new FormControl(
                             { value: option.defaultScore || 0, disabled: this.lotteryOn() || isSkipOption },
                             [Validators.required],
@@ -189,11 +189,14 @@ export class ClaimChoiceComponent implements OnInit, AfterViewInit {
                 // Update disabled state
                 const optionTextControl = formGroup.get('optionText');
                 const scoreControl = formGroup.get('score');
-                if (this.lotteryOn() || isSkipOption) {
+                if (isSkipOption) {
                     optionTextControl?.disable({ emitEvent: false });
-                    scoreControl?.disable({ emitEvent: false });
                 } else {
                     optionTextControl?.enable({ emitEvent: false });
+                }
+                if (this.lotteryOn() || isSkipOption) {
+                    scoreControl?.disable({ emitEvent: false });
+                } else {
                     scoreControl?.enable({ emitEvent: false });
                 }
             }

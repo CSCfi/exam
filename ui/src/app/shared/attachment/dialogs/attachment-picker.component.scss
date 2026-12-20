@@ -1,8 +1,10 @@
 /*
- * SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+ * SPDX-FileCopyrightText: The members of the EXAM Consortium
  *
  * SPDX-License-Identifier: EUPL-1.2
  */
+
+@use '../../grid';
 
 .attachment-input {
     position: absolute;
@@ -32,4 +34,15 @@
 
 .btn-file {
     overflow: hidden;
+}
+
+// The choose button in a quarter of the row, the chosen file's name beside it (the column widths
+// of the former grid)
+.file-row {
+    display: grid;
+    grid-template-columns: grid.share(0.25) minmax(0, 1fr);
+    column-gap: grid.$gutter;
+}
+.file-notes {
+    padding-top: var(--xm-space-2);
 }

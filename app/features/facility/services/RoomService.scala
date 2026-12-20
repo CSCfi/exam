@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -81,7 +81,7 @@ class RoomService @Inject() (
 
     val rooms = query.list
     rooms.foreach { room =>
-      room.examMachines.asScala.filterNot(_.archived)
+      room.examMachines.removeIf(_.archived)
       room.internalPasswordRequired = Option(room.internalPassword).isDefined
       room.externalPasswordRequired = Option(room.externalPassword).isDefined
     }

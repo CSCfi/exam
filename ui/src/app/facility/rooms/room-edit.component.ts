@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -147,7 +147,7 @@ export class RoomEditComponent {
                         availableForExternals: !room.availableForExternals,
                     };
                 });
-                this.toast.error(err.data.message);
+                this.toast.error(err);
             },
         });
     };
