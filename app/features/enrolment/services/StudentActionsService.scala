@@ -190,19 +190,21 @@ class StudentActionsService @Inject() (
     (participations.asInstanceOf[Set[Model]] ++ noShows.asInstanceOf[Set[Model]]).toList
 
   def getEnrolment(enrolmentId: Long, user: User): Future[Either[StudentActionsError, JsValue]] =
+    // What the waiting room and the wrong location pages show, as in 6.x: no room passwords and
+    // only the names of the exam's teachers.
     val pp = PathProperties.parse(
       """(*,
         |exam(*,
-        |  course(*),
-        |  examOwners(*),
-        |  examInspections(*, user(*))
+        |  course(code, name),
+        |  examOwners(firstName, lastName),
+        |  examInspections(user(firstName, lastName))
         |),
-        |externalExam(*),
-        |collaborativeExam(*),
-        |user(*),
-        |reservation(*,
-        |  machine(*,
-        |    room(*)
+        |collaborativeExam(id),
+        |user(id),
+        |reservation(id, startAt, endAt,
+        |  machine(id, name,
+        |    room(id, name, roomCode, buildingName, localTimezone, roomInstruction, roomInstructionEN,
+        |      roomInstructionSV)
         |  )
         |),
         |examinationEventConfiguration(
