@@ -56,7 +56,7 @@ class ExamController @Inject() (
     }
 
   def listPrintouts(): Action[AnyContent] =
-    Action { _ =>
+    authenticated.andThen(authorized(Seq(Role.Name.ADMIN))) { _ =>
       val printouts = examService.listPrintouts()
       val pp = props[Exam](
         "(id, name, course(code), examinationDates(date), examOwners(firstName, lastName))"
@@ -120,18 +120,21 @@ class ExamController @Inject() (
       }
 
   def getExamTypes: Action[AnyContent] =
-    Action { _ =>
-      Ok(examService.getExamTypes.asJson)
+    authenticated.andThen(authorized(Seq(Role.Name.TEACHER, Role.Name.ADMIN, Role.Name.SUPPORT))) {
+      _ =>
+        Ok(examService.getExamTypes.asJson)
     }
 
   def getExamGradeScales: Action[AnyContent] =
-    Action { _ =>
-      Ok(examService.getExamGradeScales.asJson)
+    authenticated.andThen(authorized(Seq(Role.Name.TEACHER, Role.Name.ADMIN, Role.Name.SUPPORT))) {
+      _ =>
+        Ok(examService.getExamGradeScales.asJson)
     }
 
   def getExamExecutionTypes: Action[AnyContent] =
-    Action { _ =>
-      Ok(examService.getExamExecutionTypes.asJson)
+    authenticated.andThen(authorized(Seq(Role.Name.TEACHER, Role.Name.ADMIN, Role.Name.SUPPORT))) {
+      _ =>
+        Ok(examService.getExamExecutionTypes.asJson)
     }
 
   def getExamPreview(id: Long): Action[AnyContent] =
