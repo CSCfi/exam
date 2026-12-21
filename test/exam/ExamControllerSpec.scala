@@ -37,6 +37,23 @@ class ExamControllerSpec extends BaseIntegrationSpec with EbeanQueryExtensions:
         statusOf(runIO(get("/app/exam/printouts", session = teacher))) must be(Status.FORBIDDEN)
         statusOf(runIO(get("/app/exam/printouts", session = admin))) must be(Status.OK)
 
+    "previewing a student's copy of an anonymous exam" should:
+      "hide the student from the exam's teacher" in:
+        val (teacherUser, teacher) = runIO(loginAsTeacher())
+        val (studentUser, _)       = runIO(loginAsStudent())
+        val copy                   = makeStudentCopy(teacherUser, studentUser)
+        val json = contentAsJsonOf(runIO(get(s"/app/exams/${copy.id}/preview", session = teacher)))
+        (json \ "id").as[Long] must be(copy.id.longValue)
+        (json \ "creator").toOption must be(None)
+
+      "still show the student to an admin" in:
+        val (teacherUser, _) = runIO(loginAsTeacher())
+        val (studentUser, _) = runIO(loginAsStudent())
+        val (_, admin)       = runIO(loginAsAdmin())
+        val copy             = makeStudentCopy(teacherUser, studentUser)
+        val json = contentAsJsonOf(runIO(get(s"/app/exams/${copy.id}/preview", session = admin)))
+        (json \ "creator" \ "id").as[Long] must be(studentUser.id.longValue)
+
     "getting active exams" should:
       "deny access to students" in:
         val (user, session) = runIO(loginAsStudent())
@@ -213,3 +230,20 @@ class ExamControllerSpec extends BaseIntegrationSpec with EbeanQueryExtensions:
         Option(unchanged.autoEvaluationConfig).map(_.id) must be(
           Option(exam.autoEvaluationConfig).map(_.id)
         )
+
+  private def makeStudentCopy(
+      teacher: models.user.User,
+      student: models.user.User
+  ): Exam =
+    val parent = DB.find(classOf[Exam]).where().isNull("parent").setMaxRows(1).list.head
+    parent.anonymous = true
+    parent.update()
+    val copy = new Exam()
+    copy.name = parent.name
+    copy.state = ExamState.STUDENT_STARTED
+    copy.parent = parent
+    copy.anonymous = true
+    copy.setCreatorWithDate(student)
+    copy.examOwners.add(teacher)
+    copy.save()
+    copy
