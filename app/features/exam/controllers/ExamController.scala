@@ -138,14 +138,18 @@ class ExamController @Inject() (
     }
 
   def getExamPreview(id: Long): Action[AnyContent] =
-    authenticated.andThen(
-      authorized(Seq(Role.Name.TEACHER, Role.Name.ADMIN, Role.Name.SUPPORT))
-    ).async { request =>
-      val user = request.attrs(Auth.ATTR_USER)
-      examService.getExamPreview(id, user) match
-        case Left(error) => Future.successful(toResult(error))
-        case Right(exam) => Future.successful(Ok(exam.asJson))
-    }
+    authenticated
+      .andThen(authorized(Seq(Role.Name.TEACHER, Role.Name.ADMIN, Role.Name.SUPPORT)))
+      .andThen(anonymousJsonFilter.apply(Set("creator")))
+      .async { request =>
+        val user = request.attrs(Auth.ATTR_USER)
+        examService.getExamPreview(id, user) match
+          case Left(error) => Future.successful(toResult(error))
+          case Right(exam) =>
+            // The creator of an exam's student copy is the student
+            val studentCopy = exam.anonymous && Option(exam.parent).isDefined
+            Future.successful(writeAnonymousResult(request, Ok(exam.asJson), studentCopy))
+      }
 
   def updateExam(id: Long): Action[JsValue] =
     authenticated
