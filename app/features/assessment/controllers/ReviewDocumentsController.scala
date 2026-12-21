@@ -11,7 +11,7 @@ import org.apache.pekko.stream.scaladsl.StreamConverters
 import play.api.libs.Files
 import play.api.mvc.*
 import security.Auth.{AuthenticatedAction, authorized}
-import security.{Auth, BlockingIOExecutionContext}
+import security.{Auth, BlockingIOExecutionContext, ExamAccess}
 import system.AuditedAction
 
 import java.io.{PipedInputStream, PipedOutputStream}
@@ -46,10 +46,14 @@ class ReviewDocumentsController @Inject() (
       start: Option[String],
       end: Option[String]
   ): Action[AnyContent] =
-    Action.andThen(authorized(Seq(Role.Name.TEACHER, Role.Name.ADMIN, Role.Name.SUPPORT))).async {
-      _ =>
+    authenticated.andThen(
+      authorized(Seq(Role.Name.TEACHER, Role.Name.ADMIN, Role.Name.SUPPORT))
+    ).async {
+      request =>
         reviewDocumentsService.findExam(eid) match
           case None => Future.successful(NotFound)
+          case Some(exam) if !ExamAccess.mayReadResults(exam, request.attrs(Auth.ATTR_USER)) =>
+            Future.successful(Forbidden)
           case Some(exam) =>
             val pos = new PipedOutputStream()
             val pis = new PipedInputStream(pos)
