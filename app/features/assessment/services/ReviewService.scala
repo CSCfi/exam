@@ -139,7 +139,8 @@ class ReviewService @Inject() (
         |  examInspections(*, user(*))
         |),
         |examParticipation(*, user(*)),
-        |examEnrolments(*)
+        |examEnrolments(*),
+        |examInspections(id, ready, user(id, firstName, lastName, email))
         |)""".stripMargin
     )
     val baseQuery = DB
