@@ -156,3 +156,11 @@ class SessionFlowSpec extends BaseIntegrationSpec with EbeanQueryExtensions:
         val result = call("GET", "/app/attributes", Session())
         statusOf(result) must be(Status.OK)
         (contentAsJsonOf(result) \ "sn").as[String] must be("Lazenby")
+
+      "leave credentials out" in:
+        val headers =
+          Map("sn" -> "Lazenby", "Cookie" -> "PLAY_SESSION=secret", "Authorization" -> "Bearer x")
+        val result = runIO(makeRequest("GET", "/app/attributes", headers = headers))
+        val json   = contentAsJsonOf(result).as[JsObject]
+        json.keys.map(_.toLowerCase) must contain noneOf ("cookie", "authorization")
+        (json \ "sn").as[String] must be("Lazenby")

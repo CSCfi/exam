@@ -192,21 +192,41 @@ class ReviewService @Inject() (
       )
     }.toSeq
 
-  def scoreExamQuestion(id: Long, score: Option[Double]): Either[ReviewError, Unit] =
-    Option(DB.find(classOf[ExamSectionQuestion], id)) match
+  def scoreExamQuestion(id: Long, score: Option[Double], user: User): Either[ReviewError, Unit] =
+    DB.find(classOf[ExamSectionQuestion])
+      .fetch(path[ExamSectionQuestion]("examSection.exam.parent.examOwners"))
+      .where()
+      .idEq(id)
+      .find match
       case Some(question) =>
-        val essayAnswer = Option(question.essayAnswer) match
-          case Some(answer) => answer
-          case None =>
-            val answer = new EssayAnswer
-            answer.save()
-            question.essayAnswer = answer
-            question.update()
-            answer
-        essayAnswer.evaluatedScore = rounded(score)
-        essayAnswer.update()
-        Right(())
+        checkScoring(question.examSection.exam, user).map { _ =>
+          scoreEssay(question, score)
+        }
       case None => Left(ReviewError.QuestionNotFound)
+
+  private def scoreEssay(question: ExamSectionQuestion, score: Option[Double]): Unit =
+    val essayAnswer = Option(question.essayAnswer) match
+      case Some(answer) => answer
+      case None =>
+        val answer = new EssayAnswer
+        answer.save()
+        question.essayAnswer = answer
+        question.update()
+        answer
+    essayAnswer.evaluatedScore = rounded(score)
+    essayAnswer.update()
+
+  /** Only the exam's owners, creators and inspectors score, and not once the grade is final. */
+  private def checkScoring(exam: Exam, user: User): Either[ReviewError, Unit] =
+    if isDisallowedToScore(exam, user) then Left(ReviewError.NoPermissionToScore)
+    else if exam.hasState(
+        ExamState.ABORTED,
+        ExamState.REJECTED,
+        ExamState.GRADED_LOGGED,
+        ExamState.ARCHIVED
+      )
+    then Left(ReviewError.NotAllowedToUpdateScoring)
+    else Right(())
 
   def forceScoreExamQuestion(
       id: Long,
@@ -220,22 +240,14 @@ class ReviewService @Inject() (
       .ne(path[ExamSectionQuestion]("question.type"), QuestionType.EssayQuestion)
       .find match
       case Some(esq) =>
-        val exam = esq.examSection.exam
-        if isDisallowedToScore(exam, user) then Left(ReviewError.NoPermissionToScore)
-        else if exam.hasState(
-            ExamState.ABORTED,
-            ExamState.REJECTED,
-            ExamState.GRADED_LOGGED,
-            ExamState.ARCHIVED
-          )
-        then Left(ReviewError.NotAllowedToUpdateScoring)
-        else if score.isDefined && (score.get < esq.getMinScore || score.get > esq.getMaxAssessedScore)
-        then
-          Left(ReviewError.InvalidScoreRange)
-        else
-          esq.forcedScore = rounded(score)
-          esq.update()
-          Right(())
+        checkScoring(esq.examSection.exam, user).flatMap { _ =>
+          if score.exists(s => s < esq.getMinScore || s > esq.getMaxAssessedScore) then
+            Left(ReviewError.InvalidScoreRange)
+          else
+            esq.forcedScore = rounded(score)
+            esq.update()
+            Right(())
+        }
       case None => Left(ReviewError.QuestionNotFound)
 
   def updateAssessmentInfo(id: Long, info: Option[String], user: User): Either[ReviewError, Unit] =

@@ -115,8 +115,7 @@ class UserManagementSpec extends BaseIntegrationSpec with EbeanQueryExtensions:
         )
 
     "support staff manage them" should:
-      // Open gap: support may make anyone, themselves included, an administrator
-      "let them grant the administrator role" in:
+      "keep them to the student and teacher roles" in:
         ensureTestDataLoaded()
         val support = Role.withName(Role.Name.SUPPORT.toString)
         support.save()
@@ -127,8 +126,21 @@ class UserManagementSpec extends BaseIntegrationSpec with EbeanQueryExtensions:
         val (_, session) = runIO(loginAsTeacher())
         session.get("role") must be(Some("SUPPORT"))
 
-        statusOf(call("POST", s"/app/users/${olli.id}/roles/ADMIN", session)) must be(Status.OK)
-        rolesOf(olli) must contain("ADMIN")
+        statusOf(call("POST", s"/app/users/${olli.id}/roles/ADMIN", session)) must be(
+          Status.FORBIDDEN
+        )
+        statusOf(call("POST", s"/app/users/${olli.id}/roles/SUPPORT", session)) must be(
+          Status.FORBIDDEN
+        )
+        rolesOf(olli) must not contain "ADMIN"
+        statusOf(call("POST", s"/app/users/${olli.id}/roles/TEACHER", session)) must be(Status.OK)
+        rolesOf(olli) must contain("TEACHER")
+        statusOf(call("DELETE", s"/app/users/${olli.id}/roles/SUPPORT", session)) must be(
+          Status.FORBIDDEN
+        )
+        statusOf(call("DELETE", s"/app/users/${olli.id}/roles/TEACHER", session)) must be(
+          Status.OK
+        )
 
     "a teacher asks" should:
       "be refused" in:
