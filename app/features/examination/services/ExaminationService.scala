@@ -258,7 +258,7 @@ class ExaminationService @Inject() (
       requestData: RequestData
   )(f: ExamSectionQuestion => A): Future[Either[ExaminationError, A]] =
     (for
-      _ <- EitherT(validateEnrolment(hash, user, requestData))
+      _ <- EitherT(validateAnswering(hash, user, requestData))
       question <- EitherT.fromOption[Future](
         findOwnSectionQuestion(questionId, hash, user),
         QuestionNotFound
@@ -292,7 +292,18 @@ class ExaminationService @Inject() (
     ep.ended = clock.now()
     ep.duration = Instant.ofEpochMilli(ep.ended.toEpochMilli - ep.started.toEpochMilli)
 
-  private def validateEnrolment(
+  /** Whether the user is taking the exam right now: started, on the right machine (or in SEB) and
+    * with time left. Saving an answer requires this, and so does an LTI launch from the exam, since
+    * the tool keeps its answer out of EXAM's reach.
+    */
+  def validateOngoing(
+      hash: String,
+      user: User,
+      requestData: RequestData
+  ): Future[Either[ExaminationError, Unit]] = validateAnswering(hash, user, requestData)
+
+  // Answers are only accepted on an ongoing exam with time left
+  private def validateAnswering(
       hash: String,
       user: User,
       requestData: RequestData
@@ -304,7 +315,24 @@ class ExaminationService @Inject() (
       .eq(path[ExamEnrolment]("exam.creator"), user)
       .eq(path[ExamEnrolment]("exam.state"), ExamState.STUDENT_STARTED)
       .findOne()
-    validateEnrolment(enrolment, requestData)
+    validateEnrolment(enrolment, requestData).map(_.flatMap(_ => validateTimeLeft(enrolment)))
+
+  /** Time runs out once the exam's duration has passed since its reservation or examination event
+    * started, as in ExamAutoSaverService, which closes the exam at its next run. Until then an
+    * answer arrives late only if it was sent as time ran out, so it is accepted for a grace period;
+    * after that the exam has ended whether the job has run or not. Without a known start or
+    * duration nothing is checked.
+    */
+  private def validateTimeLeft(enrolment: ExamEnrolment): Either[ExaminationError, Unit] =
+    val start = Option(enrolment.reservation)
+      .map(_.startAt)
+      .orElse(Option(enrolment.examinationEventConfiguration).map(_.examinationEvent.start))
+    val duration = Option(enrolment.exam).flatMap(e => Option(e.duration))
+    (start, duration) match
+      case (Some(s), Some(d)) =>
+        val limit = s.plus(Duration.ofMinutes(d.toLong)).plus(ExaminationService.AnswerGracePeriod)
+        Either.cond(!clock.now().isAfter(limit), (), ExamTimeExpired)
+      case _ => Right(())
 
   private def validateEnrolment(
       enrolment: ExamEnrolment,
@@ -364,6 +392,9 @@ class ExaminationService @Inject() (
     }
 
 object ExaminationService:
+  /** How long after the time limit an answer is still saved */
+  val AnswerGracePeriod: Duration = Duration.ofMinutes(1)
+
   // An inline val rather than a stripMargin string, so that both getPath variants reach the props
   // macro as literals and get checked
   private inline val ExamSpec = "(*, " +
@@ -385,6 +416,33 @@ object ExaminationService:
     "  )" +
     ")" +
     ")"
+
+  /** What a student's exam view gets of their exam: what the UI shows and nothing else. The answer
+    * key (option scores, correct options) and staff details stay on the server; getPath, which
+    * loads the exam, keeps every field because cloning and grading need them.
+    */
+  val StudentView: PathProperties = props[Exam](
+    """(id, name, state, instruction, hash, duration, cloned, external, implementation,
+      |course(id, code, name),
+      |examType(id, type),
+      |executionType(id, type),
+      |examParticipation(id),
+      |examLanguages(code),
+      |attachment(id, fileName),
+      |examOwners(id, firstName, lastName),
+      |examInspections(id, user(id, firstName, lastName)),
+      |examSections(id, name, sequenceNumber, description, lotteryOn, lotteryItemCount, optional,
+      |  examMaterials(id, name, author, isbn),
+      |  sectionQuestions(id, sequenceNumber, maxScore, answerInstructions, expectedWordCount,
+      |    evaluationType, derivedMaxScore, derivedMinScore,
+      |    question(id, type, question, attachment(id, fileName)),
+      |    options(id, answered, option(id, option)),
+      |    essayAnswer(id, answer, objectVersion, attachment(id, fileName)),
+      |    clozeTestAnswer(id, question, answer, objectVersion)
+      |  )
+      |)
+      |)""".stripMargin
+  )
 
   def getPath(includeEnrolment: Boolean): PathProperties =
     if includeEnrolment then props[ExamEnrolment]("(exam" + ExamSpec + ")")

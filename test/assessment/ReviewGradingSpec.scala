@@ -113,6 +113,23 @@ class ReviewGradingSpec extends BaseIntegrationSpec with EbeanQueryExtensions:
         )
         evaluated(esq) must be(null)
 
+      "refuse a teacher who has nothing to do with the exam" in:
+        val (teacher, session) = runIO(loginAsTeacher())
+        val esq                = question(inState(ExamState.REVIEW), QuestionType.EssayQuestion, 5)
+        detach(teacher)
+
+        val url = s"/app/review/examquestion/${esq.id}/score"
+        statusOf(send(url, Json.obj("evaluatedScore" -> 4), session)) must be(Status.FORBIDDEN)
+        DB.find(classOf[ExamSectionQuestion], esq.id).essayAnswer must be(null)
+
+      "refuse once the grade has been registered" in:
+        val (_, session) = runIO(loginAsTeacher())
+        val esq          = question(inState(ExamState.GRADED_LOGGED), QuestionType.EssayQuestion, 5)
+
+        val url = s"/app/review/examquestion/${esq.id}/score"
+        statusOf(send(url, Json.obj("evaluatedScore" -> 4), session)) must be(Status.FORBIDDEN)
+        DB.find(classOf[ExamSectionQuestion], esq.id).essayAnswer must be(null)
+
       "answer 404 for an unknown question" in:
         val (_, session) = runIO(loginAsTeacher())
         statusOf(send(

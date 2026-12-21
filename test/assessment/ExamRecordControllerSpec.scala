@@ -60,6 +60,33 @@ class ExamRecordControllerSpec extends BaseIntegrationSpec with EbeanQueryExtens
   private val helsinki = ZoneId.of("Europe/Helsinki")
 
   "ExamRecordController" when:
+    "a teacher has nothing to do with the exam" should:
+      "refuse its records, question scores and attachments" in:
+        val (teacher, session) = runIO(loginAsTeacher())
+        val parent             = exam.parent
+        parent.creator = DB.find(classOf[User]).where().ne("id", teacher.id).list.head
+        parent.examOwners.clear()
+        parent.update()
+        parent.examInspections.forEach(_.delete())
+        val ids = Some(Json.obj("ids" -> exam.id.toString))
+
+        for url <- Seq(
+            s"/app/exam/record/export/${parent.id}",
+            s"/app/exam/record/export/report/${parent.id}",
+            s"/app/statistics/questionreport/${parent.id}"
+          )
+        do
+          withClue(url)(statusOf(runIO(makeRequest("POST", url, ids, session = session))) must be(
+            Status.FORBIDDEN
+          ))
+        val archive = s"/app/exam/${parent.id}/attachments"
+        statusOf(runIO(makeRequest("GET", archive, session = session))) must be(Status.FORBIDDEN)
+
+      "not export every exam's records by date" in:
+        val (_, session) = runIO(loginAsTeacher())
+        val url          = s"/app/exam/record?start=0&end=${Instant.now().toEpochMilli}"
+        statusOf(runIO(makeRequest("GET", url, session = session))) must be(Status.FORBIDDEN)
+
     "registering a graded exam" should:
       "record the score, credits and the exam date on the organisation's calendar" in:
         val (user, session) = runIO(loginAsAdmin())

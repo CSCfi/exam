@@ -22,6 +22,7 @@ import { OwnersComponent } from './owners.component';
 import { TagsComponent } from './tags.component';
 import { ClaimChoiceComponent } from './types/claim-choice.component';
 import { EssayComponent } from './types/essay.component';
+import { LtiComponent } from './types/lti.component';
 import { MultipleChoiceComponent } from './types/multiple-choice.component';
 import { WeightedMultipleChoiceComponent } from './types/weighted-multiple-choice.component';
 import { UsageComponent } from './usage.component';
@@ -43,6 +44,7 @@ import { UsageComponent } from './usage.component';
         TranslateModule,
         ClaimChoiceComponent,
         EssayComponent,
+        LtiComponent,
         MultipleChoiceComponent,
         AdditionalInfoComponent,
         BasicInfoComponent,

@@ -128,6 +128,15 @@ SPDX-License-Identifier: EUPL-1.2
                     >
                     </xm-examination-weighted-multi-choice-question>
                 }
+                @case ('LtiQuestion') {
+                    <xm-examination-lti-question
+                        [sq]="sq()"
+                        [examHash]="exam()?.hash"
+                        [implementation]="exam()?.implementation"
+                        [isPreview]="isPreview()"
+                    >
+                    </xm-examination-lti-question>
+                }
             }
         </div>
     }

@@ -12,7 +12,7 @@ import play.api.Logging
 import play.api.libs.json.JsValue
 import play.api.mvc.*
 import security.Auth.{AuthenticatedAction, authorized}
-import security.{Auth, BlockingIOExecutionContext}
+import security.{Auth, BlockingIOExecutionContext, ExamAccess}
 import system.AuditedAction
 import validation.CommaJoinedListValidator
 import validation.core.{ScalaAttrs, Validators}
@@ -96,9 +96,10 @@ class ExamRecordController @Inject() (
           case None => BadRequest
       }
 
+  // All exams' records in the range: for the admin reports page only
   def exportExamRecordsAsCsv(start: Long, end: Long): Action[AnyContent] =
     authenticated
-      .andThen(authorized(Seq(Role.Name.ADMIN, Role.Name.TEACHER, Role.Name.SUPPORT)))
+      .andThen(authorized(Seq(Role.Name.ADMIN, Role.Name.SUPPORT)))
       .async { _ =>
         streamChunked(CSV_MIME, CSV_HEADER)(examRecordService.streamExamRecordsAsCsvByDate(
           start,
@@ -113,10 +114,13 @@ class ExamRecordController @Inject() (
       .andThen(validators.validated(CommaJoinedListValidator))
       .async { request =>
         val ids = request.attrs(ScalaAttrs.ID_LIST)
-        streamChunked(
-          CSV_MIME,
-          "Content-Disposition" -> "attachment; filename=\"exam_records.csv\""
-        )(examRecordService.streamSelectedExamRecordsAsCsv(examId, ids))
+        if !ExamAccess.mayReadResults(examId, request.attrs(Auth.ATTR_USER)) then
+          Future.successful(Forbidden)
+        else
+          streamChunked(
+            CSV_MIME,
+            "Content-Disposition" -> "attachment; filename=\"exam_records.csv\""
+          )(examRecordService.streamSelectedExamRecordsAsCsv(examId, ids))
       }
 
   def exportSelectedExamRecordsAsExcel(examId: Long): Action[JsValue] =
@@ -126,8 +130,11 @@ class ExamRecordController @Inject() (
       .andThen(validators.validated(CommaJoinedListValidator))
       .async { request =>
         val ids = request.attrs(ScalaAttrs.ID_LIST)
-        streamChunked(
-          XLSX_MIME,
-          "Content-Disposition" -> "attachment; filename=\"exam_records.xlsx\""
-        )(examRecordService.streamSelectedExamRecordsAsExcel(examId, ids))
+        if !ExamAccess.mayReadResults(examId, request.attrs(Auth.ATTR_USER)) then
+          Future.successful(Forbidden)
+        else
+          streamChunked(
+            XLSX_MIME,
+            "Content-Disposition" -> "attachment; filename=\"exam_records.xlsx\""
+          )(examRecordService.streamSelectedExamRecordsAsExcel(examId, ids))
       }

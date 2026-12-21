@@ -153,10 +153,10 @@ class EmailComposerSpec extends BaseIntegrationSpec with EbeanQueryExtensions:
 
   "Review mails" when:
     "a teacher asks a colleague to review" should:
-      "list the students waiting for review" in:
+      "list the students waiting for review, sorted by name" in:
         val (from, to) = (user("asker"), user("reviewer"))
         val e          = exam(from)
-        Seq("Anna", "Bert").foreach { name =>
+        Seq("Bert", "Anna").foreach { name =>
           val copy = new Exam
           copy.name = e.name
           copy.parent = e

@@ -140,6 +140,18 @@ class ExternalExaminationControllerSpec
         studentExam.examLanguages.must(have size exam.examLanguages.size)
         studentExam.duration.must(be(exam.duration))
 
+      // The exam travels with its answer key, for the exam site to grade it; the student gets none.
+      "keep the correct answers and scores out of the student's exam" in:
+        val (_, _, enrolment, _) = setupTestData()
+        val (_, session)         = runIO(loginAsStudent())
+        val result1 =
+          runIO(get(s"/app/student/exam/${enrolment.externalExam.hash}", session = session))
+        val redirectLocation = headerOf(result1, "Location").getOrElse(fail("No redirect location"))
+        val body             = contentAsJsonOf(runIO(get(redirectLocation, session = session)))
+        (body \\ "options") must not be empty
+        for field <- Seq("score", "defaultScore", "correctOption", "configKey") do
+          withClue(field)((body \\ field) mustBe empty)
+
       "reject student exam with wrong IP" in:
         val (_, _, enrolment, machine) = setupTestData()
         machine.ipAddress = "127.0.0.2"

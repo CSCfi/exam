@@ -15,7 +15,7 @@ import org.apache.commons.codec.digest.DigestUtils
 import play.api.libs.json.{JsValue, Json}
 import play.api.{Environment, Logger}
 import repository.EnrolmentRepository
-import security.BlockingIOExecutionContext
+import security.{BlockingIOExecutionContext, SessionTimeout}
 import services.config.ConfigReader
 import services.datetime.AppClock
 import services.exam.ExternalExamHandler
@@ -44,8 +44,7 @@ class SessionService @Inject() (
 
   private val logger = Logger(getClass)
 
-  private val SESSION_TIMEOUT_MINUTES = 30
-  private val URN_PREFIX              = "urn:"
+  private val URN_PREFIX = "urn:"
   private val SESSION_HEADER_MAP = Map(
     "x-exam-start-exam"         -> "ongoingExamHash",
     "x-exam-upcoming-exam"      -> "upcomingExamHash",
@@ -500,7 +499,7 @@ class SessionService @Inject() (
       case Some(s) =>
         val expirationTime =
           Instant.from(DateTimeFormatter.ISO_DATE_TIME.parse(s)).plus(
-            Duration.ofMinutes(SESSION_TIMEOUT_MINUTES)
+            SessionTimeout.Timeout
           )
         val alarmTime = expirationTime.minus(Duration.ofMinutes(2))
         logger.debug(s"Session expiration due at $expirationTime")

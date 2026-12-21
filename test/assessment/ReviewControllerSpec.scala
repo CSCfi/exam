@@ -9,8 +9,9 @@ import base.BaseIntegrationSpec
 import database.EbeanQueryExtensions
 import io.ebean.DB
 import models.assessment.*
-import models.enrolment.ExamParticipation
+import models.enrolment.{ExamEnrolment, ExamParticipation, Reservation}
 import models.exam.*
+import models.facility.ExamRoom
 import models.user.{Permission, PermissionType, User}
 import play.api.http.Status
 import play.api.libs.json.*
@@ -403,3 +404,32 @@ class ReviewControllerSpec extends BaseIntegrationSpec with EbeanQueryExtensions
           saveFeedback(session, Json.obj("id" -> other.id.longValue, "comment" -> "hijack"))
         statusOf(result) must be(Status.NOT_FOUND)
         DB.find(classOf[Comment], other.id).comment must be("someone else's")
+
+    "a teacher opens a review" should:
+      "show the room of the reservation without its passwords" in:
+        val (_, session) = loginAsTeacherWithExamInspection()
+        val student = DB.find(classOf[ExamParticipation]).where().eq("exam.id", exam.get.id)
+          .find.getOrElse(fail("No participation")).user
+        val room = DB.find(classOf[ExamRoom], 1L)
+        room.internalPassword = "internal-secret"
+        room.externalPassword = "external-secret"
+        room.update()
+        val reservation = new Reservation()
+        reservation.user = student
+        reservation.machine = room.examMachines.get(0)
+        reservation.startAt = java.time.Instant.now().minusSeconds(7200)
+        reservation.endAt = java.time.Instant.now().minusSeconds(3600)
+        reservation.save()
+        val enrolment = new ExamEnrolment()
+        enrolment.exam = exam.get
+        enrolment.user = student
+        enrolment.reservation = reservation
+        enrolment.save()
+
+        val result = runIO(get(s"/app/review/${exam.get.id}", session = session))
+        statusOf(result) must be(Status.OK)
+        val body  = contentAsStringOf(result)
+        val shown = (contentAsJsonOf(result) \\ "room").flatMap(r => (r \ "roomCode").asOpt[String])
+        shown must contain(room.roomCode)
+        body must not include "internal-secret"
+        body must not include "external-secret"
