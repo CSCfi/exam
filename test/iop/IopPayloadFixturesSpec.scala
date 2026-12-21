@@ -68,6 +68,9 @@ class IopPayloadFixturesSpec extends BaseIntegrationSpec with Matchers:
         case (k, v) if Volatile(k) && v != JsNull => k -> JsString(s"<$k>")
         case (k, v)                               => k -> normalise(v)
       })
+    // Section questions are an unordered set loaded in row order, which earlier specs can change
+    case JsArray(items) if items.nonEmpty && items.forall(i => (i \ "sequenceNumber").isDefined) =>
+      JsArray(items.sortBy(i => (i \ "sequenceNumber").asOpt[Int]).map(normalise))
     case JsArray(items) => JsArray(items.map(normalise))
     case other          => other
 
