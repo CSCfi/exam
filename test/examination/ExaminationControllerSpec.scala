@@ -211,6 +211,37 @@ class ExaminationControllerSpec extends BaseIntegrationSpec with BeforeAndAfterE
             participation.user.id must be(user.id)
           case None => fail("Participation not found")
 
+      "keep the correct answers and scores out of the student's exam" in:
+        val (_, session) = runIO(loginAsStudent())
+        val (exam, _, _) = setupTestData()
+        val hash         = prepareExamination(exam.hash, session).hash
+        val body = contentAsJsonOf(runIO(get(s"/app/student/exam/$hash", session = session)))
+        (body \\ "options") must not be empty
+        for field <- Seq("score", "defaultScore", "correctOption", "claimChoiceType", "configKey")
+        do withClue(field)((body \\ field) mustBe empty)
+
+      "give the student what the exam view shows and no staff details" in:
+        val (_, session) = runIO(loginAsStudent())
+        val (exam, _, _) = setupTestData()
+        val teacher = DB.find(classOf[User]).where().ne("eppn", "student@funet.fi").setMaxRows(1)
+          .find.getOrElse(fail("No other user"))
+        exam.examOwners.add(teacher)
+        exam.update()
+        val hash = prepareExamination(exam.hash, session).hash
+        val body = contentAsJsonOf(runIO(get(s"/app/student/exam/$hash", session = session)))
+        (body \\ "option").flatMap(o => (o \ "option").asOpt[String]) must not be empty
+        (body \\ "question").flatMap(q => (q \ "type").asOpt[String]) must not be empty
+        (body \ "course" \ "code").asOpt[String] must not be empty
+        for field <- Seq(
+            "email",
+            "eppn",
+            "employeeNumber",
+            "lastLogin",
+            "evaluationCriteria",
+            "defaultEvaluationCriteria"
+          )
+        do withClue(field)((body \\ field) mustBe empty)
+
       "include every section of a BYOD exam, optional ones included" in:
         val (_, session) = runIO(loginAsStudent())
         val (exam, _)    = setupByodTestData()
