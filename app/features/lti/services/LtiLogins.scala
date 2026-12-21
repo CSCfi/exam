@@ -54,7 +54,9 @@ class LtiLogins @Inject() (ltiService: LtiService, cache: SyncCacheApi):
     }.toRight(LtiError.UnknownLoginHint)
 
 object LtiLogins:
-  /** How long the round trip through the tool may take. */
-  val Ttl: FiniteDuration = 5.minutes
+  /** How long the round trip through the tool may take. The tool sends the browser straight back,
+    * so a launch needs seconds; a short life limits what a leaked hint is worth.
+    */
+  val Ttl: FiniteDuration = 1.minute
 
   private def cacheKey(hint: String) = s"lti-login:$hint"

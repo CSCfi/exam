@@ -179,7 +179,7 @@ The launch runs in an iframe in the examination view (`ExaminationLtiComponent`)
     exam (`WHATEVER`); in exam rooms and SEB exams it is refused with `403`.
 
 2. The tool redirects back to `GET /integration/lti/oidc/login` with its own `state` and `nonce`.
-   EXAM takes the login by its `login_hint`, which works once and for five minutes,
+   EXAM takes the login by its `login_hint`, which works once and for one minute,
    resolves the question again for the user who started it, and checks that `client_id` is the one of the question's tool and
    that `redirect_uri` is one of that tool's `redirect-uris`.
 3. EXAM answers with a self-submitting form that POSTs the signed `id_token` and the tool's
