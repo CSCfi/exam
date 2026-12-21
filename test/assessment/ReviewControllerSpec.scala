@@ -108,6 +108,18 @@ class ReviewControllerSpec extends BaseIntegrationSpec with EbeanQueryExtensions
         val participationArray = json.as[JsArray]
         participationArray.value must have size 1
 
+      "return the reviewers of the attempt with their status" in:
+        val (user, session) = loginAsAdminWithExamInspection()
+        val result          = runIO(get(s"/app/reviews/$examParentId", session = session))
+
+        statusOf(result) must be(Status.OK)
+        val inspections =
+          (contentAsJsonOf(result).as[JsArray].value.head \ "exam" \ "examInspections").as[JsArray]
+        val mine = inspections.value.find(i => (i \ "user" \ "id").asOpt[Long].contains(user.id))
+        mine must not be empty
+        (mine.get \ "user" \ "lastName").as[String] must be(user.lastName)
+        (mine.get \ "ready").as[Boolean] must be(false)
+
     "clearing a previously set grade" should:
       "remove the grade and put the exam back to review" in:
         val (_, session) = loginAsAdminWithExamInspection()
