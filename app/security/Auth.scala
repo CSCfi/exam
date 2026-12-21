@@ -32,6 +32,8 @@ object Auth:
       val userId = attrs.get("id").flatMap(_.toLongOption)
       val role   = attrs.get("role").flatMap(r => Role.Name.values.find(_.toString == r))
       (userId, role) match
+        // SystemFilter already drops expired sessions; this covers any path it does not see
+        case _ if SessionTimeout.isExpired(request.session) => failure
         case (Some(id), Some(loginRole)) =>
           Future {
             Option(DB.find(classOf[User], id))

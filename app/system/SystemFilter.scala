@@ -6,7 +6,10 @@ package system
 
 import com.typesafe.config.Config
 import org.apache.pekko.stream.Materializer
-import play.api.mvc.{Filter, RequestHeader, Result}
+import play.api.Logger
+import play.api.mvc.*
+import play.api.mvc.request.{Cell, RequestAttrKey}
+import security.SessionTimeout
 import services.iop.{IopLog, IopProtocol, IopTimestamps}
 
 import java.time.Instant
@@ -16,6 +19,8 @@ import scala.concurrent.{ExecutionContext, Future}
 
 class SystemFilter @Inject() (config: Config)(implicit val mat: Materializer, ec: ExecutionContext)
     extends Filter:
+
+  private val logger = Logger(getClass)
 
   // Tells XM which protocol version answered a proxied IOP request
   private val iopHeaders = IopProtocol.responseHeaders(config)
@@ -72,7 +77,19 @@ class SystemFilter @Inject() (config: Config)(implicit val mat: Materializer, ec
               s + ("since" -> DateTimeFormatter.ISO_INSTANT.format(Instant.now()))
             )
 
-  override def apply(next: RequestHeader => Future[Result])(rh: RequestHeader): Future[Result] =
+  /** An expired session is dropped before any action sees it, so it neither authenticates nor gets
+    * renewed: the response would otherwise carry it back with a fresh `since`. The client already
+    * logs out on its own after 30 idle minutes; this makes a copied cookie stop working too.
+    */
+  private def withoutExpiredSession(rh: RequestHeader): RequestHeader =
+    if SessionTimeout.isExpired(rh.session) then
+      logger.info(s"Session of user #${rh.session.get("id").getOrElse("")} has expired")
+      rh.addAttr(RequestAttrKey.Session, Cell(Session()))
+    else rh
+
+  override def apply(next: RequestHeader => Future[Result])(request: RequestHeader)
+      : Future[Result] =
+    val rh = withoutExpiredSession(request)
     rh.path match
       // Logging out clears the session, which must not be put back from the request
       case "/app/session" if rh.method == "DELETE" => next.apply(rh)
