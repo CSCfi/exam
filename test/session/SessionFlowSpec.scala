@@ -109,6 +109,37 @@ class SessionFlowSpec extends BaseIntegrationSpec with EbeanQueryExtensions:
         since.exists(_.isAfter(old.plus(28, MINUTES))) must be(true)
         sessionOf(extended).get("id") must be(Some("1"))
 
+    "left idle" should:
+      def idle(session: Session, minutes: Long): Session =
+        session + ("since" -> Instant.now().minus(minutes, MINUTES).toString)
+
+      "keep working for 30 minutes" in:
+        val (_, session) = runIO(loginAsTeacher())
+        statusOf(call("GET", "/app/reviewerexams", idle(session, 29))) must be(Status.OK)
+
+      "stop working after that, also for a copied cookie" in:
+        val (_, session) = runIO(loginAsTeacher())
+        val result       = call("GET", "/app/reviewerexams", idle(session, 31))
+        statusOf(result) must be(Status.UNAUTHORIZED)
+        // Not sent back with a fresh time either
+        sessionOf(result).get("id") must be(None)
+
+      "not come back by extending it or choosing a role" in:
+        val (_, session) = runIO(loginAsTeacher())
+        val expired      = idle(session, 31)
+        for url <- Seq("/app/session", "/app/users/roles/TEACHER") do
+          // The browser keeps the old cookie unless the response replaces it
+          val after = call("PUT", url, expired).newSession.getOrElse(expired)
+          withClue(url)(statusOf(call("GET", "/app/reviewerexams", after)) must be(
+            Status.UNAUTHORIZED
+          ))
+
+      "need a time to work at all" in:
+        val (_, session) = runIO(loginAsTeacher())
+        statusOf(call("GET", "/app/reviewerexams", session - "since")) must be(
+          Status.UNAUTHORIZED
+        )
+
     "ended" should:
       "give the identity provider's logout address" in:
         val (_, session) = runIO(loginAsTeacher())
