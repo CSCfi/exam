@@ -123,6 +123,41 @@ public class ExternalExaminationControllerTest extends IntegrationTestCase {
         assertThat(studentExam.getDuration()).isEqualTo(exam.getDuration());
     }
 
+    // Two logins at the same time used to import the visit twice onto one reservation. The generated
+    // test schema forbids that, the production schema does not.
+    @Test
+    @RunAsStudent
+    public void testStartAndTurnInExamWithSecondEnrolment() throws Exception {
+        DB.sqlUpdate("ALTER TABLE exam_enrolment DROP CONSTRAINT uq_exam_enrolment_reservation_id").execute();
+        try {
+            ExternalExam duplicateExam = new ExternalExam();
+            duplicateExam.setExternalRef(ee.getExternalRef());
+            duplicateExam.setHash(UUID.randomUUID().toString());
+            duplicateExam.setCreated(DateTime.now());
+            duplicateExam.setCreator(ee.getCreator());
+            duplicateExam.setContent(ee.getContent());
+            ExamEnrolment duplicate = new ExamEnrolment();
+            duplicate.setExternalExam(duplicateExam);
+            duplicate.setUser(enrolment.getUser());
+            duplicate.setReservation(reservation);
+            duplicate.save();
+
+            String hash = enrolment.getExternalExam().getHash();
+            assertThat(get("/app/iop/student/exam/" + hash).status()).isEqualTo(200);
+            assertThat(request(Helpers.PUT, "/app/iop/student/exam/" + hash, Json.newObject()).status()).isEqualTo(200);
+            assertThat(DB.find(ExternalExam.class).where().eq("hash", hash).findOne().getFinished()).isNotNull();
+        } finally {
+            // Not through Ebean, whose cascade would delete the shared reservation
+            DB.sqlUpdate("DELETE FROM exam_enrolment WHERE reservation_id = :rid AND id <> :id")
+                .setParameter("rid", reservation.getId())
+                .setParameter("id", enrolment.getId())
+                .execute();
+            DB.sqlUpdate(
+                "ALTER TABLE exam_enrolment ADD CONSTRAINT uq_exam_enrolment_reservation_id UNIQUE (reservation_id)"
+            ).execute();
+        }
+    }
+
     @Test
     @RunAsStudent
     public void testCreateStudentExamWrongIP() throws Exception {
