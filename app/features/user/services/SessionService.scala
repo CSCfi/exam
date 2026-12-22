@@ -202,17 +202,17 @@ class SessionService @Inject() (
       .headOption
 
   private def handleExternalReservation(user: User, reservation: Reservation): Future[Unit] =
-    DB.find(classOf[ExamEnrolment]).where().eq("reservation", reservation).find match
-      case Some(_) =>
-        // already imported
-        Future.successful(())
-      case None =>
-        reservation.user = user
-        reservation.update()
-        externalExamHandler.requestEnrolment(user, reservation).flatMap {
-          case Some(_) => Future.successful(())
-          case None    => Future.failed(new RuntimeException("Failed to request enrolment"))
-        }
+    // exists, not find: a reservation imported twice before the import was locked has two
+    if DB.find(classOf[ExamEnrolment]).where().eq("reservation", reservation).exists() then
+      // already imported
+      Future.successful(())
+    else
+      reservation.user = user
+      reservation.update()
+      externalExamHandler.requestEnrolment(user, reservation).flatMap {
+        case Some(_) => Future.successful(())
+        case None    => Future.failed(new RuntimeException("Failed to request enrolment"))
+      }
 
   private def getLanguage(code: String): Language =
     val language = Option(code).flatMap { c =>

@@ -267,15 +267,19 @@ class ExternalExaminationService @Inject() (
       .forUpdate()
       .find
 
+  /** Two logins at the same time could import the same visit twice, leaving a second enrolment on
+    * the reservation. Fetching the whole reservation joins its enrolment, which then gives one row
+    * per enrolment, so only the columns used here are fetched.
+    */
   private def getEnrolment(user: User, prototype: ExternalExam): Option[ExamEnrolment] =
     val now = dateTimeHandler.adjustDST(clock.now())
     DB.find(classOf[ExamEnrolment])
-      .fetch("reservation")
+      .fetch("reservation", "startAt, endAt, externalRef, externalUserRef")
       .fetch("reservation.machine")
       .fetch("reservation.machine.room")
       .where()
       .eq("user.id", user.id)
-      .eq("externalExam.hash", prototype.hash)
+      .eq("externalExam.id", prototype.id)
       .le("reservation.startAt", now.toDate)
       .gt("reservation.endAt", now.toDate)
       .eq("reservation.externalUserRef", user.eppn)
