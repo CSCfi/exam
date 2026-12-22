@@ -76,6 +76,7 @@ SPDX-License-Identifier: EUPL-1.2
                     formControlName="defaultMaxScore"
                     [min]="0"
                     [max]="1000"
+                    [title]="lotteryOn() ? ('i18n_action_disabled_lottery_on' | translate) : ''"
                 />
             </div>
         }

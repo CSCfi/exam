@@ -160,6 +160,20 @@ describe('SectionComponent', () => {
             expect(emitted.at(-1)?.lotteryOn).toBe(false);
         });
 
+        it('should switch off even when the question points do not match', () => {
+            create(section({ lotteryOn: true, sectionQuestions: [sq(1, 2), sq(2, 3)] }));
+            expect(component.sectionForm.lotteryOn().disabled()).toBe(false);
+            component.sectionForm.lotteryOn().value.set(false);
+
+            component.toggleLottery();
+            const req = sectionPut();
+            expect(req.request.body).toMatchObject({ lotteryOn: false });
+            req.flush({});
+
+            fixture.componentRef.setInput('section', emitted.at(-1));
+            expect(component.sectionForm.lotteryOn().disabled()).toBe(true);
+        });
+
         it('should keep the count between one and the question count', () => {
             create(section({ lotteryOn: true, lotteryItemCount: 2 }));
 
