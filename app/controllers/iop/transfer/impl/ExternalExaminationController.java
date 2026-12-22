@@ -301,15 +301,18 @@ public class ExternalExaminationController extends ExaminationController {
         return DB.find(ExternalExam.class).where().eq("hash", hash).eq("creator", user).forUpdate().findOneOrEmpty();
     }
 
+    // Two logins at the same time could import the same visit twice, leaving a second enrolment on
+    // the reservation. Fetching the whole reservation joins its enrolment, which then gives one row
+    // per enrolment, so only the columns used here are fetched.
     private Optional<ExamEnrolment> getEnrolment(User user, ExternalExam prototype) {
         DateTime now = dateTimeHandler.adjustDST(DateTime.now());
         ExamEnrolment enrolment = DB.find(ExamEnrolment.class)
-            .fetch("reservation")
+            .fetch("reservation", "startAt, endAt, externalRef, externalUserRef")
             .fetch("reservation.machine")
             .fetch("reservation.machine.room")
             .where()
             .eq("user.id", user.getId())
-            .eq("externalExam.hash", prototype.getHash())
+            .eq("externalExam.id", prototype.getId())
             .le("reservation.startAt", now.toDate())
             .gt("reservation.endAt", now.toDate())
             .eq("reservation.externalUserRef", user.getEppn())

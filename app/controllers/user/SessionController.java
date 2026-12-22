@@ -227,8 +227,8 @@ public class SessionController extends BaseController {
 
     private CompletionStage<Result> handleExternalReservation(User user, Reservation reservation)
         throws MalformedURLException {
-        ExamEnrolment enrolment = DB.find(ExamEnrolment.class).where().eq("reservation", reservation).findOne();
-        if (enrolment != null) {
+        // exists, not findOne: a reservation imported twice before the import was locked has two
+        if (DB.find(ExamEnrolment.class).where().eq("reservation", reservation).exists()) {
             // already imported
             return wrapAsPromise(ok());
         }

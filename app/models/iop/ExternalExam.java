@@ -10,7 +10,7 @@ import io.ebean.annotation.DbJsonB;
 import io.ebean.text.json.EJson;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.OneToOne;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Temporal;
 import jakarta.persistence.TemporalType;
 import java.io.IOException;
@@ -42,7 +42,8 @@ public class ExternalExam extends GeneratedIdentityModel {
     @Temporal(TemporalType.TIMESTAMP)
     private DateTime sent;
 
-    @OneToOne
+    // One per visit, so a student who visits more than once has several
+    @ManyToOne
     private User creator;
 
     @DbJsonB

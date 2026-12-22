@@ -20,6 +20,7 @@ import impl.NoShowHandler;
 import impl.mail.EmailComposer;
 import io.ebean.DB;
 import io.ebean.Query;
+import io.ebean.Transaction;
 import io.ebean.text.PathProperties;
 import io.ebean.text.json.EJson;
 import java.io.IOException;
@@ -392,6 +393,35 @@ public class ExternalExamController extends BaseController implements ExternalEx
             } catch (IOException e) {
                 return null;
             }
+            return saveEnrolment(user, reservation, externalRef, ref, content);
+        };
+        return request.get().thenApplyAsync(onSuccess);
+    }
+
+    // Two logins at the same time (two windows, a restored browser session) both get here, so the
+    // reservation is locked and checked again before saving. Without that both saved an enrolment,
+    // and the second one broke the student's logins and exam for the rest of the reservation.
+    private ExamEnrolment saveEnrolment(
+        User user,
+        Reservation reservation,
+        String externalRef,
+        String ref,
+        Map<String, Object> content
+    ) {
+        try (Transaction tx = DB.beginTransaction()) {
+            // Plain SQL: loading a Reservation joins its enrolments, and Postgres refuses FOR UPDATE there
+            DB.sqlQuery("SELECT id FROM reservation WHERE id = :id FOR UPDATE")
+                .setParameter("id", reservation.getId())
+                .findOne();
+            List<ExamEnrolment> existing = DB.find(ExamEnrolment.class)
+                .where()
+                .eq("reservation.id", reservation.getId())
+                .setMaxRows(1)
+                .findList();
+            if (!existing.isEmpty()) {
+                tx.commit();
+                return existing.getFirst();
+            }
             ExternalExam ee = new ExternalExam();
             ee.setExternalRef(externalRef);
             ee.setHash(ref);
@@ -406,9 +436,9 @@ public class ExternalExamController extends BaseController implements ExternalEx
             enrolment.setUser(user);
             enrolment.setRandomDelay();
             enrolment.save();
+            tx.commit();
             return enrolment;
-        };
-        return request.get().thenApplyAsync(onSuccess);
+        }
     }
 
     private static Query<ExamEnrolment> createQuery() {
