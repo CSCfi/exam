@@ -11,6 +11,13 @@ import models.user.User
 /** Who may read an exam's results in bulk: exports, reports and the attachment archive. */
 object ExamAccess:
 
+  /** Who may open a student's exam copy for review: its owners, creator and inspectors, admin and
+    * support, and language inspectors once the copy is under language inspection.
+    */
+  def mayReview(copy: Exam, user: User): Boolean =
+    user.isAdminOrSupport || copy.isChildInspectedOrCreatedOrOwnedBy(user) ||
+      copy.isViewableForLanguageInspector(user)
+
   def mayReadResults(exam: Exam, user: User): Boolean =
     user.isAdminOrSupport || exam.isInspectedOrCreatedOrOwnedBy(user)
 

@@ -13,7 +13,7 @@ import models.user.Role
 import play.api.libs.json.*
 import play.api.mvc.*
 import security.Auth.{AuthenticatedAction, authorized}
-import security.{Auth, BlockingIOExecutionContext}
+import security.{Auth, BlockingIOExecutionContext, ExamAccess}
 import system.AuditedAction
 import system.interceptors.{AnonymousHandler, AnonymousJsonFilter}
 import validation.CommaJoinedListValidator
@@ -39,6 +39,8 @@ class ReviewController @Inject() (
       .andThen(authorized(Seq(Role.Name.ADMIN, Role.Name.SUPPORT, Role.Name.TEACHER)))
       .andThen(anonymous(Set("user", "preEnrolledUserEmail", "grade"))) { request =>
         reviewService.findExam(eid) match
+          case Some(exam) if !ExamAccess.mayReview(exam, request.attrs(Auth.ATTR_USER)) =>
+            Forbidden("i18n_error_access_forbidden")
           case Some(exam) =>
             val participations = reviewService.listParticipationsForExamAndUser(exam)
             writeAnonymousResult(request, Ok(participations.asJson), exam.anonymous)
@@ -50,6 +52,8 @@ class ReviewController @Inject() (
       .andThen(authorized(Seq(Role.Name.ADMIN, Role.Name.SUPPORT, Role.Name.TEACHER)))
       .andThen(anonymous(Set("user", "preEnrolledUserEmail"))) { request =>
         reviewService.findExam(eid) match
+          case Some(exam) if !ExamAccess.mayReview(exam, request.attrs(Auth.ATTR_USER)) =>
+            Forbidden("i18n_error_access_forbidden")
           case Some(exam) =>
             val enrolments = reviewService.listNoShowsForExamAndUser(exam)
             writeAnonymousResult(request, Ok(enrolments.asJson), exam.anonymous)
@@ -165,9 +169,13 @@ class ReviewController @Inject() (
     authenticated
       .andThen(authorized(Seq(Role.Name.ADMIN, Role.Name.SUPPORT, Role.Name.TEACHER)))
       .andThen(anonymous(Set("user"))) { request =>
-        val (enrolments, anonIds) = reviewService.listNoShows(eid, collaborative)
-        val result                = Ok(enrolments.asJson)
-        withAnonymousResult(request, result, anonIds)
+        val user = request.attrs(Auth.ATTR_USER)
+        // Collaborative no-shows are anonymous to all but admin and support
+        if !collaborative.getOrElse(false) && !ExamAccess.mayReadResults(eid, user) then
+          Forbidden("i18n_error_access_forbidden")
+        else
+          val (enrolments, anonIds) = reviewService.listNoShows(eid, collaborative)
+          withAnonymousResult(request, Ok(enrolments.asJson), anonIds)
       }
 
   def updateComment(eid: Long): Action[AnyContent] =
