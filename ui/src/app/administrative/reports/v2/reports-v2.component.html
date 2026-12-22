@@ -1,5 +1,5 @@
 <!--
-SPDX-FileCopyrightText: 2026 The members of the EXAM Consortium
+SPDX-FileCopyrightText: The members of the EXAM Consortium
 
 SPDX-License-Identifier: EUPL-1.2
 -->
@@ -8,79 +8,242 @@ SPDX-License-Identifier: EUPL-1.2
 <xm-page-content [content]="content" />
 
 <ng-template #content>
-    <div class="row">
-        <div class="col-md-2 pt-1">
-            <label for="start-date-picker" class="form-label">{{ 'i18n_begin' | translate }}</label>
-            <xm-date-picker id="start-date-picker" [initiallyEmpty]="true" (updated)="startDateChanged($event)">
-            </xm-date-picker>
-        </div>
-        <div class="col-md-2 pt-1">
-            <label for="end-date-picker" class="form-label">{{ 'i18n_end' | translate }}</label>
-            <xm-date-picker id="end-date-picker" [initiallyEmpty]="true" (updated)="endDateChanged($event)">
-            </xm-date-picker>
-        </div>
-        <div class="col-md-3">
-            <label class="form-label">{{ 'i18n_visible_columns' | translate }}</label>
-            <div ngbDropdown #columnDropdown="ngbDropdown" autoClose="outside">
-                <button ngbDropdownToggle class="btn btn-outline-secondary w-100" type="button">
-                    {{ 'i18n_choose' | translate }}
-                </button>
-                <div ngbDropdownMenu class="xm-scrollable-menu" style="max-height: 300px; overflow-y: auto">
-                    <div class="d-flex justify-content-between p-2 border-bottom sticky-top bg-white">
-                        <button type="button" class="btn btn-sm btn-link p-0" (click)="showAllColumns()">
-                            {{ 'i18n_show_all' | translate }}
-                        </button>
-                        <button type="button" class="btn btn-sm btn-link p-0 text-danger" (click)="hideAllColumns()">
-                            {{ 'i18n_hide_all' | translate }}
-                        </button>
-                    </div>
-                    @for (opt of columnOptions(); track opt.id) {
-                        <button
-                            type="button"
-                            ngbDropdownItem
-                            (click)="toggleColumn(opt.id)"
-                            class="d-flex justify-content-between align-items-center"
-                        >
-                            <span>{{ opt.label || '' | translate }}</span>
-                            @if (visibleColumns().includes(opt.id || '')) {
-                                <i class="bi-check text-primary"></i>
-                            }
-                        </button>
-                    }
+    <div class="xm-stack">
+        <div class="xm-fields">
+            <div>
+                <label for="start-date-picker" class="form-label">{{ 'i18n_begin' | translate }}</label>
+                <xm-date-picker
+                    inputId="start-date-picker"
+                    [initiallyEmpty]="true"
+                    (updated)="startDateChanged($event)"
+                >
+                </xm-date-picker>
+            </div>
+            <div>
+                <label for="end-date-picker" class="form-label">{{ 'i18n_end' | translate }}</label>
+                <xm-date-picker inputId="end-date-picker" [initiallyEmpty]="true" (updated)="endDateChanged($event)">
+                </xm-date-picker>
+            </div>
+            <div>
+                <label for="student-search" class="form-label">{{ 'i18n_student' | translate }}</label>
+                <div class="input-group">
+                    <input
+                        #studentInput
+                        id="student-search"
+                        type="text"
+                        class="form-control"
+                        [ngbTypeahead]="searchStudents$"
+                        [resultFormatter]="nameFormatter"
+                        [inputFormatter]="nameFormatter"
+                        (selectItem)="studentSelected($event)"
+                        [disabled]="student()"
+                        placeholder="{{ 'i18n_search' | translate }}"
+                    />
+                    <button class="btn btn-outline-secondary" type="reset" (click)="clearStudent()">
+                        {{ 'i18n_remove' | translate }}
+                    </button>
                 </div>
             </div>
-        </div>
-        <div class="col-md-2 ms-auto">
-            <button class="btn btn-primary w-100" [disabled]="!isAnyFilterActive()" (click)="generateReportXlsx()">
+            <div>
+                <label for="exam-search" class="form-label">{{ 'i18n_exam' | translate }}</label>
+                <div class="input-group">
+                    <input
+                        #examInput
+                        id="exam-search"
+                        type="text"
+                        class="form-control"
+                        [ngbTypeahead]="searchExams$"
+                        [resultFormatter]="nameFormatter"
+                        [inputFormatter]="nameFormatter"
+                        (selectItem)="examSelected($event)"
+                        [disabled]="exam()"
+                        placeholder="{{ 'i18n_search' | translate }}"
+                    />
+                    <button class="btn btn-outline-secondary" type="reset" (click)="clearExam()">
+                        {{ 'i18n_remove' | translate }}
+                    </button>
+                </div>
+            </div>
+            <div>
+                <label for="student-number" class="form-label">{{ 'i18n_student_number' | translate }}</label>
+                <input
+                    id="student-number"
+                    type="text"
+                    class="form-control"
+                    [value]="studentNumber()"
+                    (input)="studentNumber.set($any($event.target).value)"
+                />
+            </div>
+            <div>
+                <label for="eppn" class="form-label">{{ 'i18n_eppn' | translate }}</label>
+                <input
+                    id="eppn"
+                    type="text"
+                    class="form-control"
+                    [value]="eppn()"
+                    (input)="eppn.set($any($event.target).value)"
+                />
+            </div>
+            <div>
+                <label for="email" class="form-label">{{ 'i18n_email' | translate }}</label>
+                <input
+                    id="email"
+                    type="text"
+                    class="form-control"
+                    [value]="email()"
+                    (input)="email.set($any($event.target).value)"
+                />
+            </div>
+            <div>
+                <label for="course-search" class="form-label">{{
+                    'i18n_exam_reports_v2_implementation' | translate
+                }}</label>
+                <div class="input-group">
+                    <input
+                        #courseInput
+                        id="course-search"
+                        type="text"
+                        class="form-control"
+                        [ngbTypeahead]="searchCourses$"
+                        [resultFormatter]="courseFormatter"
+                        [inputFormatter]="courseFormatter"
+                        (selectItem)="courseSelected($event)"
+                        [disabled]="course()"
+                        placeholder="{{ 'i18n_search' | translate }}"
+                    />
+                    <button class="btn btn-outline-secondary" type="reset" (click)="clearCourse()">
+                        {{ 'i18n_remove' | translate }}
+                    </button>
+                </div>
+            </div>
+            <div>
+                <label for="stage-search" class="form-label">{{ 'i18n_exam_stage' | translate }}</label>
+                <xm-dropdown-select
+                    triggerId="stage-search"
+                    [options]="statusOptions()"
+                    [fullWidth]="true"
+                    [noSearch]="true"
+                    (optionSelected)="stageChanged($event)"
+                    placeholder="{{ 'i18n_select' | translate }}"
+                >
+                </xm-dropdown-select>
+            </div>
+            <div>
+                <label for="teacher-search" class="form-label">{{ 'i18n_exam_owner' | translate }}</label>
+                <div class="input-group">
+                    <input
+                        #teacherInput
+                        id="teacher-search"
+                        type="text"
+                        class="form-control"
+                        [ngbTypeahead]="searchTeachers$"
+                        [resultFormatter]="nameFormatter"
+                        [inputFormatter]="nameFormatter"
+                        (selectItem)="teacherSelected($event)"
+                        [disabled]="teacher()"
+                        placeholder="{{ 'i18n_search' | translate }}"
+                    />
+                    <button class="btn btn-outline-secondary" type="reset" (click)="clearTeacher()">
+                        {{ 'i18n_remove' | translate }}
+                    </button>
+                </div>
+            </div>
+            <div>
+                <label for="exam-type-search" class="form-label">{{ 'i18n_exam_type' | translate }}</label>
+                <xm-dropdown-select
+                    triggerId="exam-type-search"
+                    [options]="examTypeOptions()"
+                    [fullWidth]="true"
+                    [noSearch]="true"
+                    (optionSelected)="examTypeChanged($event)"
+                    placeholder="{{ 'i18n_select' | translate }}"
+                >
+                </xm-dropdown-select>
+            </div>
+            <div>
+                <label for="exam-method-search" class="form-label">{{ 'i18n_exam_method' | translate }}</label>
+                <xm-dropdown-select
+                    triggerId="exam-method-search"
+                    [options]="examMethodOptions()"
+                    [fullWidth]="true"
+                    [noSearch]="true"
+                    (optionSelected)="examMethodChanged($event)"
+                    placeholder="{{ 'i18n_select' | translate }}"
+                >
+                </xm-dropdown-select>
+            </div>
+            <div>
+                <label class="form-label">{{ 'i18n_visible_columns' | translate }}</label>
+                <div ngbDropdown #columnDropdown="ngbDropdown" autoClose="outside">
+                    <button ngbDropdownToggle class="btn btn-outline-secondary w-100" type="button">
+                        {{ 'i18n_choose' | translate }}
+                    </button>
+                    <div ngbDropdownMenu class="xm-scrollable-menu" style="max-height: 300px; overflow-y: auto">
+                        <div class="menu-row p-2 border-bottom sticky-top bg-white">
+                            <button type="button" class="btn btn-sm btn-link p-0" (click)="showAllColumns()">
+                                {{ 'i18n_show_all' | translate }}
+                            </button>
+                            <button
+                                type="button"
+                                class="btn btn-sm btn-link p-0 text-danger"
+                                (click)="hideAllColumns()"
+                            >
+                                {{ 'i18n_hide_all' | translate }}
+                            </button>
+                        </div>
+                        @for (opt of columnOptions(); track opt.id) {
+                            <button type="button" ngbDropdownItem (click)="toggleColumn(opt.id)" class="menu-row">
+                                <span>{{ opt.label || '' | translate }}</span>
+                                @if (visibleColumns().includes(opt.id || '')) {
+                                    <i class="bi-check text-primary"></i>
+                                }
+                            </button>
+                        }
+                    </div>
+                </div>
+            </div>
+            <button
+                class="btn btn-primary xm-fields-action"
+                [disabled]="!isAnyFilterActive()"
+                (click)="generateReportXlsx()"
+            >
                 {{ 'i18n_export_excel' | translate }}
             </button>
         </div>
-    </div>
 
-    <div class="d-flex justify-content-between align-items-center mt-4 mb-2">
-        <div class="d-flex align-items-center gap-2">
-            <label for="reports-page-size" class="form-label mb-0">{{ 'i18n_reports_page_size' | translate }}</label>
-            <select
-                id="reports-page-size"
-                class="form-select form-select-sm w-auto"
-                [value]="pageSize()"
-                (change)="pageSizeChanged($event)"
+        <div class="xm-split">
+            <div class="xm-cluster">
+                <label for="reports-page-size" class="form-label mb-0">{{
+                    'i18n_reports_page_size' | translate
+                }}</label>
+                <select
+                    id="reports-page-size"
+                    class="form-select form-select-sm w-auto"
+                    [value]="pageSize()"
+                    (change)="pageSizeChanged($event)"
+                >
+                    @for (size of pageSizes; track size) {
+                        <option [value]="size">{{ size }}</option>
+                    }
+                </select>
+            </div>
+            <button
+                class="btn btn-outline-secondary btn-sm"
+                type="button"
+                [disabled]="!isAnyFilterActive()"
+                (click)="refreshReport()"
             >
-                @for (size of pageSizes; track size) {
-                    <option [value]="size">{{ size }}</option>
-                }
-            </select>
+                {{ 'i18n_refresh_report' | translate }}
+            </button>
+            <span class="reports-result-count badge text-bg-secondary fs-6" aria-live="polite">
+                {{
+                    'i18n_reports_result_count'
+                        | translate: { count: sortedReportData().length, visible: paginatedReportData().length }
+                }}
+            </span>
         </div>
-        <span class="reports-result-count badge text-bg-secondary fs-6" aria-live="polite">
-            {{
-                'i18n_reports_result_count'
-                    | translate: { count: sortedReportData().length, visible: paginatedReportData().length }
-            }}
-        </span>
-    </div>
 
-    <ng-container>
-        <div class="mt-4 overflow-auto">
+        <div class="overflow-auto">
             <table
                 class="table table-striped table-hover table-bordered table-sm"
                 [class.table-resizable]="resizedTableWidth() !== null"
@@ -476,10 +639,12 @@ SPDX-License-Identifier: EUPL-1.2
                                         class="form-control form-control-sm"
                                         [ngbTypeahead]="columnSearchTypeahead(opt.id)"
                                         [minLength]="0"
+                                        [focusFirst]="false"
                                         container="body"
                                         [value]="columnSearchTerms()[opt.id] || ''"
                                         (input)="setColumnSearch(opt.id, $any($event.target).value)"
                                         (focus)="showColumnSearchSuggestions(opt.id, $any($event.target).value)"
+                                        (blur)="columnSearchBlurred()"
                                         (selectItem)="selectColumnSearch(opt.id, $event)"
                                         placeholder="{{ 'i18n_search' | translate }}"
                                     />
@@ -598,7 +763,9 @@ SPDX-License-Identifier: EUPL-1.2
                         <tr>
                             <td [attr.colspan]="visibleColumns().length || 1">
                                 <span class="reports-empty-message">
-                                    {{ 'i18n_reports_no_data' | translate }}
+                                    {{
+                                        (loadFailed() ? 'i18n_reports_load_failed' : 'i18n_reports_no_data') | translate
+                                    }}
                                 </span>
                             </td>
                         </tr>
@@ -607,10 +774,7 @@ SPDX-License-Identifier: EUPL-1.2
             </table>
         </div>
         @if (sortedReportData().length > 0) {
-            <nav
-                class="d-flex justify-content-center align-items-center gap-3 mt-3"
-                [attr.aria-label]="'i18n_reports_pagination' | translate"
-            >
+            <nav class="pagination-row" [attr.aria-label]="'i18n_reports_pagination' | translate">
                 <button
                     class="btn btn-outline-secondary"
                     type="button"
@@ -632,5 +796,5 @@ SPDX-License-Identifier: EUPL-1.2
                 </button>
             </nav>
         }
-    </ng-container>
+    </div>
 </ng-template>

@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -11,29 +11,28 @@ import { QuestionAdapterService } from 'src/app/question/editor/common/tools/que
 import { QuestionPreviewDialogComponent } from 'src/app/question/preview/question-preview-dialog.component';
 import type { ExamSectionQuestion, Question, ReverseQuestion, Tag } from 'src/app/question/question.model';
 import { QuestionService } from 'src/app/question/question.service';
+import type { User } from 'src/app/session/session.model';
 import { ModalService } from 'src/app/shared/dialogs/modal.service';
 
 // This component depicts a distributed exam question. Only used thru a modal.
 @Component({
     selector: 'xm-exam-question',
     template: `
-        <div class="row">
-            <div class="col-md-12 px-4">
-                <form role="form" [formGroup]="questionForm" name="questionForm">
-                    @if (adaptedQuestion()) {
-                        <xm-question-body
-                            [question]="adaptedQuestion()!"
-                            [currentOwners]="adaptedQuestion()!.questionOwners || []"
-                            [lotteryOn]="lotteryOn()"
-                            [collaborative]="false"
-                            [questionTypes]="[]"
-                            [newQuestion]="false"
-                            (tagsChange)="onTagsChange($event)"
-                        />
-                    }
-                </form>
-            </div>
-        </div>
+        <!-- Inset from the dialog edges by the width of the former grid gutter -->
+        <form role="form" [formGroup]="questionForm" name="questionForm" class="exam-question-form">
+            @if (adaptedQuestion()) {
+                <xm-question-body
+                    [question]="adaptedQuestion()!"
+                    [currentOwners]="adaptedQuestion()!.questionOwners || []"
+                    [lotteryOn]="lotteryOn()"
+                    [collaborative]="false"
+                    [questionTypes]="[]"
+                    [newQuestion]="false"
+                    (tagsChange)="onTagsChange($event)"
+                    (currentOwnersChange)="onOwnersChange($event)"
+                />
+            }
+        </form>
     `,
     styleUrls: ['../question.shared.scss'],
     viewProviders: [{ provide: FormGroupDirective, useExisting: FormGroupDirective }],
@@ -142,6 +141,11 @@ export class ExamQuestionComponent implements OnInit, OnDestroy {
                     formValue.questionBody.claimChoice = claimChoiceRaw;
                 }
             }
+            // Option scores locked by the lottery are disabled but must still be saved
+            const weightedMcControl = questionBodyControl.get('weightedMc');
+            if (weightedMcControl instanceof FormGroup && formValue.questionBody?.weightedMc) {
+                formValue.questionBody.weightedMc = weightedMcControl.getRawValue();
+            }
         }
 
         // Use adapter to convert form values to ExamSectionQuestion updates
@@ -191,6 +195,13 @@ export class ExamQuestionComponent implements OnInit, OnDestroy {
         const base = this.baseQuestion();
         if (base) {
             this.baseQuestion.set({ ...base, tags });
+        }
+    }
+
+    onOwnersChange(owners: User[]) {
+        const base = this.baseQuestion();
+        if (base) {
+            this.baseQuestion.set({ ...base, questionOwners: owners });
         }
     }
 

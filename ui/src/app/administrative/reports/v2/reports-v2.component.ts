@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -9,7 +9,7 @@ import { NgbDropdownModule, NgbTypeaheadModule, NgbTypeaheadSelectItemEvent } fr
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { DateTime } from 'luxon';
 import { combineLatest, EMPTY, forkJoin, merge, Observable, of, Subject } from 'rxjs';
-import { catchError, debounceTime, distinctUntilChanged, map, switchMap } from 'rxjs/operators';
+import { catchError, debounceTime, distinctUntilChanged, filter, map, switchMap } from 'rxjs/operators';
 import { CoursePickerService } from 'src/app/exam/editor/common/course-picker.service';
 import {
     type CollaborativeExam,
@@ -21,6 +21,7 @@ import {
 import { ExamService } from 'src/app/exam/exam.service';
 import type { AnyReservation } from 'src/app/reservation/reservation.model';
 import { ReservationService, Selection } from 'src/app/reservation/reservation.service';
+import { reservationZone } from 'src/app/reservation/room-time.pipe';
 import type { User } from 'src/app/session/session.model';
 import { PageContentComponent } from 'src/app/shared/components/page-content.component';
 import { PageHeaderComponent } from 'src/app/shared/components/page-header.component';
@@ -114,6 +115,7 @@ export class ReportsV2Component {
     readonly visibleColumns = signal<string[]>([]);
     readonly columnWidths = signal<Record<string, number>>({});
     readonly resizingColumn = signal(false);
+    readonly loadFailed = signal(false);
     readonly columnSearchTerms = signal<Record<string, string>>({});
     readonly sortColumn = signal<keyof ReportRow | undefined>(undefined);
     readonly sortDirection = signal<'asc' | 'desc'>('asc');
@@ -185,6 +187,8 @@ export class ReportsV2Component {
     private cachedReservations: AnyReservation[] | undefined;
     private latestFilterSnapshot: ReportFilterSnapshot | undefined;
     private activeColumnResize: { id: string; startX: number; startWidth: number; pointerId: number } | undefined;
+    private ignoreNextHeaderClick = false;
+    private focusedColumnSearch: string | undefined;
     private readonly Reservation = inject(ReservationService);
     private readonly CommonExam = inject(CommonExamService);
     private readonly Exam = inject(ExamService);
@@ -298,7 +302,8 @@ export class ReportsV2Component {
                         ? this.Reservation.listReservations$(snapshot.params).pipe(
                               map((reservations) => ({ snapshot, reservations })),
                               catchError((err) => {
-                                  console.error('[DEBUG_LOG] Error fetching report data:', err);
+                                  console.error('Error fetching report data:', err);
+                                  this.loadFailed.set(true);
                                   return EMPTY;
                               }),
                           )
@@ -334,6 +339,8 @@ export class ReportsV2Component {
 
         this.activeColumnResize = undefined;
         this.resizingColumn.set(false);
+        // The browser may send a click to the header the pointer was released on
+        this.ignoreNextHeaderClick = true;
     }
 
     refreshReport() {
@@ -346,6 +353,7 @@ export class ReportsV2Component {
             this.cachedReservations = undefined;
             this.setReportData([]);
         }
+        this.loadFailed.set(false);
         this.reservationRequests.next(snapshot);
     }
 
@@ -426,7 +434,10 @@ export class ReportsV2Component {
         if (!typeahead) {
             const focus$ = new Subject<string>();
             let lastTerm = '';
-            const languageChange$ = this.translate.onLangChange.pipe(map(() => lastTerm));
+            const languageChange$ = this.translate.onLangChange.pipe(
+                filter(() => this.focusedColumnSearch === columnId),
+                map(() => lastTerm),
+            );
             this.columnSearchFocus.set(columnId, focus$);
             typeahead = (text$) =>
                 merge(text$.pipe(debounceTime(75)), focus$, languageChange$).pipe(
@@ -441,7 +452,12 @@ export class ReportsV2Component {
     }
 
     showColumnSearchSuggestions(columnId: string, value: string) {
+        this.focusedColumnSearch = columnId;
         this.columnSearchFocus.get(columnId)?.next(value);
+    }
+
+    columnSearchBlurred() {
+        this.focusedColumnSearch = undefined;
     }
 
     selectColumnSearch(columnId: string, event: NgbTypeaheadSelectItemEvent<string>) {
@@ -460,6 +476,10 @@ export class ReportsV2Component {
     }
 
     sortHeader(event: MouseEvent) {
+        if (this.ignoreNextHeaderClick) {
+            this.ignoreNextHeaderClick = false;
+            return;
+        }
         const column = this.columnFromHeader(event.target);
         if (!column) return;
         if (
@@ -471,6 +491,7 @@ export class ReportsV2Component {
     }
 
     startColumnResize(event: PointerEvent) {
+        this.ignoreNextHeaderClick = false;
         const column = this.columnFromHeader(event.target);
         if (!column || event.button !== 0) return;
 
@@ -649,6 +670,7 @@ export class ReportsV2Component {
     private applyFilterSnapshot(snapshot: ReportFilterSnapshot) {
         this.latestFilterSnapshot = snapshot;
         if (!snapshot.hasAnyFilter) {
+            this.loadFailed.set(false);
             this.activeQueryKey = undefined;
             this.cachedReservations = undefined;
             this.setReportData([]);
@@ -660,6 +682,7 @@ export class ReportsV2Component {
             this.activeQueryKey = snapshot.queryKey;
             this.cachedReservations = undefined;
             this.setReportData([]);
+            this.loadFailed.set(false);
             this.reservationRequests.next(snapshot);
             return;
         }
@@ -677,15 +700,10 @@ export class ReportsV2Component {
     private toReportRows(reservations: AnyReservation[], filters: ReportFilterSnapshot): ReportRow[] {
         return reservations
             .filter((r) => {
-                const exam = (r.enrolment?.exam.parent || r.enrolment?.exam) as Exam;
+                const exam = r.enrolment?.exam as Exam | undefined;
                 if (!exam) return false;
                 const status = this.Reservation.printExamState(r);
-                if (
-                    status === 'DELETED' ||
-                    exam.state === 'DELETED' ||
-                    r.enrolment?.exam?.state === 'DELETED' ||
-                    r.enrolment?.exam?.parent?.state === 'DELETED'
-                ) {
+                if (status === 'DELETED' || exam.state === 'DELETED' || exam.parent?.state === 'DELETED') {
                     return false;
                 }
 
@@ -704,11 +722,14 @@ export class ReportsV2Component {
             })
             .map((r) => {
                 const enrolment = r.enrolment;
-                const exam = (enrolment?.exam.parent || enrolment?.exam) as Exam;
-                const gradedExam = enrolment?.exam as Exam | undefined;
+                // The student's own copy; its parent comes with only the owners and the grade scale
+                const exam = enrolment?.exam as Exam | undefined;
                 const participation = r.participation;
                 const executionType = exam?.executionType;
                 const implementation = exam?.implementation;
+                // Taken in the reservation's room, so on its clock
+                const roomTime = (iso: string) =>
+                    DateTime.fromISO(iso, { zone: reservationZone(r) }).toFormat('yyyy-MM-dd HH:mm');
 
                 return {
                     firstName: r.user?.firstName ?? r.externalUserRef ?? '',
@@ -723,25 +744,26 @@ export class ReportsV2Component {
                         (exam?.examOwners?.length ? exam.examOwners : exam?.parent?.examOwners)
                             ?.map((o) => `${o.firstName} ${o.lastName} (${o.email})`)
                             .join(', ') ?? '',
-                    reservationStart: r.startAt ? DateTime.fromISO(r.startAt).toFormat('yyyy-MM-dd HH:mm') : '',
-                    reservationEnd: r.endAt ? DateTime.fromISO(r.endAt).toFormat('yyyy-MM-dd HH:mm') : '',
-                    participationStart: participation?.started
-                        ? DateTime.fromISO(participation.started).toFormat('yyyy-MM-dd HH:mm')
-                        : '',
-                    participationEnd: participation?.ended
-                        ? DateTime.fromISO(participation.ended).toFormat('yyyy-MM-dd HH:mm')
-                        : '',
+                    reservationStart: r.startAt ? roomTime(r.startAt) : '',
+                    reservationEnd: r.endAt ? roomTime(r.endAt) : '',
+                    participationStart: participation?.started ? roomTime(participation.started) : '',
+                    participationEnd: participation?.ended ? roomTime(participation.ended) : '',
                     participationDuration: participation?.duration
                         ? DateTime.fromISO(participation.duration).toUTC().toFormat('HH:mm:ss')
                         : '',
                     assessmentStatus: this.Reservation.printExamState(r),
-                    gradeScale: this.CommonExam.getScaleDisplayName(exam?.gradeScale),
-                    grade: exam?.grade?.name ? this.CommonExam.getExamGradeDisplayName(exam.grade.name) : '',
-                    assessmentDate: gradedExam?.gradedTime
-                        ? DateTime.fromISO(gradedExam.gradedTime as unknown as string).toFormat('yyyy-MM-dd HH:mm')
+                    gradeScale: this.CommonExam.getScaleDisplayName(this.CommonExam.resolveGradeScale(exam)),
+                    grade: exam?.grade?.name
+                        ? this.CommonExam.getExamGradeDisplayName(
+                              exam.grade.name,
+                              this.CommonExam.resolveGradeScale(exam),
+                          )
                         : '',
-                    assessmentDateLocked: gradedExam?.examRecord?.timeStamp
-                        ? DateTime.fromISO(gradedExam.examRecord.timeStamp).toFormat('yyyy-MM-dd HH:mm')
+                    assessmentDate: exam?.gradedTime
+                        ? DateTime.fromISO(exam.gradedTime as unknown as string).toFormat('yyyy-MM-dd HH:mm')
+                        : '',
+                    assessmentDateLocked: exam?.examRecord?.timeStamp
+                        ? DateTime.fromISO(exam.examRecord.timeStamp).toFormat('yyyy-MM-dd HH:mm')
                         : '',
                     examId: exam?.id?.toString() ?? '',
                     score: exam?.examRecord?.examScore?.examScore ?? '',

@@ -1,8 +1,23 @@
-# SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+# SPDX-FileCopyrightText: The members of the EXAM Consortium
 #
 # SPDX-License-Identifier: EUPL-1.2
 
 GET           /                                                               features.assets.controllers.FrontendController.index()
+
+# LTI
+GET           /integration/lti/start-login                                    features.lti.controllers.LtiController.startLogin
+GET           /integration/lti/oidc/login                                     features.lti.controllers.LtiController.handleOidcLogin
+GET           /integration/lti/oidc/jwks                                      features.lti.controllers.JwksController.jwks
+GET           /app/lti/login-url                                              features.lti.controllers.LtiController.getStartLoginUrl
+GET           /app/lti/tools                                                  features.lti.controllers.LtiController.getTools
+GET           /app/settings/lti                                               features.lti.controllers.LtiController.isActive
+POST          /app/lti/deep-link                                              features.lti.controllers.LtiController.createDeepLink
+GET           /app/lti/deep-link/:id                                          features.lti.controllers.LtiController.getDeepLink(id: String)
+GET           /integration/lti/deep-link/:id/start                            features.lti.controllers.LtiController.startDeepLink(id: String)
+# Posted by the tool from its own page, so there is no CSRF token; the signed message is the proof
++ nocsrf
+POST          /integration/lti/deep-link/return                               features.lti.controllers.LtiController.completeDeepLink
+
 
 ############### Session interface ############
 GET           /app/session                                                    features.user.controllers.SessionController.checkSession()
@@ -364,19 +379,12 @@ GET           /app/iop/collab/attachment/:id                                    
 POST          /app/iop/collab/attachment/question                                features.iop.collaboration.controllers.CollaborativeAttachmentController.addAttachmentToQuestion()
 DELETE        /app/iop/collab/attachment/exam/:eid/question/:qid                 features.iop.collaboration.controllers.CollaborativeAttachmentController.deleteQuestionAttachment(eid: Long, qid: Long)
 GET           /app/iop/collab/attachment/exam/:eid/question/:qid                 features.iop.collaboration.controllers.CollaborativeAttachmentController.downloadQuestionAttachment(eid: Long, qid: Long)
-POST          /app/iop/collab/attachment/question/answer                         features.iop.collaboration.controllers.CollaborativeAttachmentController.addAttachmentToQuestionAnswer()
-DELETE        /app/iop/collab/attachment/question/:qid/answer/:eid               features.iop.collaboration.controllers.CollaborativeAttachmentController.deleteQuestionAnswerAttachment(qid: Long, eid: Long)
-GET           /app/iop/collab/attachment/question/:qid/answer/:eid               features.iop.collaboration.controllers.CollaborativeAttachmentController.downloadQuestionAnswerAttachment(qid: Long, eid: Long)
 POST          /app/iop/collab/attachment/exam                                    features.iop.collaboration.controllers.CollaborativeAttachmentController.addAttachmentToExam()
 DELETE        /app/iop/collab/attachment/exam/:id                                features.iop.collaboration.controllers.CollaborativeAttachmentController.deleteExamAttachment(id: Long)
 GET           /app/iop/collab/attachment/exam/:id                                features.iop.collaboration.controllers.CollaborativeAttachmentController.downloadExamAttachment(id: Long)
 
 POST          /app/iop/collab/attachment/exam/:id/:ref/feedback                  features.iop.collaboration.controllers.CollaborativeAttachmentController.addAssessmentAttachment(id: Long, ref: String)
 DELETE        /app/iop/collab/attachment/exam/:id/:ref/feedback                  features.iop.collaboration.controllers.CollaborativeAttachmentController.deleteAssessmentAttachment(id: Long, ref: String)
-
-POST          /app/iop/collab/attachment/exam/:id/statement                      features.iop.collaboration.controllers.CollaborativeAttachmentController.addStatementAttachment(id: Long)
-DELETE        /app/iop/collab/attachment/exam/:id/statement                      features.iop.collaboration.controllers.CollaborativeAttachmentController.deleteStatementAttachment(id: Long)
-GET           /app/iop/collab/attachment/exam/:id/statement                      features.iop.collaboration.controllers.CollaborativeAttachmentController.downloadStatementAttachment(id: Long)
 
 ############# Integration data transfer #################
 POST          /app/iop/export                                                    features.iop.transfer.controllers.DataTransferController.exportData()
@@ -460,12 +468,12 @@ POST          /app/reports/generic/xlsx                                         
 
 ################# Statistics interface ##################
 
-GET           /app/statistics/participations                                      features.admin.controllers.StatisticsController.listParticipations(dept: Option[String], start: Option[String], end: Option[String])
+GET           /app/statistics/participations                                      features.admin.controllers.StatisticsController.listParticipations(dept: List[String], start: Option[String], end: Option[String])
 GET           /app/statistics/departments                                         features.admin.controllers.StatisticsController.listDepartments
-GET           /app/statistics/exams                                               features.admin.controllers.StatisticsController.listPublishedExams(dept: Option[String], start: Option[String], end: Option[String])
-GET           /app/statistics/reservations                                        features.admin.controllers.StatisticsController.listReservations(dept: Option[String], start: Option[String], end: Option[String])
-GET           /app/statistics/reservations/iop                                    features.admin.controllers.StatisticsController.listIopReservations(dept: Option[String], start: Option[String], end: Option[String])
-GET           /app/statistics/responses                                           features.admin.controllers.StatisticsController.listResponses(dept: Option[String], start: Option[String], end: Option[String])
+GET           /app/statistics/exams                                               features.admin.controllers.StatisticsController.listPublishedExams(dept: List[String], start: Option[String], end: Option[String])
+GET           /app/statistics/reservations                                        features.admin.controllers.StatisticsController.listReservations(dept: List[String], start: Option[String], end: Option[String])
+GET           /app/statistics/reservations/iop                                    features.admin.controllers.StatisticsController.listIopReservations(dept: List[String], start: Option[String], end: Option[String])
+GET           /app/statistics/responses                                           features.admin.controllers.StatisticsController.listResponses(dept: List[String], start: Option[String], end: Option[String])
 POST          /app/statistics/questionreport/:id                                  features.admin.controllers.StatisticsController.exportExamQuestionScoresAsExcel(id: Long)
 
 ################# Maintenance period interface ##################

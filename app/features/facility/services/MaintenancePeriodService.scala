@@ -1,9 +1,10 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
 package features.facility.services
 
+import database.EbeanPaths.path
 import database.{EbeanJsonExtensions, EbeanQueryExtensions}
 import features.facility.services.MaintenancePeriodError.*
 import io.ebean.DB
@@ -30,7 +31,7 @@ class MaintenancePeriodService @Inject() (
   def listMaintenancePeriods: List[MaintenancePeriod] =
     DB.find(classOf[MaintenancePeriod])
       .where()
-      .gt("endsAt", Instant.now())
+      .gt(path[MaintenancePeriod]("endsAt"), Instant.now())
       .list
 
   def createMaintenancePeriod(body: JsValue)

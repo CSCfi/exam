@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -29,7 +29,7 @@ import { ToastContainerComponent } from './shared/toast/toast-container.componen
         }
         @if (user()) {
             <xm-navigation [hidden]="hideNavBar()"></xm-navigation>
-            <main id="mainView" class="container-fluid" [class.vmenu-on]="!hideNavBar()">
+            <main id="mainView" [class.vmenu-on]="!hideNavBar()">
                 <router-outlet></router-outlet>
             </main>
         }
@@ -37,12 +37,18 @@ import { ToastContainerComponent } from './shared/toast/toast-container.componen
     `,
     styles: [
         `
+            @use './shared/grid';
+            @use './shared/definitions.scss' as shared;
+
             .app-initializing {
                 padding: 2rem;
                 text-align: center;
             }
             #mainView {
-                width: auto !important;
+                /* The page's side padding, also for full-width parts such as the exam header that
+                   cancel it with a negative margin */
+                --xm-page-gutter: #{grid.$col-padding};
+                padding-inline: var(--xm-page-gutter);
                 @media print {
                     margin: 0 15px;
                     max-width: 1000px;
@@ -50,17 +56,20 @@ import { ToastContainerComponent } from './shared/toast/toast-container.componen
             }
             .vmenu-on {
                 width: auto;
-                margin-left: 17.025em !important;
+                margin-left: shared.$nav-width !important;
 
-                /* Keep in sync with definitions.scss $mobile-width */
-                @media (max-width: 1024px) {
+                @media (max-width: shared.$mobile-width) {
                     margin-left: 0 !important;
-                    padding-left: 0;
-                    padding-right: 0;
                 }
 
                 @media print {
                     overflow-x: visible;
+                }
+            }
+            /* No side padding on narrow screens with the menu (same condition as above) */
+            #mainView.vmenu-on {
+                @media (max-width: shared.$mobile-width) {
+                    --xm-page-gutter: 0px;
                 }
             }
         `,

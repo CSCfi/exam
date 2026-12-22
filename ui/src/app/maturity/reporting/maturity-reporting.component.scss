@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+ * SPDX-FileCopyrightText: The members of the EXAM Consortium
  *
  * SPDX-License-Identifier: EUPL-1.2
  */
@@ -20,5 +20,22 @@
 
     .no-print {
         display: none !important;
+    }
+}
+
+/* Print button (and the month shown in print) at the end of the page header */
+.report-actions {
+    display: flex;
+    align-items: center;
+    padding-inline-end: var(--xm-space-2);
+}
+.report-period {
+    column-gap: 2rem;
+    margin-bottom: var(--xm-space-3);
+}
+/* The table scrolls sideways on narrow screens; in print it keeps its full width */
+@media screen {
+    .report-table {
+        overflow-x: auto;
     }
 }

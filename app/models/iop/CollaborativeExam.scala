@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -29,11 +29,9 @@ class CollaborativeExam extends GeneratedIdentityModel:
   var examParticipations: List[ExamParticipation] = uninitialized
 
   @JsonInstant
-  @Column(name = "exam_active_start_date")
   var periodStart: Instant = uninitialized
 
   @JsonInstant
-  @Column(name = "exam_active_end_date")
   var periodEnd: Instant = uninitialized
 
   @JsonInstant

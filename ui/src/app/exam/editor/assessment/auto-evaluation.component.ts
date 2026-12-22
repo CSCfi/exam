@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -152,7 +152,9 @@ export class AutoEvaluationComponent implements OnInit {
     }
 
     displayGrade(grade?: Grade) {
-        return grade ? this.CommonExam.getExamGradeDisplayName(grade.name) : '';
+        return grade
+            ? this.CommonExam.getExamGradeDisplayName(grade.name, this.CommonExam.resolveGradeScale(this.exam()))
+            : '';
     }
 
     scoreLimit(ev: GradeEvaluation | number) {

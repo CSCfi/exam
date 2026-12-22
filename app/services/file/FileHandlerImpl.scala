@@ -1,9 +1,10 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
 package services.file
 
+import database.EbeanPaths.path
 import database.EbeanQueryExtensions
 import io.ebean.DB
 import models.attachment.{Attachment, AttachmentContainer}
@@ -16,6 +17,7 @@ import java.nio.charset.Charset
 import java.nio.file.*
 import java.util.{Base64, UUID}
 import javax.inject.Inject
+import scala.util.control.NonFatal
 import scala.util.{Try, Using}
 
 class FileHandlerImpl @Inject() (environment: Environment, configReader: ConfigReader)
@@ -88,7 +90,7 @@ class FileHandlerImpl @Inject() (environment: Environment, configReader: ConfigR
     try
       if !Files.deleteIfExists(path) then
         logger.error(s"Could not delete $path because it does not exist.")
-    catch case ex: Exception => logger.error("IO Exception occurred", ex)
+    catch case NonFatal(ex) => logger.error("IO Exception occurred", ex)
 
   override def removePrevious(container: AttachmentContainer): Unit =
     Option(container.attachment).foreach { attachment =>
@@ -99,7 +101,7 @@ class FileHandlerImpl @Inject() (environment: Environment, configReader: ConfigR
 
       // Remove the file from the disk if no references to it are found
       val removeFromDisk =
-        DB.find(classOf[Attachment]).where().eq("filePath", filePath).list.isEmpty
+        DB.find(classOf[Attachment]).where().eq(path[Attachment]("filePath"), filePath).list.isEmpty
       if removeFromDisk then removeAttachmentFile(attachment.filePath)
     }
 

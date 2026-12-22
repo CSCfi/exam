@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -19,7 +19,7 @@ import models.enrolment.*
 import models.exam.{Exam, ExamState}
 import models.facility.ExamRoom
 import models.iop.CollaborativeExam
-import models.questions.QuestionType
+import models.questions.{Question, QuestionType}
 import models.sections.{ExamSectionQuestion, ExamSectionQuestionOption}
 import models.user.{Language, User}
 import org.apache.commons.io.{FileUtils, IOUtils}
@@ -66,6 +66,8 @@ class ExternalExamControllerSpec
   private var attachmentServlet: Option[AttachmentServlet] = None
 
   // GreenMail setup for email testing
+  override protected def sendsMail: Boolean = true
+
   private lazy val greenMail = new GreenMail(ServerSetupTest.SMTP)
     .withConfiguration(new GreenMailConfiguration().withDisabledAuthentication())
 
@@ -291,10 +293,22 @@ class ExternalExamControllerSpec
       .fetch("question.parent")
       .where()
       .eq("examSection.exam", attainment)
-      .findList()
-      .asScala
-      .toSeq
+      .list
       .map(esq => Option(esq.question.parent).map(_.id.longValue))
+
+  private def attachmentsOf(attainment: Exam): Seq[Attachment] =
+    val reloaded = DB.find(classOf[Exam], attainment.id)
+    val esqs = DB.find(classOf[ExamSectionQuestion])
+      .fetch("question.attachment")
+      .fetch("essayAnswer.attachment")
+      .where()
+      .eq("examSection.exam", attainment)
+      .list
+    val fromQuestions =
+      esqs.flatMap(esq => Option(esq.question.attachment)) ++
+        esqs.flatMap(esq => Option(esq.essayAnswer).flatMap(ea => Option(ea.attachment)))
+    (Option(reloaded.attachment).toSeq ++ fromQuestions).distinctBy(_.id)
+      .map(a => DB.find(classOf[Attachment], a.id))
 
   private def postAttainment(node: JsonNode) =
     runIO(makeRequest(
@@ -402,6 +416,27 @@ class ExternalExamControllerSpec
         val reviewResult    = runIO(get(s"/app/review/${attainment.id}", session = session))
         statusOf(reviewResult).must(be(Status.OK))
 
+      "not store an attachment that the proxy fails to serve" in:
+        val (exam, enrolment, _) = setupTestData()
+        setReservation(enrolment)
+        val node =
+          new ObjectMapper().readTree(new File("test/resources/externalExamAttainment.json"))
+        val servlet = attachmentServlet.getOrElse(fail("Attachment servlet not running"))
+        servlet.downloadStatus = HttpServletResponse.SC_NOT_FOUND
+        try
+          statusOf(postAttainment(node)).must(be(Status.CREATED))
+          servlet.getWaiter.tryAcquire(3, 10000, TimeUnit.MILLISECONDS) must be(true)
+          // Give the loader time to (wrongly) save an error body as the file
+          Thread.sleep(1000)
+        finally servlet.downloadStatus = HttpServletResponse.SC_OK
+
+        val attainment = Option(DB.find(classOf[Exam]).where().eq("parent", exam).findOne()) match
+          case Some(a) => a
+          case None    => fail("Attainment not found")
+        val attachments = attachmentsOf(attainment)
+        attachments must have size 3
+        attachments.foreach(a => a.filePath must be(null))
+
       "leave out parent of a question that no longer exists locally" in:
         val (exam, enrolment, _) = setupTestData()
         setReservation(enrolment)
@@ -447,6 +482,24 @@ class ExternalExamControllerSpec
         // Fails on a foreign key after the exam copy has been saved
         node.at("/content/examInspections/0/user").asInstanceOf[ObjectNode].put("id", 999999L)
         a[DataIntegrityException] must be thrownBy postAttainment(node)
+
+        DB.find(classOf[Exam]).where().eq("parent", exam).list must be(empty)
+        DB.find(classOf[ExamParticipation]).where().eq("reservation", enrolment.reservation)
+          .list must be(empty)
+        DB.find(classOf[ExamEnrolment], enrolment.id).exam.id.must(be(exam.id))
+
+      "answer 500 and leave nothing behind if an answer option has no question option" in:
+        val (exam, enrolment, _) = setupTestData()
+        setReservation(enrolment)
+        val node =
+          new ObjectMapper().readTree(new File("test/resources/externalExamAttainment.json"))
+        node.at("/content/examSections/0/sectionQuestions/0/options/0").asInstanceOf[ObjectNode]
+          .putNull("option")
+        val questionCount = DB.find(classOf[Question]).findCount()
+        statusOf(postAttainment(node)).must(be(Status.INTERNAL_SERVER_ERROR))
+
+        // Question copies are saved before the bad option is reached
+        DB.find(classOf[Question]).findCount().must(be(questionCount))
 
         DB.find(classOf[Exam]).where().eq("parent", exam).list must be(empty)
         DB.find(classOf[ExamParticipation]).where().eq("reservation", enrolment.reservation)
@@ -612,3 +665,21 @@ class ExternalExamControllerSpec
           new File(uploadPath.toString + "/" + "test.txt").exists() must be(true)
           new File(uploadPath.toString + "/" + "test_image.png").exists() must be(true)
         }
+
+    "providing enrolment for an exam with LTI questions" should:
+      "refuse the transfer" in:
+        val (exam, enrolment, reservation) = setupTestData()
+
+        // Only the tool key travels over IOP, never the tool registration it points into, so the visiting
+        // installation would have nothing to launch. See docs/lti-and-exam-visits.md.
+        val question = getExamSectionQuestion(exam).question
+        question.`type` = QuestionType.LtiQuestion
+        question.ltiTool = "moodle"
+        question.update()
+
+        enrolment.reservation = reservation
+        enrolment.update()
+
+        val result = runIO(get(s"/integration/iop/reservations/$RESERVATION_REF"))
+        statusOf(result).must(be(Status.CONFLICT))
+        contentAsStringOf(result) must include("LTI")

@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -45,6 +45,7 @@ describe('QuestionComponent collaborative modal save', () => {
                     provide: QuestionService,
                     useValue: {
                         getQuestion: vi.fn(),
+                        isLtiActive$: () => of(false),
                         createQuestion$: createQuestion$,
                         updateQuestion$: updateQuestion$,
                     },

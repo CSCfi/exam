@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -22,6 +22,7 @@ import { OwnersComponent } from './owners.component';
 import { TagsComponent } from './tags.component';
 import { ClaimChoiceComponent } from './types/claim-choice.component';
 import { EssayComponent } from './types/essay.component';
+import { LtiComponent } from './types/lti.component';
 import { MultipleChoiceComponent } from './types/multiple-choice.component';
 import { WeightedMultipleChoiceComponent } from './types/weighted-multiple-choice.component';
 import { UsageComponent } from './usage.component';
@@ -29,12 +30,21 @@ import { UsageComponent } from './usage.component';
 @Component({
     selector: 'xm-question-body',
     templateUrl: './question-body.component.html',
+    styles: `
+        .question-body {
+            margin-top: var(--xm-space-3);
+        }
+        .max-score {
+            max-width: 9.5rem;
+        }
+    `,
     viewProviders: [{ provide: ControlContainer, useExisting: FormGroupDirective }],
     imports: [
         ReactiveFormsModule,
         TranslateModule,
         ClaimChoiceComponent,
         EssayComponent,
+        LtiComponent,
         MultipleChoiceComponent,
         AdditionalInfoComponent,
         BasicInfoComponent,
@@ -94,6 +104,11 @@ export class QuestionBodyComponent implements OnInit {
         const initialType = questionValue.type || null;
         this.questionType.set(initialType);
         this.updateDefaultMaxScoreValidators(initialType);
+        // The lottery needs equal max points, so they are locked while it is on. Saving keeps the stored
+        // value, as a disabled control is left out of the form value.
+        if (this.lotteryOn()) {
+            this.questionBodyForm.get('defaultMaxScore')?.disable({ emitEvent: false });
+        }
     }
 
     onFormReady(form: FormGroup) {

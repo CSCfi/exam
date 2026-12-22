@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -13,7 +13,6 @@ xm-dropdown-select {
 }
 
 .table {
-    margin-top: 1rem;
     white-space: nowrap;
     font-size: 0.875rem;
 
@@ -34,10 +33,6 @@ xm-dropdown-select {
         z-index: 1;
     }
 
-    .column-search-row th {
-        top: 2.5rem;
-    }
-
     .column-search-row input {
         min-width: 10rem;
     }
@@ -45,9 +40,7 @@ xm-dropdown-select {
     th {
         background-color: #f8f9fa;
         border-bottom: 2px solid #dee2e6;
-        position: sticky;
-        top: 0;
-        z-index: 1;
+        position: relative; // the whole thead sticks; this anchors the resize handle
         box-shadow: 0 2px 2px -1px rgba(0, 0, 0, 0.1);
 
         &.sortable {
@@ -130,4 +123,20 @@ xm-dropdown-select {
     .sticky-top {
         z-index: 2;
     }
+}
+
+/* Column menu: header links and column names at the start, check mark at the end */
+.menu-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--xm-space-2);
+}
+
+/* Previous and next page around the page number */
+.pagination-row {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: var(--xm-space-3);
 }

@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -18,6 +18,7 @@ trait ExamUpdater:
   def isAllowedToUpdate(exam: Exam, user: User): Boolean
   def isAllowedToRemove(exam: Exam): Boolean
   def update(exam: Exam, payload: Exam, loginRole: Role.Name): Unit
+  def validateAutoEvaluationConfig(exam: Exam, newConfig: AutoEvaluationConfig): Option[Result]
   def updateAutoEvaluationConfig(exam: Exam, newConfig: AutoEvaluationConfig): Unit
   def updateLanguage(exam: Exam, code: String, user: User): Option[Result]
   def preparePreview(exam: Exam): Unit

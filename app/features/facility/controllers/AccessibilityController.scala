@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -39,9 +39,11 @@ class AccessibilityController @Inject() (
   def updateAccessibility(): Action[JsValue] =
     audited.andThen(authenticated)(parse.json).andThen(authorized(Seq(Role.Name.ADMIN))) {
       request =>
-        val name          = (request.body \ "name").as[String]
-        val accessibility = accessibilityService.updateAccessibility(name)
-        Ok(accessibility.asJson)
+        val id   = (request.body \ "id").as[Long]
+        val name = (request.body \ "name").as[String]
+        accessibilityService.updateAccessibility(id, name) match
+          case Left(error)          => toResult(error)
+          case Right(accessibility) => Ok(accessibility.asJson)
     }
 
   def removeAccessibility(id: Long): Action[AnyContent] =

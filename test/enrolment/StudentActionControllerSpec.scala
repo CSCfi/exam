@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -13,7 +13,7 @@ import models.facility.ExamRoom
 import models.user.User
 import org.scalatest.BeforeAndAfterEach
 import play.api.http.Status
-import play.api.libs.json.JsArray
+import play.api.libs.json.{JsArray, JsValue}
 import services.json.JsonDeserializer
 
 import java.time.{Duration, Instant}
@@ -82,7 +82,50 @@ class StudentActionControllerSpec extends BaseIntegrationSpec with BeforeAndAfte
     externalReservation.save()
     externalReservation
 
+  /** Gives exam 1 a teacher as owner and room 1 both passwords, so that a leak would show. */
+  private def withStaffAndRoomSecrets(): Unit =
+    val exam = DB.find(classOf[Exam], 1L)
+    val teacher = DB.find(classOf[User]).where().ne("eppn", "student@funet.fi").setMaxRows(1).find
+      .getOrElse(fail("No other user"))
+    exam.examOwners.add(teacher)
+    exam.update()
+    val room = DB.find(classOf[ExamRoom], 1L)
+    room.internalPassword = "internal-secret"
+    room.externalPassword = "external-secret"
+    room.update()
+
+  private val Hidden =
+    Seq("internalPassword", "externalPassword", "email", "eppn", "employeeNumber", "lastLogin")
+
+  private def mustHideStaffAndRoomSecrets(json: JsValue): Unit =
+    for field <- Hidden do withClue(field)((json \\ field) mustBe empty)
+
   "StudentActionController" when:
+    "a student loads their enrolments" should:
+      "keep room passwords and teachers' details out of the list" in:
+        val (_, session) = runIO(loginAsStudent())
+        setupTestData()
+        createEnrolment(1L)
+        withStaffAndRoomSecrets()
+        val result = runIO(get("/app/student/enrolments", session = session))
+        statusOf(result) must be(Status.OK)
+        val json = contentAsJsonOf(result)
+        (json \\ "roomCode") must not be empty
+        (json \\ "examOwners") must not be empty
+        mustHideStaffAndRoomSecrets(json)
+
+      "keep room passwords and teachers' details out of a single enrolment" in:
+        val (_, session) = runIO(loginAsStudent())
+        setupTestData()
+        val enrolment = createEnrolment(1L)
+        withStaffAndRoomSecrets()
+        val result = runIO(get(s"/app/student/enrolments/${enrolment.id}", session = session))
+        statusOf(result) must be(Status.OK)
+        val json = contentAsJsonOf(result)
+        (json \ "reservation" \ "machine" \ "room" \ "name").asOpt[String] must not be empty
+        (json \ "exam" \ "examOwners" \ 0 \ "lastName").asOpt[String] must not be empty
+        mustHideStaffAndRoomSecrets(json)
+
     "getting enrolments for user" should:
       "return enrolments with external reservation" in:
         val (user, session) = runIO(loginAsStudent())

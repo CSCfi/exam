@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -104,6 +104,10 @@ export class PrintoutComponent {
                 break;
             case 'ClaimChoiceQuestion':
                 name = 'Väittämä-kysymys / Claim choice question SV / Claim choice question';
+                break;
+            case 'LtiQuestion':
+                name = 'LTI tehtävätyyppi';
+                break;
         }
         return name;
     }

@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -17,4 +17,5 @@ object ExaminationError:
   case object InvalidExamState                extends ExaminationError
   case object WrongExamMachine                extends ExaminationError
   case object FailedToCreateExam              extends ExaminationError
+  case object ExamTimeExpired                 extends ExaminationError
   case class ValidationError(message: String) extends ExaminationError

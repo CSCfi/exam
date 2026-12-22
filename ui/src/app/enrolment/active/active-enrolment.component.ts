@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -20,6 +20,7 @@ import { TeacherListComponent } from 'src/app/shared/user/teacher-list.component
 import { ActiveEnrolmentMenuComponent } from './helpers/active-enrolment-menu.component';
 import { OptionalSectionsComponent } from './helpers/optional-sections.component';
 
+import { RoomTimePipe } from 'src/app/reservation/room-time.pipe';
 @Component({
     selector: 'xm-active-enrolment',
     templateUrl: './active-enrolment.component.html',
@@ -35,6 +36,7 @@ import { OptionalSectionsComponent } from './helpers/optional-sections.component
         SlicePipe,
         DatePipe,
         TranslateModule,
+        RoomTimePipe,
     ],
     styleUrls: ['../enrolment.shared.scss', './active-enrolment.component.scss'],
 })

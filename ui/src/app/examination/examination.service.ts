@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -7,22 +7,27 @@ import { inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { concat, Observable, of, throwError } from 'rxjs';
-import { catchError, map, switchMap } from 'rxjs/operators';
+import { catchError, map, shareReplay, switchMap } from 'rxjs/operators';
 import { ClozeTestAnswer, EssayAnswer } from 'src/app/question/question.model';
 import { ToastService } from 'src/app/shared/toast/toast.service';
 import type { Examination, ExaminationQuestion, ExaminationSection } from './examination.model';
 
+/**
+ * How a textual answer save reports back to the student:
+ * - manual: student pressed save, toast on success and on failure
+ * - auto: background save, updates the autosave time and toasts only on failure
+ * - submit: final save before the exam is returned, silent as the caller handles what follows
+ */
+export type SaveMode = 'manual' | 'auto' | 'submit';
+
 export interface SaveAnswerOptions {
-    autosave: boolean;
-    canFail: boolean;
+    mode: SaveMode;
     external: boolean;
 }
 
-export interface SaveSectionOptions {
-    autosave: boolean;
+export interface SaveSectionOptions extends SaveAnswerOptions {
+    // also save questions whose answer is empty, e.g. to clear a previously saved answer
     allowEmpty: boolean;
-    canFail: boolean;
-    external: boolean;
 }
 
 export interface SaveOptionOptions {
@@ -32,7 +37,8 @@ export interface SaveOptionOptions {
 
 export interface LogoutOptions {
     quitLinkEnabled: boolean;
-    canFail: boolean;
+    // navigate to the logout page even if returning the exam fails (e.g. time is up)
+    leaveOnError: boolean;
     external: boolean;
 }
 
@@ -44,9 +50,26 @@ export class ExaminationService {
     private readonly http = inject(HttpClient);
     private readonly translate = inject(TranslateService);
     private readonly toast = inject(ToastService);
+    private readonly answerTextCache = new WeakMap<EssayAnswer, { answer: string; hasText: boolean }>();
+
+    // The LTI launch has to originate from the platform's own public origin, which is not
+    // necessarily where the UI is served from, so the backend hands us an absolute URL. None
+    // while LTI, an optional integration, is not in use (the endpoint answers 404 then).
+    private readonly ltiLoginUrl$ = this.http.get<{ url: string }>('/app/lti/login-url').pipe(
+        map((data): string | null => data.url),
+        catchError(() => of(null)),
+        shareReplay(1),
+    );
+
+    getLtiLoginUrl$ = (): Observable<string | null> => this.ltiLoginUrl$;
 
     startExam$(hash: string, isPreview: boolean, isCollaboration: boolean, id: number): Observable<Examination> {
+        console.log('startExam');
         const getUrl = (h: string) => (isPreview && id ? `/app/exams/${id}/preview` : `/app/student/exam/${h}`);
+        // const ltiUrl = (h: string) => (isPreview ? `/app/lti/start-login` : null);
+
+        // this.http.get('/app/lti/start-login').subscribe();
+
         return this.http.get<void>('/app/session').pipe(
             switchMap(() =>
                 this.http.get<Examination>(isCollaboration ? getUrl(hash).replace('/app/', '/app/iop/') : getUrl(hash)),
@@ -68,7 +91,7 @@ export class ExaminationService {
     saveTextualAnswer$ = (
         esq: ExaminationQuestion,
         hash: string,
-        { autosave, canFail, external }: SaveAnswerOptions,
+        { mode, external }: SaveAnswerOptions,
     ): Observable<ExaminationQuestion> => {
         const type = esq.question.type;
         const answerObj = type === 'EssayQuestion' ? esq.essayAnswer : esq.clozeTestAnswer;
@@ -89,19 +112,17 @@ export class ExaminationService {
 
         return this.http.post<ClozeTestAnswer | EssayAnswer>(url, msg).pipe(
             map((a) => {
-                if (autosave) {
+                if (mode === 'auto') {
                     esq.autosaved = new Date();
-                } else {
-                    if (!canFail) {
-                        this.toast.info(this.translate.instant('i18n_answer_saved'));
-                    }
+                } else if (mode === 'manual') {
+                    this.toast.info(this.translate.instant('i18n_answer_saved'));
                 }
                 answerObj.objectVersion = a.objectVersion;
                 this.setAnswerStatus(esq);
                 return esq;
             }),
             catchError((err) => {
-                if (!canFail) {
+                if (mode !== 'submit') {
                     this.toast.error(err);
                 }
                 return throwError(() => new Error(err));
@@ -112,10 +133,10 @@ export class ExaminationService {
     saveAllTextualAnswersOfSection$ = (
         section: ExaminationSection,
         hash: string,
-        { autosave, allowEmpty, canFail, external }: SaveSectionOptions,
+        { mode, allowEmpty, external }: SaveSectionOptions,
     ) => {
         const questions = section.sectionQuestions.filter((esq) => this.isTextualAnswer(esq, allowEmpty));
-        const tasks = questions.map((q) => this.saveTextualAnswer$(q, hash, { autosave, canFail, external }));
+        const tasks = questions.map((q) => this.saveTextualAnswer$(q, hash, { mode, external }));
         return concat(...tasks);
     };
 
@@ -124,11 +145,7 @@ export class ExaminationService {
             (esq) => esq.question.type === 'ClozeTestQuestion' && this.isTextualAnswer(esq, options.allowEmpty),
         );
         const tasks = questions.map((q) =>
-            this.saveTextualAnswer$(q, hash, {
-                autosave: options.autosave,
-                canFail: options.canFail,
-                external: options.external,
-            }),
+            this.saveTextualAnswer$(q, hash, { mode: options.mode, external: options.external }),
         );
         return concat(...tasks);
     };
@@ -137,9 +154,8 @@ export class ExaminationService {
         concat(
             ...exam.examSections.map((es) =>
                 this.saveAllTextualAnswersOfSection$(es, exam.hash, {
-                    autosave: false,
+                    mode: 'submit',
                     allowEmpty: true,
-                    canFail: true,
                     external,
                 }),
             ),
@@ -150,7 +166,7 @@ export class ExaminationService {
         switch (sq.question.type) {
             case 'EssayQuestion': {
                 const essayAnswer = sq.essayAnswer;
-                isAnswered = essayAnswer && essayAnswer.answer && this.stripHtml(essayAnswer.answer).length > 0;
+                isAnswered = essayAnswer && essayAnswer.answer && this.hasText(essayAnswer, essayAnswer.answer);
                 break;
             }
             case 'MultipleChoiceQuestion':
@@ -224,7 +240,7 @@ export class ExaminationService {
         return this.http.put<void>(url, {});
     };
 
-    logout = (msg: string, hash: string, { quitLinkEnabled, canFail, external }: LogoutOptions) => {
+    logout = (msg: string, hash: string, { quitLinkEnabled, leaveOnError, external }: LogoutOptions) => {
         const ok = () => {
             this.toast.info(this.translate.instant(msg), '', { timeOut: 5000 });
             this.router.navigate(['/examination/logout'], {
@@ -235,8 +251,8 @@ export class ExaminationService {
         this.http.put<void>(url, {}).subscribe({
             next: ok,
             error: (resp) => {
-                if (!canFail) this.toast.error(this.translate.instant(resp));
-                else ok();
+                if (leaveOnError) ok();
+                else this.toast.error(this.translate.instant(resp));
             },
         });
     };
@@ -257,6 +273,18 @@ export class ExaminationService {
             default:
                 return false;
         }
+    };
+
+    // isAnswered is bound in the question card template, so it runs on every change detection pass for
+    // every question in the open section: the exam clock alone triggers one per second. Parsing each
+    // answer on each pass built a throwaway HTML document per answered essay per pass, which pinned the
+    // CPU and grew browser memory on exams with many answered essays. Parse only when the text changes.
+    private hasText = (essayAnswer: EssayAnswer, answer: string) => {
+        const cached = this.answerTextCache.get(essayAnswer);
+        if (cached?.answer === answer) return cached.hasText;
+        const hasText = this.stripHtml(answer).length > 0;
+        this.answerTextCache.set(essayAnswer, { answer, hasText });
+        return hasText;
     };
 
     private stripHtml = (text: string) => {

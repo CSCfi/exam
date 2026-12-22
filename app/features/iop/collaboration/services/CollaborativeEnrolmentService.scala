@@ -1,9 +1,11 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
 package features.iop.collaboration.services
 
+import cats.data.EitherT
+import database.EbeanPaths.path
 import database.{EbeanQueryExtensions, EbeanTransactions}
 import io.ebean.DB
 import models.enrolment.ExamEnrolment
@@ -90,12 +92,12 @@ class CollaborativeEnrolmentService @Inject() (
     */
   def checkIfEnrolled(examId: Long, userId: Long): Future[Either[String, Seq[ExamEnrolment]]] =
     (for
-      ceOpt <- collaborativeExamService.findById(examId)
-      ce <- ceOpt match
-        case None     => Future.failed(new IllegalArgumentException("i18n_error_exam_not_found"))
-        case Some(ce) => Future.successful(ce)
-      examOpt <- examLoader.downloadExam(ce)
-    yield
+      ce <- EitherT.fromOptionF(
+        collaborativeExamService.findById(examId),
+        "i18n_error_exam_not_found"
+      )
+      examOpt <- EitherT.liftF(examLoader.downloadExam(ce))
+    yield examOpt).subflatMap { examOpt =>
       val user = DB.find(classOf[User], userId)
       checkExamEnrollability(examOpt, user, configReader.getHomeOrganisationRef) match
         case Left(error) => Left(error)
@@ -103,19 +105,19 @@ class CollaborativeEnrolmentService @Inject() (
           val enrolments = DB
             .find(classOf[ExamEnrolment])
             .where()
-            .eq("user", user)
-            .eq("collaborativeExam.id", examId)
+            .eq(path[ExamEnrolment]("user"), user)
+            .eq(path[ExamEnrolment]("collaborativeExam.id"), examId)
             .disjunction()
-            .gt("reservation.endAt", Instant.now())
-            .isNull("reservation")
+            .gt(path[ExamEnrolment]("reservation.endAt"), Instant.now())
+            .isNull(path[ExamEnrolment]("reservation"))
             .endJunction()
             .or()
-            .isNull("exam")
-            .eq("exam.state", ExamState.STUDENT_STARTED)
+            .isNull(path[ExamEnrolment]("exam"))
+            .eq(path[ExamEnrolment]("exam.state"), ExamState.STUDENT_STARTED)
             .endOr()
             .list
           Right(enrolments)
-    ).recoverWith { case e: IllegalArgumentException => Future.successful(Left(e.getMessage)) }
+    }.value
 
   /** Create an enrolment for a collaborative exam
     *
@@ -131,21 +133,19 @@ class CollaborativeEnrolmentService @Inject() (
     val homeOrg = configReader.getHomeOrganisationRef
 
     (for
-      ceOpt <- collaborativeExamService.findById(examId)
-      ce <- ceOpt match
-        case None     => Future.failed(new IllegalArgumentException("i18n_error_exam_not_found"))
-        case Some(ce) => Future.successful(ce)
-      examOpt <- examLoader.downloadExam(ce)
-    yield checkExamEnrollability(examOpt, user, homeOrg) match
-      case Left(error) => Left(error)
-      case Right(exam) =>
-        if !enrolmentHandler.isAllowedToParticipate(exam, user) then
-          Left("i18n_no_trials_left")
-        else
-          doCreateEnrolment(ce, user) match
-            case Left(error)      => Left(error)
-            case Right(enrolment) => Right(enrolment)
-    ).recoverWith { case e: IllegalArgumentException => Future.successful(Left(e.getMessage)) }
+      ce <- EitherT.fromOptionF(
+        collaborativeExamService.findById(examId),
+        "i18n_error_exam_not_found"
+      )
+      examOpt <- EitherT.liftF(examLoader.downloadExam(ce))
+      exam    <- EitherT.fromEither[Future](checkExamEnrollability(examOpt, user, homeOrg))
+      _ <- EitherT.cond[Future](
+        enrolmentHandler.isAllowedToParticipate(exam, user),
+        (),
+        "i18n_no_trials_left"
+      )
+      enrolment <- EitherT.fromEither[Future](doCreateEnrolment(ce, user))
+    yield enrolment).value
 
   private def makeEnrolment(exam: CollaborativeExam, user: User): ExamEnrolment =
     val enrolment = new ExamEnrolment()
@@ -179,14 +179,14 @@ class CollaborativeEnrolmentService @Inject() (
   private def doCreateEnrolment(ce: CollaborativeExam, user: User): Either[String, ExamEnrolment] =
     EbeanTransactions.withTransaction { tx =>
       // Take pessimistic lock for user to prevent multiple enrolments creating
-      DB.find(classOf[User]).forUpdate().where().eq("id", user.id).findOne()
+      DB.find(classOf[User]).forUpdate().where().eq(path[User]("id"), user.id).findOne()
 
       val enrolments = DB
         .find(classOf[ExamEnrolment])
-        .fetch("reservation")
+        .fetch(path[ExamEnrolment]("reservation"))
         .where()
-        .eq("user.id", user.id)
-        .eq("collaborativeExam.id", ce.id)
+        .eq(path[ExamEnrolment]("user.id"), user.id)
+        .eq(path[ExamEnrolment]("collaborativeExam.id"), ce.id)
         .list
 
       // already enrolled

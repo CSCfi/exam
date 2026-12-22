@@ -1,10 +1,9 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
 import { UpperCasePipe } from '@angular/common';
 import { AfterViewInit, Component, inject, input, OnInit } from '@angular/core';
-import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import {
     ControlContainer,
     FormArray,
@@ -15,7 +14,6 @@ import {
     Validators,
 } from '@angular/forms';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { skip } from 'rxjs';
 import { multipleChoiceOptionsValidator } from 'src/app/question/editor/common/types/multiple-choice-validators';
 import { QuestionScoringService } from 'src/app/question/question-scoring.service';
 import type { QuestionDraft, ReverseQuestion } from 'src/app/question/question.model';
@@ -31,7 +29,6 @@ import { ToastService } from 'src/app/shared/toast/toast.service';
 })
 export class MultipleChoiceComponent implements OnInit, AfterViewInit {
     readonly question = input.required<ReverseQuestion | QuestionDraft>();
-    readonly lotteryOn = input(false);
     readonly showWarning = input(false);
     readonly allowOptionRemoval = input(false);
     readonly multichoiceFeaturesOn = input(false);
@@ -49,22 +46,6 @@ export class MultipleChoiceComponent implements OnInit, AfterViewInit {
             defaultOptionShufflingOn: new FormControl(false),
             options: new FormArray<FormGroup>([], [multipleChoiceOptionsValidator]),
         });
-
-        toObservable(this.lotteryOn)
-            .pipe(skip(1), takeUntilDestroyed())
-            .subscribe((lotteryOn) => {
-                const optionsArray = this.multipleChoiceForm.get('options') as FormArray;
-                optionsArray.controls.forEach((control) => {
-                    const group = control as FormGroup;
-                    if (lotteryOn) {
-                        group.get('optionText')?.disable({ emitEvent: false });
-                        group.get('correctOption')?.disable({ emitEvent: false });
-                    } else {
-                        group.get('optionText')?.enable({ emitEvent: false });
-                        group.get('correctOption')?.enable({ emitEvent: false });
-                    }
-                });
-            });
     }
 
     get optionsFormArray(): FormArray {
@@ -103,12 +84,9 @@ export class MultipleChoiceComponent implements OnInit, AfterViewInit {
     }
 
     addNewOption() {
-        if (this.lotteryOn()) {
-            this.toast.error(this.translate.instant('i18n_action_disabled_lottery_on'));
-            return;
-        }
         const optionsArray = this.optionsFormArray;
         const newOptionGroup = new FormGroup({
+            id: new FormControl<number | null>(null),
             optionText: new FormControl('', [Validators.required]),
             correctOption: new FormControl(false),
         });
@@ -117,7 +95,7 @@ export class MultipleChoiceComponent implements OnInit, AfterViewInit {
     }
 
     removeOption(index: number) {
-        if (!this.allowOptionRemoval() || this.lotteryOn()) {
+        if (!this.allowOptionRemoval()) {
             return;
         }
         const optionsArray = this.optionsFormArray;
@@ -165,7 +143,7 @@ export class MultipleChoiceComponent implements OnInit, AfterViewInit {
     }
 
     getRemoveTooltip(index: number): string {
-        if (this.allowOptionRemoval() && !this.lotteryOn()) {
+        if (this.allowOptionRemoval()) {
             const optionsArray = this.optionsFormArray;
             const formGroup = optionsArray.at(index) as FormGroup;
             const isCorrect = formGroup?.get('correctOption')?.value;
@@ -181,9 +159,6 @@ export class MultipleChoiceComponent implements OnInit, AfterViewInit {
                 return this.translate.instant('i18n_action_disabled_minimum_options');
             }
             return this.translate.instant('i18n_remove');
-        }
-        if (this.lotteryOn()) {
-            return this.translate.instant('i18n_action_disabled_lottery_on');
         }
         return this.translate.instant('i18n_remove');
     }
@@ -210,10 +185,10 @@ export class MultipleChoiceComponent implements OnInit, AfterViewInit {
                 const option = options[i];
                 const isCorrect = option.correctOption || false;
                 const optionGroup = new FormGroup({
-                    optionText: new FormControl({ value: option.option || '', disabled: this.lotteryOn() }, [
-                        Validators.required,
-                    ]),
-                    correctOption: new FormControl({ value: isCorrect, disabled: this.lotteryOn() || isCorrect }),
+                    // Saving matches rows to the stored options by id, not by position
+                    id: new FormControl<number | null>(option.id ?? null),
+                    optionText: new FormControl(option.option || '', [Validators.required]),
+                    correctOption: new FormControl(isCorrect),
                 });
                 optionsArray.push(optionGroup);
             }
@@ -230,22 +205,12 @@ export class MultipleChoiceComponent implements OnInit, AfterViewInit {
                 const isCorrect = option.correctOption || false;
                 formGroup.patchValue(
                     {
+                        id: option.id ?? null,
                         optionText: option.option || '',
                         correctOption: isCorrect,
                     },
                     { emitEvent: false },
                 );
-
-                // Update disabled state
-                const optionTextControl = formGroup.get('optionText');
-                const correctOptionControl = formGroup.get('correctOption');
-                if (this.lotteryOn()) {
-                    optionTextControl?.disable({ emitEvent: false });
-                    correctOptionControl?.disable({ emitEvent: false });
-                } else {
-                    optionTextControl?.enable({ emitEvent: false });
-                    correctOptionControl?.enable({ emitEvent: false });
-                }
             }
         });
     }

@@ -1,9 +1,10 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
 package services.xml
 
+import database.EbeanPaths.path
 import database.EbeanQueryExtensions
 import io.ebean.DB
 import models.attachment.Attachment
@@ -16,15 +17,17 @@ import org.apache.commons.compress.compressors.CompressorStreamFactory
 import org.jsoup.Jsoup
 import org.jsoup.nodes.{Element, TextNode}
 import play.api.Logging
+import services.config.ConfigReader
 import services.file.FileHandler
 
 import java.io.{BufferedOutputStream, File}
 import java.nio.file.{Files, Path}
 import java.util.Base64
 import javax.inject.Inject
+import scala.util.control.NonFatal
 import scala.xml.*
 
-class MoodleXmlImporterImpl @Inject() (fileHandler: FileHandler)
+class MoodleXmlImporterImpl @Inject() (fileHandler: FileHandler, configReader: ConfigReader)
     extends MoodleXmlImporter
     with EbeanQueryExtensions
     with Logging:
@@ -32,19 +35,25 @@ class MoodleXmlImporterImpl @Inject() (fileHandler: FileHandler)
   import scala.jdk.CollectionConverters.*
   import scala.jdk.StreamConverters.*
 
+  // Tag names are stored in lower case (as the question editor does), so look them up that way
+  // too. Otherwise a second import of a capitalised tag misses the stored one and hits the
+  // unique constraint on (name, creator).
   private def tags(src: Node, user: User): Seq[Tag] =
     (src \\ "tag" \ "text")
-      .map(node =>
+      .map(_.text.trim.toLowerCase.take(32)) // max tag length in exam
+      .filter(_.nonEmpty)
+      .distinct
+      .map(name =>
         DB
           .find(classOf[Tag])
           .where
-          .eq("name", node.text)
-          .eq("creator", user)
+          .eq(path[Tag]("name"), name)
+          .eq(path[Tag]("creator"), user)
           .list match
           case h :: _ => h
           case _ =>
             val t = new Tag
-            t.name = node.text.toLowerCase.take(32) // max tag length in exam
+            t.name = name
             t.creator = user
             t
       )
@@ -199,14 +208,24 @@ class MoodleXmlImporterImpl @Inject() (fileHandler: FileHandler)
     question.options.forEach(_.save())
     question
 
+  // Without the 6.4 multichoice features the shuffle checkbox is hidden, so always shuffle as
+  // 6.3 did. With them, follow Moodle (true/false or 1/0), which shuffles by default.
+  private def shuffleAnswers(src: Node): Boolean =
+    !configReader.areNewMultichoiceFeaturesEnabled ||
+      ((src \ "shuffleanswers").text.trim.toLowerCase match
+        case "false" | "0" => false
+        case _             => true
+      )
+
   private def convertMultiChoice(src: Node, user: User): Question =
-    src \ "single" match
+    val question = src \ "single" match
       case s if s.nonEmpty && s.text == "true" =>
-        val question = convertCommon(src, user, mode = "multichoice")
-        convertNonWeightedMultiChoice(src, question)
+        convertNonWeightedMultiChoice(src, convertCommon(src, user, mode = "multichoice"))
       case _ =>
-        val question = convertCommon(src, user, mode = "weighted-multichoice")
-        convertWeightedMultiChoice(src, question)
+        convertWeightedMultiChoice(src, convertCommon(src, user, mode = "weighted-multichoice"))
+    question.defaultOptionShufflingOn = shuffleAnswers(src)
+    question.update()
+    question
 
   private def convertQuestion(src: Node, user: User): ConversionResult =
     try
@@ -221,7 +240,7 @@ class MoodleXmlImporterImpl @Inject() (fileHandler: FileHandler)
           logger.warn(s"unknown question type: $t")
           ConversionResult(None, Some(s"Unknown question type: $t"), Some(t))
     catch
-      case e: Exception =>
+      case NonFatal(e) =>
         logger.error(s"Error converting question: ${e.getMessage}", e)
         ConversionResult(None, Some(e.getMessage), src.attribute("type").map(_.text))
 

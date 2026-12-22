@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -7,7 +7,9 @@ package services.mail
 import biweekly.component.VEvent
 import biweekly.{Biweekly, ICalVersion, ICalendar}
 import cats.effect.IO
+import cats.effect.std.Supervisor
 import cats.effect.unsafe.implicits.global
+import database.EbeanPaths.path
 import database.EbeanQueryExtensions
 import io.ebean.DB
 import models.assessment.LanguageInspection
@@ -17,7 +19,9 @@ import models.iop.CollaborativeExam
 import models.user.User
 import org.apache.commons.mail.EmailAttachment
 import play.api.i18n.{Lang, MessagesApi}
+import play.api.inject.ApplicationLifecycle
 import play.api.{Environment, Logging, Mode}
+import play.twirl.api.HtmlFormat
 import services.config.{ByodConfigHandler, ConfigReader}
 import services.file.FileHandler
 
@@ -27,7 +31,7 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.{Instant, ZonedDateTime}
 import java.util.Date
-import javax.inject.Inject
+import javax.inject.{Inject, Singleton}
 import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
@@ -39,19 +43,32 @@ object EmailComposerImpl:
   private val DTF       = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm z")
   private val DF        = DateTimeFormatter.ofPattern("dd.MM.yyyy")
   private val TF        = DateTimeFormatter.ofPattern("HH:mm")
+@Singleton
 class EmailComposerImpl @Inject() (
     private val emailSender: EmailSender,
     private val fileHandler: FileHandler,
     private val env: Environment,
     private val messaging: MessagesApi,
     private val configReader: ConfigReader,
-    private val byodConfigHandler: ByodConfigHandler
+    private val byodConfigHandler: ByodConfigHandler,
+    lifecycle: ApplicationLifecycle
 ) extends EmailComposer
     with EbeanQueryExtensions
     with Logging:
   private val hostName      = configReader.getHostName
   private val timeZone      = ZoneId.of(configReader.getDefaultTimeZone.getId)
   private val systemAccount = configReader.getSystemAccount
+
+  /** A reservation is for a room, so its times are given on that room's clock */
+  private def zoneOf(reservation: Reservation): ZoneId =
+    Option(reservation.externalReservation)
+      .flatMap(er => Option(er.roomTz))
+      .orElse(Option(reservation.machine).flatMap(m => Option(m.room)).flatMap(r =>
+        Option(r.localTimezone)
+      ))
+      .filter(_.nonEmpty)
+      .map(ZoneId.of)
+      .getOrElse(timeZone)
   private val baseSystemUrl = configReader.getBaseSystemUrl
   private val templateRoot  = s"${env.rootPath.getAbsolutePath}/conf/template/email/"
 
@@ -75,7 +92,7 @@ class EmailComposerImpl @Inject() (
       case Right(template) =>
         val lang          = getLang(student)
         val subject       = messaging("email.inspection.ready.subject")(using lang)
-        val examInfo      = s"${exam.name}, ${exam.course.code.split("_").head}"
+        val examInfo      = s"${exam.name}, ${exam.course.code.takeWhile(_ != '_')}"
         val reviewLink    = s"$hostName/participations"
         val autoEvaluated = reviewer.isEmpty && Option(exam.autoEvaluationConfig).nonEmpty
         val stringValues = Map(
@@ -130,7 +147,7 @@ class EmailComposerImpl @Inject() (
     val teacherName = s"${sender.firstName} ${sender.lastName} <${sender.email}>"
     val examInfo    = exam.name
     val linkToInspection =
-      s"%$hostName/staff/assessments/${ce.id}/collaborative/${ce.revision}"
+      s"$hostName/staff/assessments/${ce.id}/collaborative/${ce.revision}"
     sendInspectionMessage(linkToInspection, teacherName, examInfo, msg, inspector, sender)
 
   /** This notification is sent to the creator of exam when assigned inspector has finished
@@ -202,7 +219,7 @@ class EmailComposerImpl @Inject() (
         val subject = s"$subjectTemplate: \"${exam.name}\""
         val courseCode =
           Option(exam.course).flatMap(c => Option(c.code)).map(c =>
-            s"(${c.split("_").head})"
+            s"(${c.takeWhile(_ != '_')})"
           ).getOrElse("")
         val examInfo    = s"${exam.name} $courseCode"
         val teacherName = getTeachers(exam)
@@ -282,7 +299,7 @@ class EmailComposerImpl @Inject() (
         val teacherName = getTeachers(exam)
         val courseCode =
           Option(exam.course).flatMap(c => Option(c.code)).map(c =>
-            s"(${c.split("_").head})"
+            s"(${c.takeWhile(_ != '_')})"
           ).getOrElse("")
         val examInfo = s"${exam.name} $courseCode"
         val msg =
@@ -341,14 +358,14 @@ class EmailComposerImpl @Inject() (
         val subject = s"${messaging(subjectTemplate)(using lang)} \"${exam.name}\""
         val courseCode =
           Option(exam.course).flatMap(c => Option(c.code)).map(c =>
-            s"(${c.split("_").head})"
+            s"(${c.takeWhile(_ != '_')})"
           ).getOrElse("")
         val examInfo = s"${exam.name} $courseCode"
         val teacherName =
           if !exam.examOwners.isEmpty then getTeachers(exam)
           else s"${exam.creator.firstName} ${exam.creator.lastName}"
-        val startDate = reservation.startAt.atZone(timeZone)
-        val endDate   = reservation.endAt.atZone(timeZone)
+        val startDate = reservation.startAt.atZone(zoneOf(reservation))
+        val endDate   = reservation.endAt.atZone(zoneOf(reservation))
         val reservationDate =
           s"${EmailComposerImpl.DTF.format(startDate)} - ${EmailComposerImpl.DTF.format(endDate)}"
         val examDuration = s"${exam.duration / 60}h ${exam.duration % 60}min"
@@ -408,14 +425,15 @@ class EmailComposerImpl @Inject() (
               addressString,
               List(buildingInfo, roomName, machineName)
             )
-          val file = File.createTempFile(exam.name.replace(" ", "-"), ".ics")
           catching(classOf[IOException]).either {
+            val file = File.createTempFile(exam.name.replace(" ", "-"), ".ics")
             Biweekly.write(iCal).go(file)
+            file
           } match
             case Left(e) =>
-              logger.error("Failed to create a temporary iCal file on disk!")
-              throw new RuntimeException(e)
-            case _ => // OK
+              logger.error("Failed to create a temporary iCal file, sending the mail without it", e)
+              emailSender.send(mail)
+            case Right(file) =>
               val attachment = new EmailAttachment
               attachment.setPath(file.getAbsolutePath)
               attachment.setDisposition(EmailAttachment.ATTACHMENT)
@@ -460,10 +478,12 @@ class EmailComposerImpl @Inject() (
         val examInfo         = s"${exam.name} (${exam.course.code.split("_")(0)})"
         val linkToInspection = s"$hostName/staff/exams/${exam.id}/5"
         val exams =
-          DB.find(classOf[Exam]).where.eq("parent.id", exam.id).eq(
-            "state",
+          DB.find(classOf[Exam]).where.eq(path[Exam]("parent.id"), exam.id).eq(
+            path[Exam]("state"),
             ExamState.REVIEW
-          ).list
+          ).orderBy().asc(path[Exam]("creator.lastName"))
+            .orderBy().asc(path[Exam]("creator.firstName"))
+            .list
         val values = Map(
           "new_reviewer" -> messaging("email.template.inspector.new", teacherName)(using lang),
           "exam_info"    -> examInfo,
@@ -478,7 +498,7 @@ class EmailComposerImpl @Inject() (
           val list = exams.map(e =>
             s"<li>${e.creator.firstName} ${e.creator.lastName}</li>"
           ).mkString
-          replaceAll(template, values + ("student_list" -> s"<ul>$list</ul>)"))
+          replaceAll(template, values + ("student_list" -> s"<ul>$list</ul>"))
         else replaceAll(template.replace("<p>{{student_list}}</p>", ""), values)
         emailSender.send(Mail(toUser.email, fromUser.email, subject, content))
 
@@ -495,17 +515,21 @@ class EmailComposerImpl @Inject() (
       case Right(template) =>
         val lang      = getLang(current.user)
         val enrolment = current.enrolment
-        val startDate = enrolment.reservation.startAt.atZone(timeZone)
-        val endDate   = enrolment.reservation.endAt.atZone(timeZone)
+        val startDate = enrolment.reservation.startAt.atZone(zoneOf(enrolment.reservation))
+        val endDate   = enrolment.reservation.endAt.atZone(zoneOf(enrolment.reservation))
         val reservationDate =
           s"${EmailComposerImpl.DTF.format(startDate)} - ${EmailComposerImpl.DTF.format(endDate)}"
         val examName =
           Option(enrolment.exam).map(_.name).getOrElse(enrolment.collaborativeExam.name)
         val subject = messaging("email.template.reservation.change.subject", examName)(using lang)
         val previousSlot =
-          s"${EmailComposerImpl.DTF.format(previous.startAt.atZone(timeZone))} - ${EmailComposerImpl.DTF.format(previous.endAt.atZone(timeZone))}"
+          s"${EmailComposerImpl.DTF.format(
+              previous.startAt.atZone(zoneOf(previous))
+            )} - ${EmailComposerImpl.DTF.format(previous.endAt.atZone(zoneOf(previous)))}"
         val newSlot =
-          s"${EmailComposerImpl.DTF.format(current.startAt.atZone(timeZone))} - ${EmailComposerImpl.DTF.format(current.endAt.atZone(timeZone))}"
+          s"${EmailComposerImpl.DTF.format(
+              current.startAt.atZone(zoneOf(current))
+            )} - ${EmailComposerImpl.DTF.format(current.endAt.atZone(zoneOf(current)))}"
         val values = Map(
           "message" -> messaging("email.template.reservation.change.message")(using lang),
           "previousTimeslot" -> messaging("email.template.reservation.change.previous.time")(
@@ -591,7 +615,7 @@ class EmailComposerImpl @Inject() (
             .getOrElse(reservation.externalReservation.roomName)
         val info = messaging("email.reservation.cancellation.info")(using lang)
         val time = s"${EmailComposerImpl.DTF
-            .format(reservation.startAt.atZone(timeZone))} - ${EmailComposerImpl.DTF.format(reservation.endAt.atZone(timeZone))}"
+            .format(reservation.startAt.atZone(zoneOf(reservation)))} - ${EmailComposerImpl.DTF.format(reservation.endAt.atZone(zoneOf(reservation)))}"
         val owners = Option(enrolment.exam.parent).map(_.examOwners).getOrElse(
           enrolment.exam.examOwners
         )
@@ -636,7 +660,7 @@ class EmailComposerImpl @Inject() (
         val subject =
           messaging("email.reservation.cancellation.subject.forced", examName)(using lang)
         val date =
-          EmailComposerImpl.DF.format(reservation.startAt.atZone(timeZone))
+          EmailComposerImpl.DF.format(reservation.startAt.atZone(zoneOf(reservation)))
         val room =
           Option(reservation.machine)
             .flatMap(m => Option(m.room))
@@ -644,7 +668,7 @@ class EmailComposerImpl @Inject() (
             .getOrElse(reservation.externalReservation.roomName)
         val info = messaging("email.reservation.cancellation.info")(using lang)
         val time =
-          EmailComposerImpl.TF.format(reservation.startAt.atZone(timeZone))
+          EmailComposerImpl.TF.format(reservation.startAt.atZone(zoneOf(reservation)))
         val stringValues = Map(
           "message" -> messaging("email.template.reservation.cancel.message", date, time, room)(
             using lang
@@ -662,11 +686,12 @@ class EmailComposerImpl @Inject() (
 
   // Cancellation of a visiting student's reservation, sent by the institution hosting the visit.
   // The exam is managed by the student's home organisation, so neither its name nor the student's
-  // language is known here. Identify the booking by place and time; the system address is left out
-  // since the student has no use for it.
+  // language is known here. Identify the booking by place and time, and the canceller by organisation
+  // name rather than system address, which the student has no use for.
   override def composeExternalReservationCancellationNotification(
       reservation: Reservation,
-      message: Option[String]
+      message: Option[String],
+      hostOrganisation: Option[String]
   ): Unit =
     val email        = Option(reservation.externalUserEmail).getOrElse(reservation.externalUserRef)
     val lang         = Lang.get("en").get
@@ -674,19 +699,26 @@ class EmailComposerImpl @Inject() (
     readTemplate(templatePath) match
       case Left(error) => logger.error(error)
       case Right(template) =>
-        val startAt = reservation.startAt.atZone(timeZone)
+        val startAt = reservation.startAt.atZone(zoneOf(reservation))
         val date    = EmailComposerImpl.DF.format(startAt)
         val time    = EmailComposerImpl.TF.format(startAt)
         val room    = getReservationPlace(reservation)
         val subject =
           messaging("email.reservation.cancellation.subject.external", date)(using lang)
         val info = messaging("email.reservation.cancellation.info")(using lang)
-        val cancellation = messaging(
-          "email.template.reservation.cancel.message.external",
-          date,
-          time,
-          room
-        )(using lang)
+        val cancellation = hostOrganisation match
+          case Some(org) =>
+            messaging(
+              "email.template.reservation.cancel.message.external.org",
+              date,
+              time,
+              room,
+              HtmlFormat.escape(org).body
+            )(using lang)
+          case None =>
+            messaging("email.template.reservation.cancel.message.external", date, time, room)(
+              using lang
+            )
         val newBooking =
           messaging("email.template.reservation.cancel.message.external.new.booking")(using lang)
         val stringValues = Map("message" -> s"$cancellation<br />$newBooking")
@@ -933,7 +965,7 @@ class EmailComposerImpl @Inject() (
         val examInfo = exam.name
         val examPeriod = messaging(
           "email.template.participant.notification.exam.period",
-          s"%${EmailComposerImpl.DF.format(
+          s"${EmailComposerImpl.DF.format(
               exam.periodStart.atZone(ZoneOffset.UTC)
             )} - ${EmailComposerImpl.DF.format(exam.periodEnd.atZone(ZoneOffset.UTC))}"
         )(using lang)
@@ -975,17 +1007,17 @@ class EmailComposerImpl @Inject() (
         // Owners and inspectors separately, for the same reason as in getReviews
         def exams(teacherPath: String) = DB
           .find(classOf[Exam])
-          .fetch("course")
-          .fetch("examEnrolments")
-          .fetch("examEnrolments.reservation")
-          .fetch("examEnrolments.examinationEventConfiguration.examinationEvent")
+          .fetch(path[Exam]("course"))
+          .fetch(path[Exam]("examEnrolments"))
+          .fetch(path[Exam]("examEnrolments.reservation"))
+          .fetch(path[Exam]("examEnrolments.examinationEventConfiguration.examinationEvent"))
           .where
           .eq(teacherPath, teacher)
-          .isNotNull("course")
-          .eq("state", ExamState.PUBLISHED)
-          .gt("periodEnd", new Date)
+          .isNotNull(path[Exam]("course"))
+          .eq(path[Exam]("state"), ExamState.PUBLISHED)
+          .gt(path[Exam]("periodEnd"), new Date)
           .list
-        (exams("examOwners") ++ exams("examInspections.user"))
+        (exams(path[Exam]("examOwners")) ++ exams(path[Exam]("examInspections.user")))
           .distinctBy(_.id)
           .map(e => (e, getEnrolments(e)))
           .filterNot((_, ees) => ees.isEmpty)
@@ -993,7 +1025,7 @@ class EmailComposerImpl @Inject() (
             val commonValues = Map(
               "exam_link"   -> s"$hostName/staff/reservations/${exam.id}",
               "exam_name"   -> exam.name,
-              "course_code" -> exam.course.code.split("_").head
+              "course_code" -> exam.course.code.takeWhile(_ != '_')
             )
             val subTemplate = if enrolments.isEmpty then
               val noEnrolments = messaging("email.enrolment.no.enrolments")(using lang)
@@ -1005,7 +1037,7 @@ class EmailComposerImpl @Inject() (
                 val first = enrolments.head
                 val date =
                   if Option(first.reservation).nonEmpty then
-                    first.reservation.startAt.atZone(timeZone)
+                    first.reservation.startAt.atZone(zoneOf(first.reservation))
                   else
                     first.examinationEventConfiguration.examinationEvent.start.atZone(timeZone)
                 commonValues + ("enrolments" ->
@@ -1027,16 +1059,17 @@ class EmailComposerImpl @Inject() (
   private def getReviews(teacher: User, states: Seq[Exam.State]): List[ExamParticipation] =
     def reviews(teacherPath: String) = DB
       .find(classOf[ExamParticipation])
-      .select("deadline")
-      .fetch("exam", "state")
-      .fetch("exam.parent", "name")
-      .fetch("exam.parent.course", "code")
+      .select(path[ExamParticipation]("deadline"))
+      .fetch(path[ExamParticipation]("exam"), "state")
+      .fetch(path[ExamParticipation]("exam.parent"), "name")
+      .fetch(path[ExamParticipation]("exam.parent.course"), "code")
       .where
       .eq(teacherPath, teacher)
-      .in("exam.state", states.asJava)
-      .isNotNull("exam.parent")
+      .in(path[ExamParticipation]("exam.state"), states.asJava)
+      .isNotNull(path[ExamParticipation]("exam.parent"))
       .list
-    (reviews("exam.parent.examOwners") ++ reviews("exam.examInspections.user"))
+    (reviews(path[ExamParticipation]("exam.parent.examOwners")) ++
+      reviews(path[ExamParticipation]("exam.examInspections.user")))
       .distinctBy(_.id)
 
   private def createAssessmentBlock(assessments: Seq[ExamParticipation], lang: Lang) =
@@ -1059,7 +1092,8 @@ class EmailComposerImpl @Inject() (
               messaging(
                 "email.weekly.report.review.summary",
                 amount,
-                EmailComposerImpl.DF.format(deadline.atZone(ZoneOffset.UTC))
+                // The deadline day as the organisation counts it
+                EmailComposerImpl.DF.format(deadline.atZone(timeZone))
               )(
                 using lang
               )
@@ -1070,7 +1104,7 @@ class EmailComposerImpl @Inject() (
                 "exam_name" -> exam.name,
                 "course_code" -> Option(exam.course)
                   .flatMap(c => Option(c.code))
-                  .map(_.split("_").head)
+                  .map(_.takeWhile(_ != '_'))
                   .getOrElse(""),
                 "review_summary" -> summary
               )
@@ -1087,7 +1121,18 @@ class EmailComposerImpl @Inject() (
     val code = Option(user.language).flatMap(l => Option(l.code)).getOrElse("en")
     Lang.get(code).get
 
+  // Scheduled emails are cancelled when the application stops. Left running, they would read the
+  // database after its connection pool has closed, or, in tests, the next test's database.
+  private val (scheduled, closeScheduled) =
+    Supervisor[IO](await = false).allocated.unsafeRunSync()
+  lifecycle.addStopHook(() => closeScheduled.unsafeToFuture())
+
   override def scheduleEmail(delay: Duration)(action: => Unit): Unit =
-    (IO.sleep(delay) *> IO.blocking(action))
-      .handleErrorWith(e => IO(logger.error("Error in scheduled email action", e)))
+    scheduled
+      .supervise(
+        (IO.sleep(delay) *> IO.blocking(action))
+          .handleErrorWith(e => IO(logger.error("Error in scheduled email action", e)))
+      )
+      .void
+      .handleErrorWith(e => IO(logger.warn(s"Email not scheduled: ${e.getMessage}")))
       .unsafeRunAndForget()

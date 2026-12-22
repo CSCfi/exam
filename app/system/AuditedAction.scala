@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -31,7 +31,7 @@ class AuditedAction @Inject() (parser: BodyParsers.Default)(implicit ec: Executi
           s"user #$id [$email]"
       val logEntry = s"$userString $method $uri"
       // Do not log body of data import request to avoid logs getting unreadable.
-      if method == "POST" || method == "PUT" && request.path != "/integration/iop/import" then
+      if (method == "POST" || method == "PUT") && request.path != "/integration/iop/import" then
         val json = request.body match
           case ac: AnyContent => ac.asJson
           case jv: JsValue    => Some(jv)

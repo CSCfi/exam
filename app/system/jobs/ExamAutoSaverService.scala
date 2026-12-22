@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -6,6 +6,7 @@ package system.jobs
 
 import cats.effect.{IO, Resource}
 import cats.syntax.all.*
+import database.EbeanPaths.path
 import database.EbeanQueryExtensions
 import io.ebean.DB
 import models.enrolment.{ExamEnrolment, ExamParticipation}
@@ -20,7 +21,7 @@ import java.time.{Duration, Instant}
 import javax.inject.Inject
 import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
-import scala.util.control.Exception.catching
+import scala.util.control.Exception.{catching, nonFatalCatch}
 
 class ExamAutoSaverService @Inject() (
     private val composer: EmailComposer,
@@ -58,7 +59,7 @@ class ExamAutoSaverService @Inject() (
   private def notifyTeachers(exam: Exam): Unit =
     val recipients = exam.parent.examOwners.asScala ++ exam.examInspections.asScala.map(_.user)
     recipients.foreach(r =>
-      catching(classOf[RuntimeException]).either(composer.composePrivateExamEnded(r, exam)) match
+      nonFatalCatch.either(composer.composePrivateExamEnded(r, exam)) match
         case Left(e)  => logger.error(s"Failed to notify ${r.email} of exam ${exam.id} ending", e)
         case Right(_) => logger.info(s"Email sent to ${r.email}")
     )
@@ -66,9 +67,10 @@ class ExamAutoSaverService @Inject() (
   // Same as when the student turns the exam in. On failure the exam stays in REVIEW for the
   // teacher to grade by hand
   private def autoEvaluate(exam: Exam): Unit =
-    catching(classOf[RuntimeException]).either(autoEvaluationHandler.autoEvaluate(exam)) match
-      case Left(e)  => logger.error(s"Failed to auto-evaluate exam ${exam.id}", e)
-      case Right(_) => ()
+    nonFatalCatch.either(autoEvaluationHandler.autoEvaluate(exam)) match
+      case Left(e)          => logger.error(s"Failed to auto-evaluate exam ${exam.id}", e)
+      case Right(Left(msg)) => logger.warn(s"Exam ${exam.id} not auto-evaluated: $msg")
+      case Right(Right(_))  => ()
 
   // Each participation is handled on its own, so one that fails cannot keep the ones after it
   // from ending
@@ -76,15 +78,15 @@ class ExamAutoSaverService @Inject() (
     IO.blocking {
       val participants = DB
         .find(classOf[ExamParticipation])
-        .fetch("exam")
-        .fetch("reservation")
-        .fetch("reservation.machine.room")
-        .fetch("examinationEvent")
+        .fetch(path[ExamParticipation]("exam"))
+        .fetch(path[ExamParticipation]("reservation"))
+        .fetch(path[ExamParticipation]("reservation.machine.room"))
+        .fetch(path[ExamParticipation]("examinationEvent"))
         .where
-        .isNull("ended")
+        .isNull(path[ExamParticipation]("ended"))
         .or
-        .isNotNull("reservation")
-        .isNotNull("examinationEvent")
+        .isNotNull(path[ExamParticipation]("reservation"))
+        .isNotNull(path[ExamParticipation]("examinationEvent"))
         .endOr
         .list
       (participants, if participants.isEmpty then 0 else reviewDeadlineDays)
@@ -102,14 +104,14 @@ class ExamAutoSaverService @Inject() (
     IO.blocking {
       DB
         .find(classOf[ExamEnrolment])
-        .fetch("externalExam")
-        .fetch("reservation")
-        .fetch("reservation.machine.room")
+        .fetch(path[ExamEnrolment]("externalExam"))
+        .fetch(path[ExamEnrolment]("reservation"))
+        .fetch(path[ExamEnrolment]("reservation.machine.room"))
         .where
-        .isNotNull("externalExam")
-        .isNotNull("externalExam.started")
-        .isNull("externalExam.finished")
-        .isNotNull("reservation.externalRef")
+        .isNotNull(path[ExamEnrolment]("externalExam"))
+        .isNotNull(path[ExamEnrolment]("externalExam.started"))
+        .isNull(path[ExamEnrolment]("externalExam.finished"))
+        .isNotNull(path[ExamEnrolment]("reservation.externalRef"))
         .list
     }.flatMap(_.traverse_(enrolment =>
       IO.blocking(markExternalEnded(enrolment)).handleErrorWith(e =>

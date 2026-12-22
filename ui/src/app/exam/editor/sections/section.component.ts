@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -122,6 +122,8 @@ export class SectionComponent implements OnInit {
                         sectionQuestions: [],
                         lotteryOn: false,
                     };
+                    // The backend switched the lottery off, keep the form from turning it back on
+                    this.sectionForm.lotteryOn().value.set(false);
                     this.updated.emit(updated);
                     this.toast.info(this.translate.instant('i18n_all_questions_removed'));
                 },
@@ -144,7 +146,13 @@ export class SectionComponent implements OnInit {
             optional: this.sectionForm.optional().value(),
         };
         this.updated.emit(updated);
-        this.updateSection(false);
+        // Put back what was there if the change is refused, e.g. optionality with upcoming reservations
+        this.updateSection(false, () => {
+            this.sectionForm.name().value.set(currentSection.name || '');
+            this.sectionForm.description().value.set(currentSection.description || '');
+            this.sectionForm.optional().value.set(currentSection.optional ?? false);
+            this.updated.emit(currentSection);
+        });
     }
 
     expandSection() {
@@ -165,6 +173,11 @@ export class SectionComponent implements OnInit {
 
     lotteryDisabled() {
         const currentSection = this.section();
+        // Switching off is always possible: question points are locked while the lottery is on, so a
+        // section whose points do not match could not be repaired otherwise
+        if (currentSection.lotteryOn) {
+            return false;
+        }
         return (
             !currentSection.sectionQuestions ||
             currentSection.sectionQuestions.length < 2 ||
@@ -184,28 +197,16 @@ export class SectionComponent implements OnInit {
             this.updated.emit(updated);
             return;
         }
-        if (!this.questionPointsMatch()) {
-            this.toast.error(this.translate.instant('i18n_error_lottery_points_not_match'));
-            this.sectionForm.lotteryOn().value.set(false);
-            const updated = { ...currentSection, lotteryOn: false };
-            this.updated.emit(updated);
-            return;
-        }
         const newLotteryOn = this.sectionForm.lotteryOn().value();
-        const updatedPayload = {
-            ...this.getSectionPayload(),
-            lotteryOn: newLotteryOn,
-            lotteryItemCount: newLotteryOn ? currentSection.lotteryItemCount || 1 : 0,
-        };
+        // The count is kept while the lottery is off, so switching it back on restores the earlier one
+        const lotteryItemCount = this.lotteryCount();
+        this.sectionForm.lotteryItemCount().value.set(lotteryItemCount);
+        const updatedPayload = { ...this.getSectionPayload(), lotteryOn: newLotteryOn };
         this.http
             .put(this.getResource(`/app/exams/${this.examId()}/sections/${currentSection.id}`), updatedPayload)
             .subscribe({
                 next: () => {
-                    const updated = {
-                        ...currentSection,
-                        lotteryOn: newLotteryOn,
-                        lotteryItemCount: newLotteryOn ? currentSection.lotteryItemCount || 1 : 0,
-                    };
+                    const updated = { ...currentSection, lotteryOn: newLotteryOn, lotteryItemCount };
                     this.updated.emit(updated);
                     this.toast.info(this.translate.instant('i18n_section_updated'));
                 },
@@ -241,15 +242,18 @@ export class SectionComponent implements OnInit {
                     from: from,
                     to: to,
                 })
-                .subscribe(() => {
-                    this.toast.info(this.translate.instant('i18n_questions_reordered'));
-                    const reordered = [...currentSection.sectionQuestions];
-                    moveItemInArray(reordered, from, to);
-                    const updated = {
-                        ...currentSection,
-                        sectionQuestions: reordered.map((sq, i) => ({ ...sq, sequenceNumber: i })),
-                    };
-                    this.updated.emit(updated);
+                .subscribe({
+                    next: () => {
+                        this.toast.info(this.translate.instant('i18n_questions_reordered'));
+                        const reordered = [...currentSection.sectionQuestions];
+                        moveItemInArray(reordered, from, to);
+                        const updated = {
+                            ...currentSection,
+                            sectionQuestions: reordered.map((sq, i) => ({ ...sq, sequenceNumber: i })),
+                        };
+                        this.updated.emit(updated);
+                    },
+                    error: (err) => this.toast.error(err),
                 });
         }
     }
@@ -288,10 +292,13 @@ export class SectionComponent implements OnInit {
                         this.sectionForm.lotteryOn().value.set(false);
                         this.sectionForm.lotteryItemCount().value.set(1);
                     } else if (currentSection.lotteryOn) {
+                        // The backend lowers the count to the questions left; the form must follow or the
+                        // next save would raise it again
                         updated = {
                             ...updated,
                             lotteryItemCount: resp.lotteryItemCount,
                         };
+                        this.sectionForm.lotteryItemCount().value.set(resp.lotteryItemCount);
                     }
                     this.updated.emit(updated);
                     this.toast.info(this.translate.instant('i18n_question_removed'));
@@ -311,14 +318,14 @@ export class SectionComponent implements OnInit {
                 question: `<p>**COPY**</p>${sq.question.question}`,
                 attachment: undefined,
             };
-            this.insertExamQuestion(copy, sq.sequenceNumber, () =>
+            this.insertExamQuestion(copy, sq.sequenceNumber + 1, () =>
                 this.toast.info(this.translate.instant('i18n_question_copied')),
             );
             return;
         }
         this.http.post<Question>(`/app/question/${sq.question.id}`, {}).subscribe({
             next: (copy) => {
-                this.insertExamQuestion(copy, sq.sequenceNumber);
+                this.insertExamQuestion(copy, sq.sequenceNumber + 1);
                 this.toast.info(this.translate.instant('i18n_question_copied'));
             },
             error: (err) => this.toast.error(err),
@@ -361,7 +368,7 @@ export class SectionComponent implements OnInit {
         return this.section().sectionQuestions.filter((q) => q.evaluationType === 'Selection').length;
     }
 
-    private updateSection(silent: boolean) {
+    private updateSection(silent: boolean, revert?: () => void) {
         const currentSection = this.section();
         this.http
             .put<ExamSection>(
@@ -374,9 +381,9 @@ export class SectionComponent implements OnInit {
                         this.toast.info(this.translate.instant('i18n_section_updated'));
                     }
                 },
-                error: () => {
-                    const updated = { ...currentSection, optional: !currentSection.optional };
-                    this.updated.emit(updated);
+                error: (err) => {
+                    this.toast.error(err);
+                    revert?.();
                 },
             });
     }
@@ -392,11 +399,17 @@ export class SectionComponent implements OnInit {
             id: currentSection.id,
             name: this.sectionForm.name().value(),
             lotteryOn,
-            lotteryItemCount: lotteryOn ? this.sectionForm.lotteryItemCount().value() : 0,
+            lotteryItemCount: this.lotteryCount(),
             description: this.sectionForm.description().value(),
             expanded: currentSection.expanded,
             optional: this.sectionForm.optional().value(),
         };
+    }
+
+    // Between one and the number of questions in the section
+    private lotteryCount() {
+        const count = this.sectionForm.lotteryItemCount().value() || this.section().lotteryItemCount || 1;
+        return Math.max(1, Math.min(count, this.section().sectionQuestions.length));
     }
 
     private getQuestionScore(question: ExamSectionQuestion) {
@@ -428,11 +441,7 @@ export class SectionComponent implements OnInit {
                                 },
                             };
                         }
-                        const updated = {
-                            ...currentSection,
-                            sectionQuestions: [...currentSection.sectionQuestions, examSectionQuestion],
-                        };
-                        this.updated.emit(updated);
+                        this.updated.emit(this.withInsertedQuestion(currentSection, examSectionQuestion));
                     }
                     return;
                 }
@@ -443,16 +452,19 @@ export class SectionComponent implements OnInit {
                     if (uploadedAttachment) {
                         newSectionQuestion.question.attachment = uploadedAttachment;
                     }
-                    const updated = {
-                        ...currentSection,
-                        sectionQuestions: [...currentSection.sectionQuestions, newSectionQuestion],
-                    };
-                    this.updated.emit(updated);
+                    this.updated.emit(this.withInsertedQuestion(currentSection, newSectionQuestion));
                     onInserted?.();
                 });
             },
             error: (err) => this.toast.error(err),
         });
+    }
+
+    // Mirrors the backend: questions at or after the insert position are shifted down by one
+    private withInsertedQuestion(section: ExamSection, esq: ExamSectionQuestion): ExamSection {
+        const questions = [...section.sectionQuestions].sort((a, b) => a.sequenceNumber - b.sequenceNumber);
+        questions.splice(esq.sequenceNumber ?? questions.length, 0, esq);
+        return { ...section, sectionQuestions: questions.map((sq, i) => ({ ...sq, sequenceNumber: i })) };
     }
 
     private addCollabAttachment(data: ExamSectionQuestion, question: Question, callback: () => void) {

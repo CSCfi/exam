@@ -1,10 +1,10 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
 import { DatePipe, LowerCasePipe, SlicePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NgbPopover } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -64,6 +64,11 @@ export class SpeedReviewComponent {
     readonly examInfo = signal<{ examOwners: User[]; title: string; anonymous: boolean } | undefined>(undefined);
     readonly toggleReviews = signal(false);
     readonly examReviews = signal<Review[]>([]);
+    // Joined here rather than in the template: a @for block leaves the collapsed newline before
+    // each separator in place, which rendered the list as "Jane Doe , John Roe )".
+    readonly ownerNames = computed(() =>
+        (this.examInfo()?.examOwners ?? []).map((o) => `${o.firstName} ${o.lastName}`).join(', '),
+    );
 
     readonly pageSize = 10;
 
@@ -112,7 +117,7 @@ export class SpeedReviewComponent {
                     this.examReviews.set(processedReviews);
                     this.toggleReviews.set(processedReviews.length > 0);
                 },
-                error: (err) => this.toast.error(err.data),
+                error: (err) => this.toast.error(err),
             });
     }
 
@@ -172,12 +177,15 @@ export class SpeedReviewComponent {
             this.translate.instant('i18n_confirm_grade_review'),
         ).subscribe({
             next: () => {
-                forkJoin(reviews.map((r) => this.gradeExam$(r))).subscribe(() => {
-                    this.toast.info(this.translate.instant('i18n_saved'));
-                    const remainingReviews = this.examReviews();
-                    if (remainingReviews.length === 0) {
-                        this.router.navigate(['/staff/exams', this.examId(), '5']);
-                    }
+                forkJoin(reviews.map((r) => this.gradeExam$(r))).subscribe({
+                    next: () => {
+                        this.toast.info(this.translate.instant('i18n_saved'));
+                        const remainingReviews = this.examReviews();
+                        if (remainingReviews.length === 0) {
+                            this.router.navigate(['/staff/exams', this.examId(), '5']);
+                        }
+                    },
+                    error: (err) => this.toast.error(err),
                 });
             },
         });
@@ -223,15 +231,11 @@ export class SpeedReviewComponent {
     }
 
     private resolveGradeScale(exam: Exam): GradeScale {
-        if (exam.gradeScale) {
-            return exam.gradeScale;
-        } else if (exam.parent?.gradeScale) {
-            return exam.parent.gradeScale;
-        } else if (exam?.course?.gradeScale) {
-            return exam.course.gradeScale;
-        } else {
+        const scale = this.CommonExam.resolveGradeScale(exam);
+        if (!scale) {
             throw Error('No GradeScale for Assessment!');
         }
+        return scale;
     }
 
     private initGrades(exam: Exam): SelectableGrade[] {
@@ -240,7 +244,7 @@ export class SpeedReviewComponent {
             .map((grade) => {
                 return {
                     ...grade,
-                    name: this.CommonExam.getExamGradeDisplayName(grade.name),
+                    name: this.CommonExam.getExamGradeDisplayName(grade.name, scale),
                     type: grade.name,
                 };
             })

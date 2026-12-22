@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -33,6 +33,8 @@ class UserController @Inject() (
       case UserError.PermissionNotFound    => NotFound(error.message)
       case UserError.InvalidPermissionType => BadRequest(error.message)
       case UserError.RoleNotFound          => NotFound(error.message)
+      case UserError.RoleNotAllowed        => Forbidden(error.message)
+      case UserError.QuestionNotFound      => NotFound(error.message)
       case UserError.UnsupportedLanguage   => BadRequest(error.message)
 
   def listPermissions: Action[AnyContent] =
@@ -54,16 +56,18 @@ class UserController @Inject() (
       }
 
   def revokeUserPermission: Action[JsValue] =
-    authenticated(parse.json).andThen(authorized(Seq(Role.Name.ADMIN, Role.Name.SUPPORT))) {
-      request =>
-        val body             = request.body
-        val permissionString = (body \ "permission").as[String]
-        val userId           = (body \ "id").as[Long]
+    authenticated(parse.json)
+      .andThen(authorized(Seq(Role.Name.ADMIN, Role.Name.SUPPORT)))
+      .andThen(audited) {
+        request =>
+          val body             = request.body
+          val permissionString = (body \ "permission").as[String]
+          val userId           = (body \ "id").as[Long]
 
-        userService.revokeUserPermission(userId, permissionString) match
-          case Left(error) => toResult(error)
-          case Right(_)    => Ok
-    }
+          userService.revokeUserPermission(userId, permissionString) match
+            case Left(error) => toResult(error)
+            case Right(_)    => Ok
+      }
 
   def listUsers(filter: Option[String]): Action[AnyContent] =
     authenticated.andThen(authorized(Seq(Role.Name.ADMIN, Role.Name.SUPPORT))) { _ =>
@@ -73,17 +77,18 @@ class UserController @Inject() (
 
   def addRole(uid: Long, roleName: String): Action[AnyContent] =
     authenticated.andThen(authorized(Seq(Role.Name.ADMIN, Role.Name.SUPPORT))).andThen(audited) {
-      _ =>
-        userService.addRole(uid, roleName) match
+      request =>
+        userService.addRole(uid, roleName, request.attrs(Auth.ATTR_USER)) match
           case Left(error) => toResult(error)
           case Right(_)    => Ok
     }
 
   def removeRole(uid: Long, roleName: String): Action[AnyContent] =
-    authenticated.andThen(authorized(Seq(Role.Name.ADMIN, Role.Name.SUPPORT))) { _ =>
-      userService.removeRole(uid, roleName) match
-        case Left(error) => toResult(error)
-        case Right(_)    => Ok
+    authenticated.andThen(authorized(Seq(Role.Name.ADMIN, Role.Name.SUPPORT))).andThen(audited) {
+      request =>
+        userService.removeRole(uid, roleName, request.attrs(Auth.ATTR_USER)) match
+          case Left(error) => toResult(error)
+          case Right(_)    => Ok
     }
 
   def listUsersByRole(role: String): Action[AnyContent] =
@@ -97,7 +102,9 @@ class UserController @Inject() (
     authenticated.andThen(authorized(Seq(Role.Name.TEACHER, Role.Name.ADMIN, Role.Name.SUPPORT))) {
       request =>
         val user = request.attrs(Auth.ATTR_USER)
-        Ok(userService.listQuestionOwners(role, criteria, qid, user).asJson)
+        userService.listQuestionOwners(role, criteria, qid, user) match
+          case Left(error)  => toResult(error)
+          case Right(users) => Ok(users.asJson)
     }
 
   def listTeachers(criteria: String): Action[AnyContent] =

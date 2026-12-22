@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+# SPDX-FileCopyrightText: The members of the EXAM Consortium
 #
 # SPDX-License-Identifier: EUPL-1.2
 
@@ -12,7 +12,7 @@ WORKDIR /app
 RUN corepack enable
 
 # Copy frontend dependencies
-COPY package.json pnpm-lock.yaml ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY angular.json .
 COPY tsconfig*.json ./
 

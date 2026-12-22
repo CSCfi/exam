@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -31,8 +31,12 @@ class ExternalExamController @Inject() (
         Results.InternalServerError("Failed to create assessment")
       case Left(ExternalExamError.CouldNotDownloadCollaborativeExam) =>
         Results.InternalServerError("Could not download collaborative exam")
+      case Left(ExternalExamError.FailedToCopyExam) =>
+        Results.InternalServerError("Failed to copy exam")
       case Left(ExternalExamError.FailedToProvideEnrolment) =>
         Results.InternalServerError("Failed to provide enrolment")
+      case Left(ExternalExamError.ExamNotTransferable) =>
+        Results.Conflict(ExternalExamError.ExamNotTransferable.message)
 
   def addExamForAssessment(ref: String): Action[JsValue] =
     audited.andThen(subjectNotPresent).async(parse.json) { request =>

@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -100,7 +100,9 @@ class ExamSectionService @Inject() (
         name.foreach(v => section.name = v)
         section.expanded = expanded
         section.lotteryOn = lotteryOn
-        section.lotteryItemCount = Math.max(1, lotteryItemCount)
+        // A section cannot draw more questions than it has
+        section.lotteryItemCount =
+          Math.max(1, Math.min(lotteryItemCount, section.sectionQuestions.size()))
         description.foreach(v => section.description = v)
         // Disallow changing optionality if future reservations exist
         if section.optional != optional && !examUpdater.isAllowedToUpdate(exam, user) then
@@ -333,11 +335,16 @@ class ExamSectionService @Inject() (
                   )
                 then Left(IncorrectClaimQuestionOptions)
                 else
-                  // Update question: text and tags
+                  // Update question: text, tags and owners
                   question.question = dto.getQuestionTextOrNull
-                  (body \ "question").asOpt[JsValue].foreach(questionNode =>
+                  (body \ "question").asOpt[JsValue].foreach { questionNode =>
                     questionService.processTags(question, user, questionNode)
-                  )
+                    // A question must keep at least one owner, so only a non-empty list replaces them
+                    if (questionNode \ "questionOwners").asOpt[JsArray].exists(_.value.nonEmpty)
+                    then
+                      question.questionOwners.clear()
+                      questionService.processOwners(question, questionNode)
+                  }
                   question.update()
                   updateExamQuestionFromJson(examSectionQuestion, body, dto)
                   examSectionQuestion.update()

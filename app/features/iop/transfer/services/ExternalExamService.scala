@@ -1,15 +1,17 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
 package features.iop.transfer.services
 
+import database.EbeanPaths.path
 import database.{EbeanJsonExtensions, EbeanQueryExtensions}
 import features.examination.services.ExaminationService
 import features.iop.collaboration.services.CollaborativeExamLoaderService
 import io.ebean.DB
 import io.ebean.text.PathProperties
 import models.enrolment.ExamEnrolment
+import models.exam.Exam
 import models.iop.ExternalExam
 import play.api.Logging
 import play.api.libs.json.{JsValue, Json}
@@ -17,12 +19,14 @@ import play.libs.Json as JavaJson
 import security.BlockingIOExecutionContext
 import services.enrolment.NoShowHandler
 import services.exam.ExternalExamHandler
+import services.iop.IopPayloads
 import services.json.JsonDeserializer
 
 import javax.inject.Inject
 import scala.concurrent.Future
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
+import scala.util.control.NonFatal
 
 class ExternalExamService @Inject() (
     externalExamHandler: ExternalExamHandler,
@@ -34,29 +38,7 @@ class ExternalExamService @Inject() (
     with EbeanJsonExtensions
     with Logging:
 
-  private def getPath: PathProperties =
-    val path = """(*,
-                  |course(*, gradeScale(*, grades(*))),
-                  |executionType(*),
-                  |autoEvaluationConfig(*, gradeEvaluations(*, grade(*, gradeScale(*)))),
-                  |examFeedbackConfig(*),
-                  |examLanguages(*),
-                  |attachment(*),
-                  |examOwners(*),
-                  |examInspections(*, user(*)),
-                  |examType(*),
-                  |creditType(*),
-                  |gradeScale(*, grades(*)),
-                  |examSections(*,
-                  |  sectionQuestions(*,
-                  |    question(*, attachment(*), options(*)),
-                  |    options(*, option(*)),
-                  |    essayAnswer(*, attachment(*)),
-                  |    clozeTestAnswer(*)
-                  |  )
-                  |)
-                  |)""".stripMargin
-    PathProperties.parse(path)
+  private def getPath: PathProperties = IopPayloads.enrolmentPath
 
   def addExamForAssessment(ref: String, body: JsValue): Future[Either[ExternalExamError, Unit]] =
     getPrototype(ref) match
@@ -68,32 +50,49 @@ class ExternalExamService @Inject() (
           case None => Future.successful(Left(ExternalExamError.InvalidExternalExamData))
           case Some(ee) =>
             val parent =
-              DB.find(classOf[models.exam.Exam]).where().eq("hash", ee.externalRef).find
+              DB.find(classOf[Exam]).where().eq(
+                path[Exam]("hash"),
+                ee.externalRef
+              ).find
             if parent.isEmpty && Option(enrolment.collaborativeExam).isEmpty then
               Future.successful(Left(ExternalExamError.ParentExamNotFound))
             else
               // The sender retries until it gets a 201, so a failed copy must leave nothing behind
-              val participation = Using.resource(DB.beginTransaction()) { tx =>
-                val ep = externalExamHandler.createCopyForAssessment(enrolment, ee)
-                enrolment.exam = ep.exam
-                enrolment.update()
-                tx.commit()
-                ep
+              val copied = Using.resource(DB.beginTransaction()) { tx =>
+                externalExamHandler.createCopyForAssessment(enrolment, ee).map { ep =>
+                  enrolment.exam = ep.exam
+                  enrolment.update()
+                  tx.commit()
+                  ep
+                }
               }
-              val clone = participation.exam
+              copied match
+                case Left(msg) =>
+                  logger.error(
+                    s"Could not copy exam for assessment of enrolment ${enrolment.id}: $msg"
+                  )
+                  Future.successful(Left(ExternalExamError.FailedToCopyExam))
+                case Right(participation) =>
+                  val clone = participation.exam
+                  externalExamHandler.notifyAndAutoEvaluate(clone)
 
-              Option(enrolment.collaborativeExam) match
-                case Some(_) =>
-                  collaborativeExamLoader
-                    .createAssessment(participation)
-                    .map(success =>
-                      if success then Right(())
-                      else Left(ExternalExamError.FailedToCreateAssessment)
-                    )
-                case None =>
-                  // Fetch external attachments for the local exam
-                  externalAttachmentLoader.fetchExternalAttachmentsAsLocal(clone)
-                  Future.successful(Right(()))
+                  Option(enrolment.collaborativeExam) match
+                    case Some(_) =>
+                      collaborativeExamLoader
+                        .createAssessment(participation)
+                        .map(success =>
+                          if success then Right(())
+                          else Left(ExternalExamError.FailedToCreateAssessment)
+                        )
+                    case None =>
+                      // Fetch external attachments for the local exam, not waiting for them
+                      externalAttachmentLoader
+                        .fetchExternalAttachmentsAsLocal(clone)
+                        .failed
+                        .foreach(e =>
+                          logger.error(s"Could not fetch attachments of exam ${clone.id}", e)
+                        )
+                      Future.successful(Right(()))
 
   def provideEnrolment(ref: String): Future[Either[ExternalExamError, (JsValue, PathProperties)]] =
     getPrototype(ref) match
@@ -102,11 +101,25 @@ class ExternalExamService @Inject() (
         Option(enrolment.collaborativeExam) match
           case Some(collaborativeExam) =>
             collaborativeExamLoader.downloadExam(collaborativeExam).map {
+              case Some(exam) if exam.hasLtiQuestions =>
+                logger.warn(
+                  s"Refusing to provide collaborative exam [id=${collaborativeExam.id}] " +
+                    "for external examination: it contains LTI questions"
+                )
+                Left(ExternalExamError.ExamNotTransferable)
               case Some(exam) =>
-                val pp = getPath
-                Right((exam.asJson(pp), pp))
+                Right((IopPayloads.enrolment(exam), getPath))
               case None => Left(ExternalExamError.CouldNotDownloadCollaborativeExam)
             }
+          case None if enrolment.exam.hasLtiQuestions =>
+            // The LTI tool registration is this installation's config, never exam content, so the
+            // visiting installation would have nothing to launch. Fail here rather than ship a
+            // dangling LTI tool key that surfaces as a blank iframe mid-exam.
+            logger.warn(
+              s"Refusing to provide exam [id=${enrolment.exam.id}] for external examination: " +
+                "it contains LTI questions"
+            )
+            Future.successful(Left(ExternalExamError.ExamNotTransferable))
           case None =>
             val exam = enrolment.exam
             // Never send duplicate option rows to the examination site, the exam is not saved here
@@ -115,7 +128,7 @@ class ExternalExamService @Inject() (
               .foreach(esq => esq.options = esq.distinctOptions)
 
             val examAttachmentFuture = Option(exam.attachment)
-              .map(att => externalAttachmentLoader.createExternalAttachment(att).map(_ => ()))
+              .map(externalAttachmentLoader.createExternalAttachment)
               .toSeq
 
             val questionAttachmentFutures = exam.examSections.asScala
@@ -123,7 +136,7 @@ class ExternalExamService @Inject() (
               .map(_.question)
               .flatMap(q => Option(q.attachment))
               .toSet
-              .map(att => externalAttachmentLoader.createExternalAttachment(att).map(_ => ()))
+              .map(externalAttachmentLoader.createExternalAttachment)
               .toSeq
 
             val allFutures = examAttachmentFuture ++ questionAttachmentFutures
@@ -131,8 +144,13 @@ class ExternalExamService @Inject() (
 
             Future
               .sequence(allFutures)
-              .map(_ => Right((exam.asJson(pp), pp)))
-              .recover { case t: Throwable =>
+              .map(_.collectFirst { case Left(reason) => reason } match
+                case Some(reason) =>
+                  logger.error(s"Could not provide enrolment [id=${enrolment.id}]: $reason")
+                  Left(ExternalExamError.FailedToProvideEnrolment)
+                case None => Right((IopPayloads.enrolment(exam), pp))
+              )
+              .recover { case NonFatal(t) =>
                 logger.error(s"Could not provide enrolment [id=${enrolment.id}]", t)
                 Left(ExternalExamError.FailedToProvideEnrolment)
               }
@@ -150,10 +168,13 @@ class ExternalExamService @Inject() (
   private def getPrototype(ref: String): Option[ExamEnrolment] =
     createQuery
       .where()
-      .eq("reservation.externalRef", ref)
+      .eq(path[ExamEnrolment]("reservation.externalRef"), ref)
       .or()
-      .isNull("exam.parent")
-      .isNotNull("collaborativeExam")
+      .isNull(path[ExamEnrolment]("exam.parent"))
+      .isNotNull(path[ExamEnrolment]("collaborativeExam"))
       .endOr()
-      .orderBy("exam.examSections.id, exam.examSections.sectionQuestions.sequenceNumber")
+      .orderBy()
+      .asc(path[ExamEnrolment]("exam.examSections.id"))
+      .orderBy()
+      .asc(path[ExamEnrolment]("exam.examSections.sectionQuestions.sequenceNumber"))
       .find

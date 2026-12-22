@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -60,9 +60,20 @@ export class DatePickerI18n extends NgbDatepickerI18n {
         { provide: NgbDatepickerI18n, useClass: DatePickerI18n },
     ],
     imports: [FormField, NgbInputDatepicker, TranslateModule],
+    styles: `
+        // Today at the start and Clear at the end of the calendar popup, under a dividing line
+        .date-picker-footer {
+            display: flex;
+            justify-content: space-between;
+            padding: var(--xm-space-2);
+            border-top: var(--bs-border-width) solid color-mix(in srgb, currentColor 25%, transparent);
+        }
+    `,
 })
 export class DatePickerComponent {
     readonly initialDate = input<Date | string | number | null>(null);
+    /** id of the text input, for <label for="…"> */
+    readonly inputId = input<string | undefined>(undefined);
     readonly initiallyEmpty = input(false);
     readonly extra = input(false);
     readonly extraText = input('');
@@ -121,6 +132,10 @@ export class DatePickerComponent {
     dateChange() {
         const now = new Date();
         const currentDate = this.dateForm.date().value();
+        if (currentDate && !this.isWithinRange(currentDate)) {
+            // Typed input bypasses min/max; don't let e.g. year 10000 through
+            return;
+        }
         this.startDate.set(currentDate || new NgbDate(now.getFullYear(), now.getMonth() + 1, now.getDate()));
         this.updated.emit({ date: this.transform(currentDate) });
     }
@@ -137,5 +152,11 @@ export class DatePickerComponent {
 
     extraClicked() {
         this.extraActionHappened.emit({ date: this.transform(this.dateForm.date().value()) });
+    }
+
+    private isWithinRange(date: NgbDate): boolean {
+        const min = NgbDate.from(this.minDateStruct());
+        const max = NgbDate.from(this.maxDateStruct());
+        return (!min || !date.before(min)) && (!max || !date.after(max));
     }
 }

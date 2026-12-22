@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -187,8 +187,8 @@ export interface ExamImpl {
     enrollInstruction: string;
     anonymous: boolean;
     implementation: Implementation;
-    assessmentInfo: string;
-    internalRef: string;
+    assessmentInfo?: string;
+    internalRef?: string;
     objectVersion: number;
     examFeedback: Feedback;
     grade?: SelectableGrade;
@@ -208,7 +208,7 @@ export interface ExamImpl {
     maxScore: number;
     approvedAnswerCount: number;
     rejectedAnswerCount: number;
-    additionalInfo: string;
+    additionalInfo?: string;
     instruction: string;
     autoEvaluationNotified: boolean;
     languageInspection: LanguageInspection;

@@ -1,14 +1,15 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
-import { DatePipe, LowerCasePipe } from '@angular/common';
+import { LowerCasePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, inject, input, linkedSignal, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgbDropdownModule } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ExamEnrolment } from 'src/app/enrolment/enrolment.model';
+import { RoomTimePipe } from 'src/app/reservation/room-time.pipe';
 import { CourseCodeComponent } from 'src/app/shared/miscellaneous/course-code.component';
 import { OrderByPipe } from 'src/app/shared/sorting/order-by.pipe';
 import { TableSortComponent } from 'src/app/shared/sorting/table-sort.component';
@@ -28,12 +29,19 @@ type ReservationDetail = Reservation & { org: { name: string; code: string }; us
         CourseCodeComponent,
         TeacherListComponent,
         LowerCasePipe,
-        DatePipe,
+        RoomTimePipe,
         TranslateModule,
         OrderByPipe,
         NgbDropdownModule,
     ],
-    styles: '.wrap { white-space: wrap !important }',
+    styles: `
+        .wrap {
+            white-space: wrap !important;
+        }
+        .reservation-table {
+            margin-top: var(--xm-space-4);
+        }
+    `,
 })
 export class ReservationDetailsComponent {
     readonly reservations = input<AnyReservation[]>([]);
@@ -41,8 +49,8 @@ export class ReservationDetailsComponent {
     readonly isSupportView = input(false);
 
     readonly predicate = signal('startOrd');
-    // Most recent examinations first: the near end of the range is the one people act on
-    readonly reverse = signal(true);
+    // Earliest first, so the default day view reads as that day's schedule (as in 6.x)
+    readonly reverse = signal(false);
     readonly fixedReservations = linkedSignal<ReservationDetail[]>(() => this.reservations() as ReservationDetail[]);
 
     private readonly http = inject(HttpClient);

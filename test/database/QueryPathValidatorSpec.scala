@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -28,7 +28,7 @@ class QueryPathValidatorSpec extends BaseIntegrationSpec with EbeanQueryExtensio
       "reject an unknown orderBy path" in:
         started()
         val e = intercept[IllegalStateException] {
-          DB.find(classOf[ExamSection]).orderBy("nope desc").findList()
+          DB.find(classOf[ExamSection]).orderBy("nope desc").list
         }
         e.getMessage must include("[nope]")
 

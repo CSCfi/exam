@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -101,7 +101,7 @@ describe('ExaminationEssayQuestionComponent', () => {
             expect(mockExamination.saveTextualAnswer$).toHaveBeenCalledWith(
                 expect.objectContaining({ id: 1 }),
                 'exam-hash',
-                { autosave: true, canFail: true, external: false },
+                { mode: 'auto', external: false },
             );
         });
 

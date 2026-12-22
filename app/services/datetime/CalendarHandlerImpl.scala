@@ -1,9 +1,10 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
 package services.datetime
 
+import database.EbeanPaths.path
 import database.EbeanQueryExtensions
 import features.iop.transfer.services.ExternalReservationHandlerService
 import io.ebean.DB
@@ -70,10 +71,13 @@ class CalendarHandlerImpl @Inject() (
                 val zoneId = TimeUtils.zoneIdOf(room.localTimezone)
                 val reservations = DB
                   .find(classOf[Reservation])
-                  .fetch("enrolment.exam")
+                  .fetch(path[Reservation]("enrolment.exam"))
                   .where()
-                  .eq("user", user)
-                  .gt("startAt", searchDate.minusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant)
+                  .eq(path[Reservation]("user"), user)
+                  .gt(
+                    path[Reservation]("startAt"),
+                    searchDate.minusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant
+                  )
                   .list
 
                 val machines = getEligibleMachines(room, exam)
@@ -81,12 +85,15 @@ class CalendarHandlerImpl @Inject() (
                 val periods = DB
                   .find(classOf[MaintenancePeriod])
                   .where()
-                  .gt("endsAt", searchDate.atStartOfDay(ZoneOffset.UTC).toInstant)
+                  .gt(
+                    path[MaintenancePeriod]("endsAt"),
+                    searchDate.atStartOfDay(ZoneOffset.UTC).toInstant
+                  )
                   .list
                   .map(p => p.startsAt to p.endsAt)
 
                 val endOfSearch =
-                  getEndSearchDate(searchDate, exam.periodEnd.atZone(zoneId).toLocalDate)
+                  getEndSearchDate(searchDate, exam.periodEnd.atZone(zoneId).toLocalDate, zoneId)
 
                 Iterator
                   .iterate(searchDate)(_.plusDays(1))
@@ -105,10 +112,10 @@ class CalendarHandlerImpl @Inject() (
 
     val reservations = DB
       .find(classOf[Reservation])
-      .fetch("enrolment.exam")
+      .fetch(path[Reservation]("enrolment.exam"))
       .where()
-      .eq("user", reservation.user)
-      .ge("startAt", searchDate.atStartOfDay(ZoneOffset.UTC).toInstant)
+      .eq(path[Reservation]("user"), reservation.user)
+      .ge(path[Reservation]("startAt"), searchDate.atStartOfDay(ZoneOffset.UTC).toInstant)
       .list
 
     val machines = getEligibleMachines(reservation.machine.room, reservation.enrolment.exam)
@@ -116,7 +123,7 @@ class CalendarHandlerImpl @Inject() (
     val periods = DB
       .find(classOf[MaintenancePeriod])
       .where()
-      .gt("endsAt", searchDate.atStartOfDay(ZoneOffset.UTC).toInstant)
+      .gt(path[MaintenancePeriod]("endsAt"), searchDate.atStartOfDay(ZoneOffset.UTC).toInstant)
       .list
       .map(p => p.startsAt to p.endsAt)
 
@@ -157,14 +164,14 @@ class CalendarHandlerImpl @Inject() (
   private def getEligibleMachines(room: ExamRoom, exam: Exam): List[ExamMachine] =
     val candidates = DB
       .find(classOf[ExamMachine])
-      .fetch("room")
-      .fetch("room.mailAddress")
+      .fetch(path[ExamMachine]("room"))
+      .fetch(path[ExamMachine]("room.mailAddress"))
       .where()
-      .eq("room.id", room.id)
-      .ne("outOfService", true)
-      .ne("archived", true)
-      .isNotNull("ipAddress")
-      .isNotNull("name")
+      .eq(path[ExamMachine]("room.id"), room.id)
+      .ne(path[ExamMachine]("outOfService"), true)
+      .ne(path[ExamMachine]("archived"), true)
+      .isNotNull(path[ExamMachine]("ipAddress"))
+      .isNotNull(path[ExamMachine]("name"))
       .list
 
     candidates.filter { em =>
@@ -211,8 +218,11 @@ class CalendarHandlerImpl @Inject() (
       allSlots(openingHours, room, date)
         .filter { slot =>
           val beginning = slot.start.atZone(zoneId)
-          val openUntil = getEndOfOpeningHours(beginning, openingHours, zoneId)
-          !beginning.plusMinutes(examDuration.toLong).isAfter(openUntil)
+          getEndOfOpeningHours(beginning, openingHours, zoneId) match
+            case Some(openUntil) => !beginning.plusMinutes(examDuration.toLong).isAfter(openUntil)
+            case None =>
+              logger.warn(s"Slot ${slot.start} of room ${room.id} is outside its opening hours")
+              false
         }
         .map { slot =>
           slot.start to slot.start.atZone(zoneId).plusMinutes(examDuration.toLong).toInstant
@@ -323,9 +333,14 @@ class CalendarHandlerImpl @Inject() (
       .map(_.toInt)
       .getOrElse(0)
 
-  override def getEndSearchDate(searchDate: LocalDate, examEnd: LocalDate): LocalDate =
-    val endOfWeek             = searchDate.`with`(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY))
-    val reservationWindowDate = LocalDate.now().plusDays(getReservationWindowSize)
+  override def getEndSearchDate(
+      searchDate: LocalDate,
+      examEnd: LocalDate,
+      zone: ZoneId
+  ): LocalDate =
+    val endOfWeek = searchDate.`with`(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY))
+    val reservationWindowDate =
+      clock.now().atZone(zone).toLocalDate.plusDays(getReservationWindowSize)
     val endOfSearchDate =
       if examEnd.isBefore(reservationWindowDate) then examEnd else reservationWindowDate
     if endOfWeek.isBefore(endOfSearchDate) then endOfWeek else endOfSearchDate
@@ -344,10 +359,10 @@ class CalendarHandlerImpl @Inject() (
         // user's reservations starting from now
         val reservations = DB
           .find(classOf[Reservation])
-          .fetch("enrolment.exam")
+          .fetch(path[Reservation]("enrolment.exam"))
           .where()
-          .eq("user", user)
-          .gt("startAt", searchInstant)
+          .eq(path[Reservation]("user"), user)
+          .gt(path[Reservation]("startAt"), searchInstant)
           .list
 
         val map: Map[Interval, Option[Int]] = arr.map { slot =>
@@ -363,7 +378,10 @@ class CalendarHandlerImpl @Inject() (
         val periods = DB
           .find(classOf[MaintenancePeriod])
           .where()
-          .ge("endsAt", mondayOfWeek.atStartOfDay(ZoneOffset.UTC).toInstant)
+          .ge(
+            path[MaintenancePeriod]("endsAt"),
+            mondayOfWeek.atStartOfDay(ZoneOffset.UTC).toInstant
+          )
           .list
           .map(p => p.startsAt to p.endsAt)
 
@@ -500,14 +518,14 @@ class CalendarHandlerImpl @Inject() (
 
   override def getEnrolment(examId: Long, user: User): ExamEnrolment =
     DB.find(classOf[ExamEnrolment])
-      .fetch("exam")
+      .fetch(path[ExamEnrolment]("exam"))
       .where()
-      .eq("user", user)
-      .eq("exam.id", examId)
-      .eq("exam.state", ExamState.PUBLISHED)
+      .eq(path[ExamEnrolment]("user"), user)
+      .eq(path[ExamEnrolment]("exam.id"), examId)
+      .eq(path[ExamEnrolment]("exam.state"), ExamState.PUBLISHED)
       .disjunction()
-      .isNull("reservation")
-      .gt("reservation.startAt", clock.now())
+      .isNull(path[ExamEnrolment]("reservation"))
+      .gt(path[ExamEnrolment]("reservation.startAt"), clock.now())
       .endJunction()
       .findOne()
 
@@ -596,10 +614,7 @@ class CalendarHandlerImpl @Inject() (
       instant: ZonedDateTime,
       openingHours: List[DateTimeHandler.OpeningHours],
       zoneId: ZoneId
-  ): ZonedDateTime =
+  ): Option[ZonedDateTime] =
     openingHours
       .find(oh => oh.hours.contains(instant.toInstant))
       .map(oh => oh.hours.end.atZone(zoneId))
-      .getOrElse(throw RuntimeException(
-        "slot not contained within opening hours, recheck logic!"
-      ))

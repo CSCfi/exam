@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -28,11 +28,9 @@ class CourseController @Inject() (
       val user = request.attrs(Auth.ATTR_USER)
       courseService
         .listCourses(filterType, criteria, user)
-        .map { courses =>
-          Ok(courses.asJson)
-        }
-        .recover { case ex: IllegalArgumentException =>
-          BadRequest(ex.getMessage)
+        .map {
+          case Right(courses) => Ok(courses.asJson)
+          case Left(error)    => BadRequest(error)
         }
     }
 

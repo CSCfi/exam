@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -22,5 +22,5 @@ class ReportAPIController @Inject() (
   def getExamEnrolments(start: Option[String], end: Option[String]): Action[AnyContent] =
     Action.andThen(subjectNotPresent) { _ =>
       val (participations, pp) = reportAPIService.getExamEnrolments(start, end)
-      Ok(participations.asJson(pp))
+      Ok.chunked(participations.asJsonArray(pp)).as(JSON)
     }

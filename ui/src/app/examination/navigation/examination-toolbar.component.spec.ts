@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -147,7 +147,7 @@ describe('ExaminationToolbarComponent – turnExam()', () => {
         expect(mockExamination.logout).toHaveBeenCalledWith(
             'i18n_exam_returned',
             'exam-hash',
-            expect.objectContaining({ canFail: false }),
+            expect.objectContaining({ leaveOnError: false }),
         );
     });
 

@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -27,6 +27,7 @@ import javax.inject.Inject
 import scala.concurrent.Future
 import scala.jdk.CollectionConverters.*
 import scala.util.Try
+import scala.util.control.NonFatal
 
 class StudentActionsService @Inject() (
     private val externalCourseHandler: ExternalCourseHandler,
@@ -51,6 +52,8 @@ class StudentActionsService @Inject() (
       .fetch(path[Exam]("grade"))
       .fetch(path[Exam]("creditType"), "id, type, deprecated")
       .fetch(path[Exam]("gradeScale"))
+      .fetch(path[Exam]("parent.gradeScale"))
+      .fetch(path[Exam]("course.gradeScale"))
       .fetch(path[Exam]("executionType"))
       .fetch(path[Exam]("examFeedback"))
       .fetch(path[Exam]("examFeedback.attachment"))
@@ -192,19 +195,21 @@ class StudentActionsService @Inject() (
     (participations.asInstanceOf[Set[Model]] ++ noShows.asInstanceOf[Set[Model]]).toList
 
   def getEnrolment(enrolmentId: Long, user: User): Future[Either[StudentActionsError, JsValue]] =
+    // What the waiting room and the wrong location pages show, as in 6.x: no room passwords and
+    // only the names of the exam's teachers.
     val pp = props[ExamEnrolment](
       """(*,
         |exam(*,
-        |  course(*),
-        |  examOwners(*),
-        |  examInspections(*, user(*))
+        |  course(code, name),
+        |  examOwners(firstName, lastName),
+        |  examInspections(user(firstName, lastName))
         |),
-        |externalExam(*),
-        |collaborativeExam(*),
-        |user(*),
-        |reservation(*,
-        |  machine(*,
-        |    room(*)
+        |collaborativeExam(id),
+        |user(id),
+        |reservation(id, startAt, endAt,
+        |  machine(id, name,
+        |    room(id, name, roomCode, buildingName, localTimezone, roomInstruction, roomInstructionEN,
+        |      roomInstructionSV)
         |  )
         |),
         |examinationEventConfiguration(
@@ -302,7 +307,7 @@ class StudentActionsService @Inject() (
           if codes.isEmpty then Seq.empty[Exam].asJson
           else listExams(filter, codes.toSeq)
         }
-        .recover { case ex: Throwable =>
+        .recover { case NonFatal(ex) =>
           logger.error("Error getting permitted courses", ex)
           Seq.empty[Exam].asJson
         }
@@ -329,9 +334,19 @@ class StudentActionsService @Inject() (
     val query = filter.fold(withCourseFilter) { f =>
       val condition       = s"%$f%"
       val withDisjunction = withCourseFilter.disjunction()
-      val withOwnerSearch = userHandler.applyNameSearch("examOwners", withDisjunction, f)
+      val withOwnerSearch = userHandler.applyNameSearch(
+        path[Exam]("examOwners.firstName"),
+        path[Exam]("examOwners.lastName"),
+        withDisjunction,
+        f
+      )
       val withInspectorSearch =
-        userHandler.applyNameSearch("examInspections.user", withOwnerSearch, f)
+        userHandler.applyNameSearch(
+          path[Exam]("examInspections.user.firstName"),
+          path[Exam]("examInspections.user.lastName"),
+          withOwnerSearch,
+          f
+        )
       withInspectorSearch
         .ilike(path[Exam]("name"), condition)
         .ilike(path[Exam]("course.code"), condition)

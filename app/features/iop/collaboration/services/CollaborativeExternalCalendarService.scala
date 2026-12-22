@@ -1,9 +1,11 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
 package features.iop.collaboration.services
 
+import cats.data.EitherT
+import database.EbeanPaths.path
 import database.EbeanQueryExtensions
 import io.ebean.DB
 import models.enrolment.ExamEnrolment
@@ -42,6 +44,8 @@ class CollaborativeExternalCalendarService @Inject() (
     with Logging
     with JsonBodyWritables:
   implicit private val executionContext: BlockingIOExecutionContext = ec
+
+  private val NotFound = "i18n_error_exam_not_found"
 
   /** Check enrolment validity for external reservation
     *
@@ -85,13 +89,13 @@ class CollaborativeExternalCalendarService @Inject() (
   ): Future[Option[ExamEnrolment]] =
     Future(
       DB.find(classOf[ExamEnrolment])
-        .fetch("reservation")
+        .fetch(path[ExamEnrolment]("reservation"))
         .where()
-        .eq("user.id", userId)
-        .eq("collaborativeExam.id", examId)
+        .eq(path[ExamEnrolment]("user.id"), userId)
+        .eq(path[ExamEnrolment]("collaborativeExam.id"), examId)
         .disjunction()
-        .isNull("reservation")
-        .gt("reservation.startAt", now)
+        .isNull(path[ExamEnrolment]("reservation"))
+        .gt(path[ExamEnrolment]("reservation.startAt"), now)
         .endJunction()
         .find
     )(using ec)
@@ -204,19 +208,11 @@ class CollaborativeExternalCalendarService @Inject() (
     val now = Instant.now()
 
     (for
-      ceOpt <- collaborativeExamService.findById(examId)
-      ce <- ceOpt match
-        case None     => Future.failed(new IllegalArgumentException("i18n_error_exam_not_found"))
-        case Some(ce) => Future.successful(ce)
-      enrolmentOpt <- findEnrolmentForExternalReservation(examId, userId, now)
-      enrolment <- enrolmentOpt match
-        case None    => Future.failed(new IllegalArgumentException("i18n_error_exam_not_found"))
-        case Some(e) => Future.successful(e)
-      examOpt <- examLoader.downloadExam(ce)
-      exam <- examOpt match
-        case None    => Future.failed(new IllegalArgumentException("i18n_error_exam_not_found"))
-        case Some(e) => Future.successful(e)
-    yield (enrolment, exam)).flatMap { (enrolment, exam) =>
+      ce <- EitherT.fromOptionF(collaborativeExamService.findById(examId), NotFound)
+      enrolment <-
+        EitherT.fromOptionF(findEnrolmentForExternalReservation(examId, userId, now), NotFound)
+      exam <- EitherT.fromOptionF(examLoader.downloadExam(ce), NotFound)
+    yield (enrolment, exam)).flatMapF { (enrolment, exam) =>
       val user = enrolment.user
       handleReservationRequest(
         enrolment,
@@ -230,7 +226,7 @@ class CollaborativeExternalCalendarService @Inject() (
         roomRef,
         sectionIds
       )
-    }.recoverWith { case e: IllegalArgumentException => Future.successful(Left(e.getMessage)) }
+    }.value
 
   private def handleSlotsRequest(
       exam: Exam,
@@ -312,21 +308,13 @@ class CollaborativeExternalCalendarService @Inject() (
     val now = Instant.now()
 
     (for
-      ceOpt <- collaborativeExamService.findById(examId)
-      ce <- ceOpt match
-        case None     => Future.failed(new IllegalArgumentException("i18n_error_exam_not_found"))
-        case Some(ce) => Future.successful(ce)
-      enrolmentOpt <- findEnrolmentForExternalReservation(examId, userId, now)
-      _ <- enrolmentOpt match
-        case None => Future.failed(new IllegalArgumentException("i18n_error_enrolment_not_found"))
-        case Some(_) => Future.successful(())
-      examOpt <- examLoader.downloadExam(ce)
-      exam <- examOpt match
-        case None    => Future.failed(new IllegalArgumentException("i18n_error_exam_not_found"))
-        case Some(e) => Future.successful(e)
-    yield exam).flatMap { exam =>
-      handleSlotsRequest(exam, orgRef, roomRef, date, userId)
-    }.recoverWith { case e: IllegalArgumentException => Future.successful(Left(e.getMessage)) }
+      ce <- EitherT.fromOptionF(collaborativeExamService.findById(examId), NotFound)
+      _ <- EitherT.fromOptionF(
+        findEnrolmentForExternalReservation(examId, userId, now),
+        "i18n_error_enrolment_not_found"
+      )
+      exam <- EitherT.fromOptionF(examLoader.downloadExam(ce), NotFound)
+    yield exam).flatMapF(handleSlotsRequest(_, orgRef, roomRef, date, userId)).value
 
   /** Find enrolled exam for a user
     *
@@ -342,11 +330,11 @@ class CollaborativeExternalCalendarService @Inject() (
     Future(
       DB.find(classOf[ExamEnrolment])
         .where()
-        .eq("user", DB.find(classOf[User], userId))
-        .eq("collaborativeExam.id", examId)
+        .eq(path[ExamEnrolment]("user"), DB.find(classOf[User], userId))
+        .eq(path[ExamEnrolment]("collaborativeExam.id"), examId)
         .disjunction()
-        .isNull("reservation")
-        .gt("reservation.startAt", now)
+        .isNull(path[ExamEnrolment]("reservation"))
+        .gt(path[ExamEnrolment]("reservation.startAt"), now)
         .endJunction()
         .find
     )(using ec)

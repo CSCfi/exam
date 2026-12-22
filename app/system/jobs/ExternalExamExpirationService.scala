@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -7,6 +7,7 @@ package system.jobs
 import cats.effect.syntax.all.concurrentParTraverseOps
 import cats.effect.{IO, Resource}
 import cats.syntax.all.*
+import database.EbeanPaths.path
 import database.EbeanQueryExtensions
 import io.ebean.DB
 import models.attachment.Attachment
@@ -22,6 +23,7 @@ import javax.inject.Inject
 import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
 import scala.util.control.Exception.catching
+import scala.util.control.NonFatal
 
 object ExternalExamExpirationService:
   private val MONTHS_UNTIL_EXPIRATION = 4
@@ -64,7 +66,7 @@ class ExternalExamExpirationService @Inject() (
           .flatMap(ea => Option(ea).flatMap(e => Option(e.attachment)))
           .toList
       catch
-        case e: Exception =>
+        case NonFatal(e) =>
           logger.error(s"Failed to deserialize external exam ${ee.id}", e)
           List.empty[Attachment]
 
@@ -101,14 +103,15 @@ class ExternalExamExpirationService @Inject() (
       }
     else IO.unit
 
-  private def runCheck(): IO[Unit] =
+  // Visible for tests
+  def runCheck(): IO[Unit] =
     IO.blocking {
       logger.info("Starting external exam expiration check ->")
       DB
         .find(classOf[ExternalExam])
         .where
-        .isNotNull("sent")
-        .jsonExists("content", "id")
+        .isNotNull(path[ExternalExam]("sent"))
+        .jsonExists(path[ExternalExam]("content"), "id")
         .list
         .filter(ee => Option(ee.sent).nonEmpty)
         .distinct

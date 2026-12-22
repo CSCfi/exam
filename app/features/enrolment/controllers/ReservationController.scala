@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -128,7 +128,7 @@ class ReservationController @Inject() (
           end,
           user
         )
-        Ok(enrolments.asJson)
+        Ok(enrolments.asJsonText).as(JSON)
     }
 
   def listReservations(
@@ -157,5 +157,5 @@ class ReservationController @Inject() (
           externalRef,
           user
         )
-        Ok(reservations.asJson)
+        Ok.chunked(reservations.asJsonArray).as(JSON)
     }

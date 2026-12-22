@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+# SPDX-FileCopyrightText: The members of the EXAM Consortium
 #
 # SPDX-License-Identifier: EUPL-1.2
 
@@ -11,7 +11,8 @@ services:
       POSTGRES_PASSWORD: exam
       POSTGRES_DB: exam
     ports:
-      - "5432:5432"
+      # Override when a local Postgres already uses 5432, e.g. EXAM_DB_PORT=5433
+      - "127.0.0.1:${EXAM_DB_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./docker/init-test-db.sh:/docker-entrypoint-initdb.d/init-test-db.sh
@@ -59,7 +60,7 @@ services:
     container_name: exam-nginx
     ports:
       - "80:80"
-      - "443:443"
+      - "${NGINX_HTTPS_PORT:-443}:443"
     volumes:
       - ./docker/${NGINX_CONFIG:-nginx.conf}:/etc/nginx/conf.d/default.conf:ro
       - ./docker/ssl:/etc/nginx/ssl:ro

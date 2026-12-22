@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -17,4 +17,5 @@ object ExamError:
   case object UnsupportedExecutionType                extends ExamError
   case object NoPermissionToCreateByodExam            extends ExamError
   case class ValidationError(message: String)         extends ExamError
+  case class CopyFailed(message: String)              extends ExamError
   case class UpdateError(result: play.api.mvc.Result) extends ExamError

@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+# SPDX-FileCopyrightText: The members of the EXAM Consortium
 #
 # SPDX-License-Identifier: EUPL-1.2
 
@@ -79,11 +79,53 @@ jobs:
         # with the correct permissions for the upload step.
         run: pipx run reuse spdx -o bill-of-rights.spdx
 
+      - name: Collect dependencies for SBOM
+        # The REUSE file above lists source-file licenses only. This collects what
+        # ships, for a dependency SBOM that vulnerability databases such as OSV can
+        # match against: the backend runtime jars, and the frontend packages from a
+        # separate --prod install (the lockfile would also list build and test tools).
+        run: |
+          mkdir -p sbom-input/lib sbom-input/ui
+          sbt -batch -error "export Runtime/dependencyClasspath" | grep '\.jar' | tail -1 \
+            | tr ':' '\n' | grep '\.jar$' | xargs -I{} cp {} sbom-input/lib/
+          cp package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc sbom-input/ui/
+          pnpm --dir sbom-input/ui install --prod --frozen-lockfile --ignore-scripts
+          rm sbom-input/ui/pnpm-lock.yaml
+          echo "jars: $(ls sbom-input/lib | wc -l), npm: $(ls sbom-input/ui/node_modules/.pnpm | wc -l)"
+
+      - name: Generate dependency SBOM (CycloneDX)
+        uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+        env:
+          # Directory scans read lockfiles only by default; catalog node_modules too
+          SYFT_SELECT_CATALOGERS: "+javascript-package-cataloger"
+        with:
+          path: sbom-input
+          format: cyclonedx-json
+          output-file: exam-sbom.cdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: Check SBOM against OSV
+        # Report only, never fails the build: findings go to the run's summary page,
+        # plus a warning annotation. Locally: scripts/internal/sbom-osv.sh <branch>
+        continue-on-error: true
+        run: |
+          curl -fsSLo /tmp/osv-scanner https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64
+          echo "fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8  /tmp/osv-scanner" | sha256sum -c -
+          chmod +x /tmp/osv-scanner
+          rc=0
+          /tmp/osv-scanner scan source -L exam-sbom.cdx.json --format markdown --output-file osv-report.md > /dev/null 2>&1 || rc=$?
+          echo "## Known vulnerabilities in the dependency SBOM" >> "$GITHUB_STEP_SUMMARY"
+          if [ -s osv-report.md ]; then cat osv-report.md >> "$GITHUB_STEP_SUMMARY"; else echo "OSV scan failed (exit $rc)" >> "$GITHUB_STEP_SUMMARY"; fi
+          if [ "$rc" = 1 ]; then echo "::warning title=OSV::$(grep -m1 '^Total' osv-report.md) See the run summary."; fi
+
       - name: Upload SBOM as CI Artifact
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: bill-of-rights
-          path: bill-of-rights.spdx
+          path: |
+            bill-of-rights.spdx
+            exam-sbom.cdx.json
           retention-days: 7
 
   release:
@@ -108,7 +150,7 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --verify-tag --title "$TAG" --notes ""
-          gh release upload "$TAG" bill-of-rights.spdx --clobber
+          gh release upload "$TAG" bill-of-rights.spdx exam-sbom.cdx.json --clobber
 
   dependency-submission:
     # Sends the sbt dependency tree to GitHub's dependency graph for Dependabot alerts.
@@ -145,6 +187,10 @@ jobs:
     runs-on: ubuntu-latest
     needs: build
     timeout-minutes: 20
+    env:
+      # The tests use only port 80, and 443 is sometimes taken on the runner. 0 = any free port.
+      # Set for the whole job so that every compose command sees the same configuration.
+      NGINX_HTTPS_PORT: 0
 
     steps:
       - name: Checkout

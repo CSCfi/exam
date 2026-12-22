@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -6,6 +6,7 @@ package system.jobs
 
 import cats.effect.{IO, Resource}
 import cats.syntax.all.*
+import database.EbeanPaths.path
 import database.EbeanQueryExtensions
 import io.ebean.DB
 import models.assessment.AutoEvaluationReleaseType
@@ -19,7 +20,7 @@ import java.time.ZoneOffset
 import javax.inject.Inject
 import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
-import scala.util.control.Exception.catching
+import scala.util.control.Exception.nonFatalCatch
 
 class AutoEvaluationNotifierService @Inject() (
     private val composer: EmailComposer
@@ -54,7 +55,7 @@ class AutoEvaluationNotifierService @Inject() (
 
   private def notifyStudent(exam: Exam): Unit =
     val student = exam.creator
-    catching(classOf[RuntimeException]).either(
+    nonFatalCatch.either(
       composer.composeInspectionReady(student, None, exam)
     ) match
       case Left(e) => logger.error(s"Sending mail to ${student.email} failed", e)
@@ -63,22 +64,23 @@ class AutoEvaluationNotifierService @Inject() (
         exam.autoEvaluationNotified = Instant.now()
         exam.update()
 
-  private def runCheck(): IO[Unit] =
+  // Visible for tests
+  def runCheck(): IO[Unit] =
     IO.blocking {
       logger.info("Auto evaluation notification check started ->")
       DB.find(classOf[Exam])
-        .fetch("autoEvaluationConfig")
+        .fetch(path[Exam]("autoEvaluationConfig"))
         .where
         // The release types this job handles. IMMEDIATE is notified at grading and NEVER not at
         // all; left in, they would be loaded again on every run for as long as they stay GRADED
-        .in("autoEvaluationConfig.releaseType", ScheduledReleaseTypes.asJava)
-        .eq("state", ExamState.GRADED)
-        .isNotNull("gradedTime")
-        .isNotNull("autoEvaluationConfig")
-        .isNotNull("grade")
-        .isNotNull("creditType")
-        .isNotNull("answerLanguage")
-        .isNull("autoEvaluationNotified")
+        .in(path[Exam]("autoEvaluationConfig.releaseType"), ScheduledReleaseTypes.asJava)
+        .eq(path[Exam]("state"), ExamState.GRADED)
+        .isNotNull(path[Exam]("gradedTime"))
+        .isNotNull(path[Exam]("autoEvaluationConfig"))
+        .isNotNull(path[Exam]("grade"))
+        .isNotNull(path[Exam]("creditType"))
+        .isNotNull(path[Exam]("answerLanguage"))
+        .isNull(path[Exam]("autoEvaluationNotified"))
         .list
         .filter(isPastReleaseDate)
         .foreach(notifyStudent)

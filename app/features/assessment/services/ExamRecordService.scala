@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -14,6 +14,7 @@ import models.exam.ExamState
 import models.exam.GradeType
 import models.user.{PermissionType, Role, User}
 import play.api.Logging
+import services.config.ConfigReader
 import services.csv.CsvBuilder
 import services.excel.ExcelBuilder
 import services.file.FileHandler
@@ -21,7 +22,6 @@ import services.mail.EmailComposer
 
 import java.io.OutputStream
 import java.time.Instant
-import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 import scala.concurrent.duration.*
@@ -32,7 +32,8 @@ class ExamRecordService @Inject() (
     private val emailComposer: EmailComposer,
     private val csvBuilder: CsvBuilder,
     private val excelBuilder: ExcelBuilder,
-    private val fileHandler: FileHandler
+    private val fileHandler: FileHandler,
+    private val configReader: ConfigReader
 ) extends EbeanQueryExtensions
     with EbeanJsonExtensions
     with Logging:
@@ -130,8 +131,8 @@ class ExamRecordService @Inject() (
   ): Option[ExamRecordError] =
     if !isAllowedToRegister(exam, user) then Some(ExamRecordError.AccessForbidden)
     else
-      // Side effect: Set graded-by-user if auto-graded
-      if Option(exam.gradedByUser).isEmpty && Option(exam.autoEvaluationConfig).isEmpty then
+      // Side effect: auto-grading leaves graded-by-user empty, whoever locks the grade gets it
+      if Option(exam.gradedByUser).isEmpty && Option(exam.autoEvaluationConfig).nonEmpty then
         exam.gradedByUser = user
 
       val missingRequiredFields =
@@ -192,9 +193,11 @@ class ExamRecordService @Inject() (
     score.lecturerEmployeeNumber = record.teacher.employeeNumber
     score.lecturerFirstName = record.teacher.firstName
     score.lecturerLastName = record.teacher.lastName
-    val dtf = DateTimeFormatter.ofPattern("yyyy-MM-dd")
-    score.registrationDate = dtf.format(Instant.now().atZone(ZoneOffset.UTC).toLocalDate)
-    score.examDate = dtf.format(examDate.atZone(ZoneOffset.UTC).toLocalDate)
+    // Dates as on the organisation's calendar, not UTC: an exam ending after midnight is on the next day
+    val dtf  = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+    val zone = configReader.getDefaultTimeZone
+    score.registrationDate = dtf.format(Instant.now().atZone(zone).toLocalDate)
+    score.examDate = dtf.format(examDate.atZone(zone).toLocalDate)
     score.courseImplementation = exam.course.courseImplementation
     score.courseUnitCode = exam.course.code
     score.courseUnitLevel = exam.course.level

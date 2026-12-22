@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -15,6 +15,7 @@ import io.ebean.DB
 import jakarta.servlet.http.{HttpServlet, HttpServletRequest, HttpServletResponse}
 import models.admin.GeneralSettings
 import models.assessment.{AutoEvaluationConfig, AutoEvaluationReleaseType, GradeEvaluation}
+import models.calendar.DefaultWorkingHours
 import models.enrolment.{ExamEnrolment, ExternalReservation, Reservation}
 import models.exam.{Exam, ExamState}
 import models.facility.ExamRoom
@@ -29,7 +30,6 @@ import org.scalatest.{BeforeAndAfterAll, BeforeAndAfterEach}
 import play.api.Application
 import play.api.http.Status
 import play.api.inject.bind
-import play.api.inject.guice.GuiceApplicationBuilder
 import play.api.libs.json.{JsArray, Json}
 import play.api.test.Helpers.*
 import services.datetime.TimeUtils
@@ -58,6 +58,8 @@ class ExternalCalendarInterfaceSpec
   private var server: Option[Server] = None
 
   // GreenMail setup for email testing
+  override protected def sendsMail: Boolean = true
+
   private lazy val greenMail = new GreenMail(ServerSetupTest.SMTP)
     .withConfiguration(new GreenMailConfiguration().withDisabledAuthentication())
 
@@ -117,6 +119,23 @@ class ExternalCalendarInterfaceSpec
     override def doDelete(request: HttpServletRequest, response: HttpServletResponse): Unit =
       RemoteServerHelper.writeEmptyJsonResponse(response)
 
+  // Mail text with the transfer encoding undone, so that phrases are not split by soft line breaks
+  private def decodedBody(part: jakarta.mail.Part): String = part.getContent match
+    case mp: jakarta.mail.Multipart =>
+      (0 until mp.getCount).map(i => decodedBody(mp.getBodyPart(i))).mkString
+    case other => other.toString
+
+  // This installation's organisation as XM knows it; switched off to test the fallback wording
+  @volatile private var organisationKnown = true
+  class OrganisationServlet extends HttpServlet:
+    override def doGet(request: HttpServletRequest, response: HttpServletResponse): Unit =
+      if organisationKnown then
+        val org = Json.obj("_id" -> "test-org", "name" -> "Test University")
+        response.setContentType("application/json")
+        response.setStatus(HttpServletResponse.SC_OK)
+        response.getWriter.write(Json.stringify(org))
+      else response.setStatus(HttpServletResponse.SC_NOT_FOUND)
+
   class EnrolmentServlet extends HttpServlet:
     override def doGet(request: HttpServletRequest, response: HttpServletResponse): Unit =
       response.setContentType("application/json")
@@ -131,13 +150,14 @@ class ExternalCalendarInterfaceSpec
         fis.close()
       catch case _: IOException => response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR)
 
-  // Anchored to today at 10:00 — consistent with LocalDate.now() in URLs in test setup,
+  // Anchored to today at 10:00 — consistent with LocalDate.now(ZoneOffset.UTC) in URLs in test setup,
   // keeping the time-of-day safely within working hours and well before midnight
-  val fixedNow: Instant = LocalDate.now().atTime(10, 0).atZone(ZoneOffset.UTC).toInstant
+  val fixedNow: Instant =
+    LocalDate.now(ZoneOffset.UTC).atTime(10, 0).atZone(ZoneOffset.UTC).toInstant
 
   override def fakeApplication(): Application =
     val config = Map("exam.integration.enrolmentPermissionCheck.active" -> java.lang.Boolean.FALSE)
-    new GuiceApplicationBuilder()
+    appBuilder
       .configure(config)
       .overrides(bind[AppClock].toInstance(FixedAppClock(fixedNow)))
       .build()
@@ -155,6 +175,7 @@ class ExternalCalendarInterfaceSpec
         s"$baseUrl/reservations/$RESERVATION_REF",
         s"$baseUrl2/reservations/$RESERVATION_REF/force"
       ),
+      ServletDef.FromInstance(new OrganisationServlet()) -> List("/api/organisations/test-org"),
       ServletDef.FromInstance(new EnrolmentServlet())  -> List(s"/api/enrolments/$RESERVATION_REF"),
       ServletDef.FromInstance(new AttachmentServlet()) -> List("/api/attachments/*")
     )
@@ -264,7 +285,7 @@ class ExternalCalendarInterfaceSpec
         val (exam, user, room, enrolment) = setupTestData(Some(studentUser))
         val (_, session)                  = runIO(loginAsStudent())
         val url =
-          s"/app/iop/calendar/${exam.id}/${room.externalRef}?&org=$ORG_REF&date=${LocalDate.now().toString}"
+          s"/app/iop/calendar/${exam.id}/${room.externalRef}?&org=$ORG_REF&date=${LocalDate.now(ZoneOffset.UTC).toString}"
         val result = runIO(get(url, session = session))
         statusOf(result) must be(Status.OK)
         val node = contentAsJsonOf(result)
@@ -297,7 +318,7 @@ class ExternalCalendarInterfaceSpec
 
         val (_, session) = runIO(loginAsStudent())
         val url =
-          s"/app/iop/calendar/${exam.id}/${room.externalRef}?&org=$ORG_REF&date=${LocalDate.now().toString}"
+          s"/app/iop/calendar/${exam.id}/${room.externalRef}?&org=$ORG_REF&date=${LocalDate.now(ZoneOffset.UTC).toString}"
         val result = runIO(get(url, session = session))
         statusOf(result) must be(Status.OK)
         val node = contentAsJsonOf(result)
@@ -314,7 +335,7 @@ class ExternalCalendarInterfaceSpec
         val (_, _, room, _) = setupTestData()
         val machineCount    = room.examMachines.asScala.count(!_.outOfService)
         val url =
-          s"/integration/iop/slots?roomId=${room.externalRef}&date=${LocalDate.now()}" +
+          s"/integration/iop/slots?roomId=${room.externalRef}&date=${LocalDate.now(ZoneOffset.UTC)}" +
             s"&start=${DateTimeFormatter.ISO_INSTANT.format(Instant.now().minus(Duration.ofDays(7)))}" +
             s"&end=${DateTimeFormatter.ISO_INSTANT.format(Instant.now().plus(Duration.ofDays(7)))}" +
             "&duration=180"
@@ -327,6 +348,35 @@ class ExternalCalendarInterfaceSpec
           (slot \ "availableMachines").as[Int] must be(machineCount)
           (slot \ "ownReservation").as[Boolean] must be(false)
           (slot \ "conflictingExam").asOpt[String] must be(None)
+        }
+
+      "not count machines without an IP address" in:
+        val (_, _, room, _) = setupTestData()
+        val bookable =
+          room.examMachines.asScala.filter(m => !m.outOfService && m.ipAddress != null).toList
+        bookable.size must be > 1
+        val noIp = bookable.last
+        noIp.ipAddress = null
+        noIp.update()
+        DayOfWeek.values.foreach { day =>
+          val dwh = new DefaultWorkingHours()
+          dwh.weekday = day.toString
+          dwh.room = room
+          dwh.startTime = LocalTime.MIDNIGHT
+          dwh.endTime = LocalTime.of(20, 59, 59, 999_000_000)
+          dwh.save()
+        }
+        val url =
+          s"/integration/iop/slots?roomId=${room.externalRef}&date=${LocalDate.now(ZoneOffset.UTC)}" +
+            s"&start=${DateTimeFormatter.ISO_INSTANT.format(Instant.now().minus(Duration.ofDays(7)))}" +
+            s"&end=${DateTimeFormatter.ISO_INSTANT.format(Instant.now().plus(Duration.ofDays(7)))}" +
+            "&duration=180"
+        val slotsResult = runIO(get(url))
+        statusOf(slotsResult).must(be(Status.OK))
+        val slots = contentAsJsonOf(slotsResult).as[JsArray].value
+        slots must not be empty
+        slots.foreach { slot =>
+          (slot \ "availableMachines").as[Int] must be(bookable.size - 1)
         }
 
       "exclude day before exam start after DST change" in:
@@ -502,6 +552,8 @@ class ExternalCalendarInterfaceSpec
         mailBody must include("Tenttiakvaario")
         mailBody must not include "uni.org"
         mailBody must not include ",,"
+        // Instead the organisation that cancelled is named
+        decodedBody(mails(0)) must include("cancelled by Test University")
 
       "fall back to externalUserRef as email recipient when externalUserEmail is not set" in:
         val (_, _, room, _) = setupTestData()
@@ -589,6 +641,39 @@ class ExternalCalendarInterfaceSpec
         mails must have size 1
         mails(0).getAllRecipients()(0).toString must be("external@test.org")
         GreenMailUtil.getBody(mails(0)) must not include "http"
+        decodedBody(mails(0)) must include("cancelled by Test University")
+
+      "fall back to a generic canceller when the organisation name is unavailable" in:
+        val (_, _, room, _) = setupTestData()
+
+        val reservation = new Reservation()
+        reservation.externalRef = RESERVATION_REF
+        reservation.externalOrgRef = ORG_REF
+        reservation.externalUserRef = "eppn@test.org"
+        reservation.externalUserEmail = "external@test.org"
+        reservation.startAt = fixedNow.plus(Duration.ofHours(2))
+        reservation.endAt = fixedNow.plus(Duration.ofHours(3))
+        reservation.machine = room.examMachines.get(0)
+        reservation.save()
+
+        organisationKnown = false
+        try
+          val (_, session) = runIO(loginAsAdmin())
+          val result = runIO(
+            makeRequest(
+              DELETE,
+              s"/app/reservations/${reservation.id}?msg=cancellation+notice",
+              session = session
+            )
+          )
+          statusOf(result) must be(Status.OK)
+        finally organisationKnown = true
+
+        DB.find(classOf[Reservation]).where().eq("externalRef", RESERVATION_REF).find must be(empty)
+        greenMail.waitForIncomingEmail(MAIL_TIMEOUT, 1) must be(true)
+        val mails = greenMail.getReceivedMessages
+        mails must have size 1
+        decodedBody(mails(0)) must include("cancelled by the hosting organisation")
 
       "remove reservation of a visitor that has already logged in" in:
         val (_, _, room, _) = setupTestData()
@@ -832,6 +917,49 @@ class ExternalCalendarInterfaceSpec
         val mailBody = GreenMailUtil.getBody(mails(0))
         mailBody must include("You have booked an exam time")
         mailBody must include("Room 1")
+
+      "refuse an exam with LTI questions" in:
+        ensureTestDataLoaded()
+        val studentUser = DB.find(classOf[User]).where().eq("eppn", "student@funet.fi").find match
+          case Some(u) => u
+          case None    => fail("Student user not found")
+        val (exam, _, _, _) = setupTestData(Some(studentUser))
+
+        // An LTI question can only be launched by the installation registered with the tool, so
+        // the student must be told before travelling rather than on exam day.
+        val question = exam.examSections.asScala
+          .flatMap(_.sectionQuestions.asScala)
+          .map(_.question)
+          .headOption
+          .getOrElse(fail("No question found on test exam"))
+        question.`type` = QuestionType.LtiQuestion
+        question.ltiTool = "moodle"
+        question.update()
+
+        val (_, session) = runIO(loginAsStudent())
+        val requestData = Json.obj(
+          "start"  -> DateTimeFormatter.ISO_INSTANT.format(fixedNow.plus(Duration.ofHours(1))),
+          "end"    -> DateTimeFormatter.ISO_INSTANT.format(fixedNow.plus(Duration.ofHours(2))),
+          "examId" -> exam.id.longValue,
+          "orgId"  -> ORG_REF,
+          "roomId" -> ROOM_REF,
+          "requestingOrg" -> "foobar"
+        )
+
+        val result = runIO(makeRequest(
+          POST,
+          "/app/iop/reservations/external",
+          Some(requestData),
+          session = session
+        ))
+
+        statusOf(result) must be(Status.FORBIDDEN)
+        contentAsStringOf(result) must be("i18n_error_exam_not_available_externally")
+
+        // Nothing may have been reserved remotely
+        DB.find(classOf[Reservation]).where().eq("externalRef", RESERVATION_REF).findOne() must be(
+          null
+        )
 
       "prevent re-enrollment before assessment returned" in:
         ensureTestDataLoaded()

@@ -1,10 +1,12 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
 package services.exam
 
+import cats.syntax.all.*
 import com.google.inject.ImplementedBy
+import database.EbeanPaths.path
 import features.exam.copy.ExamCopyContext
 import features.iop.collaboration.services.CollaborativeExamLoaderService
 import features.iop.transfer.services.ExternalAttachmentLoaderService
@@ -37,15 +39,24 @@ import javax.inject.Inject
 import scala.concurrent.Future
 import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
-import scala.util.{Random, Try}
+import scala.util.{Random, Try, Using}
 
 @ImplementedBy(classOf[ExternalExamHandlerImpl])
 trait ExternalExamHandler:
   def requestEnrolment(user: User, reservation: Reservation): Future[Option[ExamEnrolment]]
+
+  /** Left if the exam cannot be copied, see Exam.createCopy. Call inside a transaction, and
+    * notifyAndAutoEvaluate once it has been committed.
+    */
   def createCopyForAssessment(
       enrolment: ExamEnrolment,
       externalExam: ExternalExam
-  ): ExamParticipation
+  ): Either[String, ExamParticipation]
+
+  /** Emails the teachers of a returned private exam and auto-evaluates it. Both schedule emails, so
+    * this must not run before the copy is committed.
+    */
+  def notifyAndAutoEvaluate(exam: Exam): Unit
 
 class ExternalExamHandlerImpl @Inject() (
     wsClient: WSClient,
@@ -125,22 +136,8 @@ class ExternalExamHandlerImpl @Inject() (
             val txt = EbeanMapper.create().writeValueAsString(document)
             EJson.parseObject(txt)
 
-          val ee = new ExternalExam()
-          ee.externalRef = externalRef
-          ee.hash = ref
-          ee.content = content
-          ee.creator = user
-          ee.created = Instant.now()
-          ee.save()
-
-          val enrolment = new ExamEnrolment()
-          enrolment.externalExam = ee
-          enrolment.reservation = reservation
-          enrolment.user = user
-          enrolment.setRandomDelay()
-          enrolment.save()
-          enrolment
-        }.fold(
+          saveEnrolment(user, reservation, externalRef, ref, content)
+        }.flatten.fold(
           e => {
             logger.error("Failed to create enrolment", e)
             None
@@ -149,14 +146,73 @@ class ExternalExamHandlerImpl @Inject() (
         )
     }
 
+  /** Two logins at the same time (two windows, a restored browser session) both get here, so the
+    * reservation is locked and checked again before saving. Without that both saved an enrolment,
+    * and the second one broke the student's logins and exam for the rest of the reservation.
+    */
+  private def saveEnrolment(
+      user: User,
+      reservation: Reservation,
+      externalRef: String,
+      ref: String,
+      content: java.util.Map[String, Object]
+  ): Try[ExamEnrolment] = Try {
+    Using.resource(DB.beginTransaction()) { tx =>
+      // Plain SQL: loading a Reservation joins its enrolments, and Postgres refuses FOR UPDATE there
+      DB.sqlQuery("SELECT id FROM reservation WHERE id = :id FOR UPDATE")
+        .setParameter("id", reservation.id)
+        .findOne()
+      val existing = DB
+        .find(classOf[ExamEnrolment])
+        .where()
+        .eq(path[ExamEnrolment]("reservation.id"), reservation.id)
+        .setMaxRows(1)
+        .findList()
+        .asScala
+        .headOption
+      val enrolment = existing.getOrElse {
+        val ee = new ExternalExam()
+        ee.externalRef = externalRef
+        ee.hash = ref
+        ee.content = content
+        ee.creator = user
+        ee.created = Instant.now()
+        ee.save()
+
+        val created = new ExamEnrolment()
+        created.externalExam = ee
+        created.reservation = reservation
+        created.user = user
+        created.setRandomDelay()
+        created.save()
+        created
+      }
+      tx.commit()
+      enrolment
+    }
+  }
+
+  override def notifyAndAutoEvaluate(exam: Exam): Unit =
+    if exam.state == ExamState.REVIEW then
+      if exam.isPrivate then notifyTeachers(exam)
+      autoEvaluationHandler.autoEvaluate(exam).left.foreach(msg =>
+        logger.warn(s"Exam ${exam.id} not auto-evaluated: $msg")
+      )
+
   override def createCopyForAssessment(
       enrolment: ExamEnrolment,
       externalExam: ExternalExam
-  ): ExamParticipation =
-    val parent = DB.find(classOf[Exam]).where().eq("hash", externalExam.externalRef).findOne()
-    val src    = externalExam.deserialize
-    val clone  = createCopy(src, parent, enrolment.user)
+  ): Either[String, ExamParticipation] =
+    val parent =
+      DB.find(classOf[Exam]).where().eq(path[Exam]("hash"), externalExam.externalRef).findOne()
+    val src = externalExam.deserialize
+    createCopy(src, parent, enrolment.user).map(createParticipation(enrolment, externalExam, _))
 
+  private def createParticipation(
+      enrolment: ExamEnrolment,
+      externalExam: ExternalExam,
+      clone: Exam
+  ): ExamParticipation =
     val ep = new ExamParticipation()
     ep.exam = clone
     ep.collaborativeExam = enrolment.collaborativeExam
@@ -172,13 +228,11 @@ class ExternalExamHandlerImpl @Inject() (
       val deadlineDays = settings.value.toInt
       val deadline     = externalExam.finished.plus(Duration.ofDays(deadlineDays))
       ep.deadline = deadline
-      if clone.isPrivate then notifyTeachers(clone)
-      autoEvaluationHandler.autoEvaluate(clone)
 
     ep.save()
     ep
 
-  private def createCopy(src: Exam, parent: Exam, user: User): Exam =
+  private def createCopy(src: Exam, parent: Exam, user: User): Either[String, Exam] =
     val clone = src.scalarCopy()
     clone.parent = parent
     if Option(src.attachment).isDefined then
@@ -219,22 +273,26 @@ class ExternalExamHandlerImpl @Inject() (
           .forCopyWithAnswers(Some(user))
           .withLocalQuestionIds(getLocalQuestionIds(sections.asScala.toSet))
           .build()
-    sections.asScala.foreach { es =>
-      val esCopy = es.copy(clone, context)
-      esCopy.setCreatorWithDate(user)
-      esCopy.setModifierWithDate(user)
-      esCopy.save()
-      esCopy.sectionQuestions.asScala.foreach { esq =>
-        val questionCopy = esq.question
-        questionCopy.setCreatorWithDate(user)
-        questionCopy.setModifierWithDate(user)
-        questionCopy.update()
-        esq.save()
+    sections.asScala.toList
+      .traverse_ { es =>
+        es.copy(clone, context).map { esCopy =>
+          esCopy.setCreatorWithDate(user)
+          esCopy.setModifierWithDate(user)
+          esCopy.save()
+          esCopy.sectionQuestions.asScala.foreach { esq =>
+            val questionCopy = esq.question
+            questionCopy.setCreatorWithDate(user)
+            questionCopy.setModifierWithDate(user)
+            questionCopy.update()
+            esq.save()
+          }
+          clone.examSections.add(esCopy)
+        }
       }
-      clone.examSections.add(esCopy)
-    }
-    clone.save()
-    clone
+      .map { _ =>
+        clone.save()
+        clone
+      }
 
   private def getLocalQuestionIds(sections: Set[ExamSection]): Set[Long] =
     val ids = sections.flatMap(_.sectionQuestions.asScala).map(_.question.id)

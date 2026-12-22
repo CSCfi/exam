@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -8,7 +8,7 @@ import noRelativeImportPaths from "eslint-plugin-no-relative-import-paths";
 import { defineConfig, globalIgnores } from "eslint/config";
 import tseslint from "typescript-eslint";
 
-export default defineConfig([globalIgnores(["projects/**/*", "ui/src/assets/components/**/*"]), {
+export default defineConfig([globalIgnores(["projects/**/*", "ui/src/assets/components/**/*", "scripts/e2e/**/*"]), {
     files: ["**/*.ts"],
 
     extends: [

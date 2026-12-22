@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -24,6 +24,7 @@ import { TableSortComponent } from 'src/app/shared/sorting/table-sort.component'
 @Component({
     selector: 'xm-rl-in-progress',
     templateUrl: './in-progress.component.html',
+    styleUrl: '../review-list.component.scss',
     imports: [
         NgbPopover,
         RouterLink,

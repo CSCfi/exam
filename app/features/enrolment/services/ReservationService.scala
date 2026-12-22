@@ -1,20 +1,24 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
 package features.enrolment.services
 
+import cats.data.EitherT
 import database.EbeanPaths.{path, props}
 import database.{EbeanJsonExtensions, EbeanQueryExtensions}
+import features.enrolment.services.ReservationError.*
 import features.iop.collaboration.services.CollaborativeExamLoaderService
 import features.iop.transfer.services.ExternalReservationHandlerService
 import io.ebean.text.PathProperties
-import io.ebean.{DB, FetchConfig}
+import io.ebean.{DB, ExpressionList, FetchConfig}
 import models.enrolment.{ExamEnrolment, ExamParticipation, Reservation}
 import models.exam.Exam
 import models.exam.ExamState
 import models.facility.{ExamMachine, ExamRoom}
 import models.user.{Role, User}
+import org.apache.pekko.NotUsed
+import org.apache.pekko.stream.scaladsl.Source
 import play.api.Logging
 import play.api.libs.json.{JsArray, Json}
 import security.BlockingIOExecutionContext
@@ -29,6 +33,12 @@ import java.util.Date
 import javax.inject.Inject
 import scala.concurrent.Future
 import scala.jdk.CollectionConverters.*
+import scala.util.control.NonFatal
+
+object ReservationService:
+  private val PageSize = 1000
+  // States of the reservation search that are not exam states
+  private val SpecialStates = Set("NO_SHOW", "EXTERNAL_UNFINISHED", "EXTERNAL_FINISHED")
 
 class ReservationService @Inject() (
     private val emailComposer: EmailComposer,
@@ -42,6 +52,7 @@ class ReservationService @Inject() (
 ) extends EbeanQueryExtensions
     with EbeanJsonExtensions
     with Logging:
+  import ReservationService.{PageSize, SpecialStates}
 
   def getExams(filter: Option[String], user: User): List[Exam] =
     val pp = props[Exam]("(id, name)")
@@ -92,14 +103,24 @@ class ReservationService @Inject() (
     val baseQuery = DB.find(classOf[User]).where().eq(path[User]("roles.name"), "STUDENT")
     val el = filter.fold(baseQuery) { f =>
       val withOr = baseQuery.or().ilike(path[User]("userIdentifier"), s"%$f%")
-      userHandler.applyNameSearch(null, withOr, f).endOr()
+      userHandler.applyNameSearch(
+        path[User]("firstName"),
+        path[User]("lastName"),
+        withOr,
+        f
+      ).endOr()
     }
     asJsonUsers(el.list)
 
   def getTeachers(filter: Option[String]): JsArray =
     val baseQuery = DB.find(classOf[User]).where().eq(path[User]("roles.name"), "TEACHER")
     val el = filter.fold(baseQuery) { f =>
-      userHandler.applyNameSearch(null, baseQuery.or(), f).endOr()
+      userHandler.applyNameSearch(
+        path[User]("firstName"),
+        path[User]("lastName"),
+        baseQuery.or(),
+        f
+      ).endOr()
     }
     asJsonUsers(el.list)
 
@@ -186,73 +207,64 @@ class ReservationService @Inject() (
 
   private def availableSlots(
       machine: ExamMachine,
-      reservation: Reservation
-  ): Future[Seq[Interval]] =
-    getReservationExam(reservation).map {
-      case None                                             => Seq.empty
-      case Some(exam) if !machine.hasRequiredSoftware(exam) => Seq.empty
-      case Some(exam)                                       =>
-        // Slots fit within opening hours by construction
-        // Note: Maintenance periods are system-wide, so they were already validated when the reservation was created
-        findSuitableSlots(machine, reservation, exam).filter { slot =>
-          // Check if a machine is available for the whole slot
-          // Exclude the current reservation if it's already assigned to this machine
-          machine.reservations.asScala
-            .forall(r => r == reservation || !slot.overlaps(r.toInterval))
-        }
-    }
+      reservation: Reservation,
+      exam: Exam
+  ): Seq[Interval] =
+    if !machine.hasRequiredSoftware(exam) then Seq.empty
+    else
+      // Slots fit within opening hours by construction
+      // Note: Maintenance periods are system-wide, so they were already validated when the reservation was created
+      findSuitableSlots(machine, reservation, exam).filter { slot =>
+        // Check if a machine is available for the whole slot
+        // Exclude the current reservation if it's already assigned to this machine
+        machine.reservations.asScala
+          .forall(r => r == reservation || !slot.overlaps(r.toInterval))
+      }
 
   def findAvailableMachines(
       reservationId: Long,
       roomId: Long
   ): Future[Either[ReservationError, List[play.api.libs.json.JsValue]]] =
-    val reservationOpt = Option(DB.find(classOf[Reservation], reservationId))
-    val roomOpt        = Option(DB.find(classOf[ExamRoom], roomId))
-
-    (reservationOpt, roomOpt) match
-      case (Some(reservation), _) if isExternalReservation(reservation) =>
-        Future.successful(Left(ReservationError.MachineChangeNotAllowed))
-      case (Some(reservation), Some(room)) =>
-        val pp = props[ExamMachine]("(id, name)")
-        val candidates = DB.find(classOf[ExamMachine])
-          .apply(pp)
-          .where()
-          .eq(path[ExamMachine]("room.id"), roomId)
-          .ne(path[ExamMachine]("outOfService"), true)
-          .ne(path[ExamMachine]("archived"), true)
-          .ne(path[ExamMachine]("id"), reservation.machine.id)
-          .list
-
-        getReservationExam(reservation).flatMap {
-          case None => Future.successful(Left(ReservationError.ExamNotFound))
-          case Some(_) =>
-            val zoneId    = TimeUtils.zoneIdOf(room.localTimezone)
-            val formatter = DateTimeFormatter.ofPattern("HH:mm").withZone(zoneId)
-            Future
-              .traverse(candidates) { machine =>
-                availableSlots(machine, reservation).map(machine -> _)
-              }
-              .map(_.filter(_._2.nonEmpty))
-              .map { availableMachines =>
-                val result = availableMachines.map { (machine, slots) =>
-                  Json.obj(
-                    "machine" -> machine.asJson,
-                    "slots" -> JsArray(slots.map { slot =>
-                      Json.obj(
-                        // start and end identify the slot when it gets picked,
-                        // startAt and endAt are for display
-                        "start"   -> DateTimeFormatter.ISO_INSTANT.format(slot.start),
-                        "end"     -> DateTimeFormatter.ISO_INSTANT.format(slot.end),
-                        "startAt" -> formatter.format(slot.start),
-                        "endAt"   -> formatter.format(slot.end)
-                      )
-                    })
-                  )
-                }
-                Right(result)
-              }
-        }
-      case _ => Future.successful(Left(ReservationError.RoomNotFound))
+    (for
+      reservation <- EitherT.fromOption[Future](
+        Option(DB.find(classOf[Reservation], reservationId)),
+        ReservationNotFound
+      )
+      _    <- EitherT.cond[Future](!isExternalReservation(reservation), (), MachineChangeNotAllowed)
+      room <- EitherT.fromOption[Future](Option(DB.find(classOf[ExamRoom], roomId)), RoomNotFound)
+      exam <- EitherT.fromOptionF(getReservationExam(reservation), ExamNotFound)
+      candidates = DB
+        .find(classOf[ExamMachine])
+        .apply(props[ExamMachine]("(id, name)"))
+        .where()
+        .eq(path[ExamMachine]("room.id"), roomId)
+        .ne(path[ExamMachine]("outOfService"), true)
+        .ne(path[ExamMachine]("archived"), true)
+        .isNotNull(path[ExamMachine]("ipAddress"))
+        .isNotNull(path[ExamMachine]("name"))
+        .ne(path[ExamMachine]("id"), reservation.machine.id)
+        .list
+    yield
+      val available =
+        candidates.map(machine => machine -> availableSlots(machine, reservation, exam))
+      val zoneId    = TimeUtils.zoneIdOf(room.localTimezone)
+      val formatter = DateTimeFormatter.ofPattern("HH:mm").withZone(zoneId)
+      available.filter(_._2.nonEmpty).map { (machine, slots) =>
+        Json.obj(
+          "machine" -> machine.asJson,
+          "slots" -> JsArray(slots.map { slot =>
+            Json.obj(
+              // start and end identify the slot when it gets picked,
+              // startAt and endAt are for display
+              "start"   -> DateTimeFormatter.ISO_INSTANT.format(slot.start),
+              "end"     -> DateTimeFormatter.ISO_INSTANT.format(slot.end),
+              "startAt" -> formatter.format(slot.start),
+              "endAt"   -> formatter.format(slot.end)
+            )
+          })
+        )
+      }
+    ).value
 
   // Reservation of a visiting student, made here by their home organisation
   private def removeVisitorReservation(
@@ -267,10 +279,14 @@ class ReservationService @Inject() (
           case Some(_) => Left(ReservationError.RemoteCallFailed)
         }
     else
-      if reservation.endAt.isAfter(Instant.now()) then
-        emailComposer.composeExternalReservationCancellationNotification(reservation, message)
-      externalReservationHandler.deleteVisitorReservation(reservation)
-      Future.successful(Right(()))
+      val notified =
+        if reservation.endAt.isAfter(Instant.now()) then
+          externalReservationHandler.notifyVisitorOfCancellation(reservation, message)
+        else Future.unit
+      notified.map { _ =>
+        externalReservationHandler.deleteVisitorReservation(reservation)
+        Right(())
+      }
 
   // Machines of IOP reservations are assigned by the institution hosting the visit, over IOP
   private def isExternalReservation(reservation: Reservation): Boolean =
@@ -282,51 +298,43 @@ class ReservationService @Inject() (
       machineId: Long,
       chosenSlot: Option[Interval]
   ): Future[Either[ReservationError, Reservation]] =
-    Option(DB.find(classOf[Reservation], reservationId)) match
-      case None => Future.successful(Left(ReservationError.ReservationNotFound))
-      case Some(reservation) if isExternalReservation(reservation) =>
-        Future.successful(Left(ReservationError.MachineChangeNotAllowed))
-      case Some(reservation) =>
-        Option(DB.find(classOf[ExamMachine], machineId)) match
-          case None          => Future.successful(Left(ReservationError.MachineNotFound))
-          case Some(machine) =>
-            // Capture previous state for email notification (ugly because of java beans)
-            val previous = {
-              val p = new Reservation
-              p.machine = reservation.machine
-              p.startAt = reservation.startAt
-              p.endAt = reservation.endAt
-              p
-            }
-
-            getReservationExam(reservation).flatMap {
-              case None => Future.successful(Left(ReservationError.ExamNotFound))
-              case Some(_) =>
-                availableSlots(machine, reservation).flatMap { offered =>
-                  if offered.isEmpty then
-                    Future.successful(Left(ReservationError.MachineNotEligible))
-                  else
-                    // The client picks one of the slots offered by findAvailableMachines. A client
-                    // that sends no slot gets the first one offered, that is, the ongoing time
-                    // whenever there is one.
-                    val slot =
-                      chosenSlot.fold(offered.headOption)(chosen => offered.find(_ == chosen))
-                    slot match
-                      case Some(suitableSlot) =>
-                        // Update reservation times to match the slot that was picked
-                        reservation.startAt = suitableSlot.start
-                        reservation.endAt = suitableSlot.end
-                        reservation.machine = machine
-                        reservation.update()
-                        emailComposer.composeReservationChangeNotification(reservation, previous)
-                        Future.successful(Right(reservation))
-                      case None =>
-                        logger.warn(
-                          s"Slot $chosenSlot is not among the ones offered for reservation ${reservation.id} on machine ${machine.id}"
-                        )
-                        Future.successful(Left(ReservationError.SlotNotAvailable))
-                }
-            }
+    (for
+      reservation <- EitherT.fromOption[Future](
+        Option(DB.find(classOf[Reservation], reservationId)),
+        ReservationNotFound
+      )
+      _ <- EitherT.cond[Future](!isExternalReservation(reservation), (), MachineChangeNotAllowed)
+      machine <- EitherT.fromOption[Future](
+        Option(DB.find(classOf[ExamMachine], machineId)),
+        MachineNotFound
+      )
+      exam <- EitherT.fromOptionF(getReservationExam(reservation), ExamNotFound)
+      offered = availableSlots(machine, reservation, exam)
+      _ <- EitherT.cond[Future](offered.nonEmpty, (), MachineNotEligible)
+      // The client picks one of the slots offered by findAvailableMachines. A client that sends
+      // no slot gets the first one offered, that is, the ongoing time whenever there is one.
+      slot <- EitherT.fromOption[Future](
+        chosenSlot.fold(offered.headOption)(chosen => offered.find(_ == chosen)), {
+          logger.warn(
+            s"Slot $chosenSlot is not among the ones offered for reservation ${reservation.id} on machine ${machine.id}"
+          )
+          SlotNotAvailable
+        }
+      )
+    yield
+      // Capture previous state for email notification (ugly because of java beans)
+      val previous = new Reservation
+      previous.machine = reservation.machine
+      previous.startAt = reservation.startAt
+      previous.endAt = reservation.endAt
+      // Update reservation times to match the slot that was picked
+      reservation.startAt = slot.start
+      reservation.endAt = slot.end
+      reservation.machine = machine
+      reservation.update()
+      emailComposer.composeReservationChangeNotification(reservation, previous)
+      reservation
+    ).value
 
   private def getReservationExam(reservation: Reservation): Future[Option[Exam]] =
     // A visiting student's reservation has no enrolment on this end
@@ -338,7 +346,7 @@ class ReservationService @Inject() (
           case Some(collaborativeExam) =>
             collaborativeExamLoader
               .downloadExam(collaborativeExam)
-              .recover { case e: Throwable =>
+              .recover { case NonFatal(e) =>
                 logger.error(
                   s"Could not load collaborative exam for reservation ${reservation.id}",
                   e
@@ -361,13 +369,14 @@ class ReservationService @Inject() (
     val baseQuery = DB
       .find(classOf[ExamEnrolment])
       .fetch(path[ExamEnrolment]("user"), "id, firstName, lastName, email, userIdentifier")
-      // duration is what the UI adds to the event start to show when the examination ends
+      // duration is what the UI adds to the event start to show when the examination ends.
+      // Ebean keeps only the last fetch per path, so all exam props must be listed here.
       .fetch(
         path[ExamEnrolment]("exam"),
-        "id, name, state, trialCount, implementation, duration, gradeScale, gradedTime"
+        "id, name, state, trialCount, implementation, duration, gradeScale, grade, gradedTime, assessmentInfo, anonymous"
       )
-      .fetch(path[ExamEnrolment]("exam.course"), "code")
       .fetch(path[ExamEnrolment]("exam.examLanguages"), "name")
+      .fetch(path[ExamEnrolment]("exam.grade"), "name")
       .fetch(path[ExamEnrolment]("exam.gradeScale"), "description, displayName")
       .fetch(path[ExamEnrolment]("exam.parent"), "gradeScale")
       .fetch(path[ExamEnrolment]("exam.parent.gradeScale"), "description, displayName")
@@ -465,7 +474,28 @@ class ReservationService @Inject() (
           eventEnd.isBefore(endDate)
         }
       }
+      .map(hideAnonymousStudent(user))
 
+  /** Anonymous exams hide who the student is from everyone but admins and support, as 6.x did for
+    * these lists. They are serialized straight from the loaded rows (the reservations as a stream),
+    * so the identity is cleared on the rows themselves; nothing here is saved.
+    */
+  private def hideAnonymousStudent(user: User)(enrolment: ExamEnrolment): ExamEnrolment =
+    if !user.isAdminOrSupport && Option(enrolment.exam).exists(_.anonymous) then
+      enrolment.user = null
+    enrolment
+
+  private def hideAnonymousStudent(user: User)(reservation: Reservation): Reservation =
+    val anonymous = Option(reservation.enrolment).flatMap(e => Option(e.exam)).exists(_.anonymous)
+    if !user.isAdminOrSupport && anonymous then
+      reservation.user = null
+      reservation.externalUserRef = null
+    reservation
+
+  /** Reservations matching the filters, ordered by start time and streamed in keyset pages so that
+    * an unfiltered search does not load the whole history. Dates and state are parsed up front so
+    * that invalid input fails before the response starts.
+    */
   def listReservations(
       state: Option[String],
       ownerId: Option[Long],
@@ -477,7 +507,42 @@ class ReservationService @Inject() (
       end: Option[String],
       externalRef: Option[String],
       user: User
-  ): List[Reservation] =
+  ): Source[List[Reservation], NotUsed] =
+    val startDate = start.map(TimeUtils.parseInstant)
+    val endDate   = end.map(TimeUtils.parseInstant)
+    state.filterNot(SpecialStates.contains).foreach(ExamState.valueOf)
+
+    keysetPages(PageSize, (r: Reservation) => (r.startAt, r.id.longValue)) { after =>
+      reservationQuery(
+        state,
+        ownerId,
+        studentId,
+        roomId,
+        machineId,
+        examId,
+        startDate,
+        endDate,
+        externalRef,
+        user
+      ).after(path[Reservation]("startAt"), after)
+        .orderBy(s"${path[Reservation]("startAt")}, ${path[Reservation]("id")}")
+        .setMaxRows(PageSize)
+        .list
+    }(_.distinctBy(_.id)) // Joins through exam owners can repeat a reservation
+      .map(_.map(hideAnonymousStudent(user)))
+
+  private def reservationQuery(
+      state: Option[String],
+      ownerId: Option[Long],
+      studentId: Option[Long],
+      roomId: Option[Long],
+      machineId: Option[Long],
+      examId: Option[Long],
+      startDate: Option[Instant],
+      endDate: Option[Instant],
+      externalRef: Option[String],
+      user: User
+  ): ExpressionList[Reservation] =
     val baseQuery = DB
       .find(classOf[Reservation])
       .fetch(path[Reservation]("enrolment"), "noShow, retrialPermitted, enrolledOn")
@@ -485,7 +550,7 @@ class ReservationService @Inject() (
       .fetch(path[Reservation]("participation"), "started, ended, duration")
       .fetch(
         path[Reservation]("enrolment.exam"),
-        "id, name, state, trialCount, implementation, gradeScale, grade, gradedTime, totalScore, maxScore, examLanguages, assessmentInfo"
+        "id, name, state, trialCount, implementation, gradeScale, grade, gradedTime, totalScore, maxScore, examLanguages, assessmentInfo, anonymous"
       )
       .fetch(path[Reservation]("enrolment.exam.examLanguages"), "name")
       .fetch(path[Reservation]("enrolment.exam.examRecord"), "timeStamp")
@@ -511,7 +576,7 @@ class ReservationService @Inject() (
       .fetch(path[Reservation]("enrolment.collaborativeExam"), "*")
       .fetch(path[Reservation]("externalReservation"))
       .fetch(path[Reservation]("machine"), "id, name, ipAddress, otherIdentifier")
-      .fetch(path[Reservation]("machine.room"), "id, name, roomCode")
+      .fetch(path[Reservation]("machine.room"), "id, name, roomCode, localTimezone")
       .where()
 
     val withTeacherFilter =
@@ -530,13 +595,10 @@ class ReservationService @Inject() (
           .endOr()
       else baseQuery
 
-    val withStartFilter = start.fold(withTeacherFilter) { s =>
-      withTeacherFilter.ge(path[Reservation]("startAt"), TimeUtils.parseInstant(s))
-    }
-
-    val withEndFilter = end.fold(withStartFilter) { e =>
-      withStartFilter.lt(path[Reservation]("endAt"), TimeUtils.parseInstant(e))
-    }
+    val withStartFilter =
+      startDate.fold(withTeacherFilter)(withTeacherFilter.ge(path[Reservation]("startAt"), _))
+    val withEndFilter =
+      endDate.fold(withStartFilter)(withStartFilter.lt(path[Reservation]("endAt"), _))
 
     val withStateFilter = state.fold(withEndFilter) {
       case "NO_SHOW" => withEndFilter.eq(path[Reservation]("enrolment.noShow"), true)
@@ -589,7 +651,7 @@ class ReservationService @Inject() (
       else withExamFilter
     }
 
-    val query = if ownerId.isDefined && user.isAdminOrSupport then
+    if ownerId.isDefined && user.isAdminOrSupport then
       val userId = ownerId.get
       withExternalRefFilter
         .disjunction()
@@ -597,5 +659,3 @@ class ReservationService @Inject() (
         .eq(path[Reservation]("enrolment.exam.parent.examOwners.id"), userId)
         .endJunction()
     else withExternalRefFilter
-
-    query.orderBy(path[Reservation]("startAt")).distinct.toList

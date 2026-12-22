@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -86,12 +86,17 @@ class ReviewController @Inject() (
       }
 
   def scoreExamQuestion(id: Long): Action[JsValue] =
-    Action
+    authenticated
       .andThen(authorized(Seq(Role.Name.ADMIN, Role.Name.SUPPORT, Role.Name.TEACHER)))
       .andThen(audited)(parse.json) { request =>
+        val user  = request.attrs(Auth.ATTR_USER)
         val score = (request.body \ "evaluatedScore").asOpt[Double]
-        reviewService.scoreExamQuestion(id, score) match
-          case Right(_)                           => Ok
+        reviewService.scoreExamQuestion(id, score, user) match
+          case Right(_) => Ok
+          case Left(ReviewError.NoPermissionToScore) =>
+            Forbidden(ReviewError.NoPermissionToScore.message)
+          case Left(ReviewError.NotAllowedToUpdateScoring) =>
+            Forbidden(ReviewError.NotAllowedToUpdateScoring.message)
           case Left(ReviewError.QuestionNotFound) => NotFound(ReviewError.QuestionNotFound.message)
           case Left(_)                            => BadRequest
       }

@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -8,7 +8,7 @@ import base.BaseIntegrationSpec
 import database.EbeanQueryExtensions
 import io.ebean.DB
 import models.calendar.DefaultWorkingHours
-import models.enrolment.{ExamEnrolment, Reservation}
+import models.enrolment.*
 import models.exam.{Exam, ExamState}
 import models.facility.{ExamMachine, ExamRoom}
 import models.user.User
@@ -30,7 +30,8 @@ class ReservationControllerSpec extends BaseIntegrationSpec with BeforeAndAfterE
 
   // Anchored to today at 12:15, so that a reservation can have started a moment ago and the room
   // still has later slots to offer. Off the hour, so that "the next slot" is never ambiguous.
-  val fixedNow: Instant = LocalDate.now().atTime(12, 15).atZone(ZoneOffset.UTC).toInstant
+  val fixedNow: Instant =
+    LocalDate.now(ZoneOffset.UTC).atTime(12, 15).atZone(ZoneOffset.UTC).toInstant
 
   override def fakeApplication(): Application =
     new GuiceApplicationBuilder()
@@ -209,3 +210,92 @@ class ReservationControllerSpec extends BaseIntegrationSpec with BeforeAndAfterE
             updated.machine.id must be(anotherMachine.id)
             updated.startAt must be(originalStart)
           case None => fail("Reservation not found")
+
+    "listing examination events" should:
+      "include the exam duration" in:
+        val (_, session)        = runIO(loginAsAdmin())
+        val (reservation, _, _) = setupOngoingReservation()
+        val enrolment =
+          DB.find(classOf[ExamEnrolment]).where().eq("reservation", reservation).find match
+            case Some(e) => e
+            case None    => fail("Enrolment not found")
+
+        val event = new ExaminationEvent()
+        event.start = fixedNow.plus(Duration.ofDays(1))
+        event.capacity = 10
+        event.save()
+        val config = new ExaminationEventConfiguration()
+        config.exam = enrolment.exam
+        config.examinationEvent = event
+        config.save()
+        enrolment.reservation = null
+        enrolment.examinationEventConfiguration = config
+        enrolment.update()
+
+        // no end date, so the service itself never reads the duration
+        val window = s"start=${fixedNow.minus(Duration.ofDays(1))}"
+        val result = runIO(get(s"/app/events?$window", session = session))
+        statusOf(result) must be(Status.OK)
+        val listed = contentAsJsonOf(result).as[JsArray].value
+          .find(e => (e \ "id").as[Long] == enrolment.id.longValue)
+          .getOrElse(fail("Enrolment not listed"))
+        // the UI adds this to the event start to show when the examination ends
+        (listed \ "exam" \ "duration").asOpt[Int] must be(Some(60))
+
+    "listing reservations and examination events of an anonymous exam" should:
+      "hide the student from the exam's teacher" in:
+        val (teacher, session)  = runIO(loginAsTeacher())
+        val (reservation, _, _) = setupOngoingReservation()
+        val enrolment           = makeAnonymousAndOwned(reservation, teacher)
+        val window              = s"start=${fixedNow.minus(Duration.ofDays(1))}"
+
+        val reservations = runIO(get(s"/app/reservations?$window", session = session))
+        statusOf(reservations) must be(Status.OK)
+        val listed = contentAsJsonOf(reservations).as[JsArray].value
+          .find(r => (r \ "id").as[Long] == reservation.id.longValue)
+          .getOrElse(fail("Reservation not listed"))
+        (listed \ "user").toOption.filterNot(_ == JsNull) mustBe empty
+        contentAsStringOf(reservations) must not include "student@funet.fi"
+
+        moveToExaminationEvent(enrolment)
+        val events = runIO(get(s"/app/events?$window", session = session))
+        statusOf(events) must be(Status.OK)
+        val event = contentAsJsonOf(events).as[JsArray].value
+          .find(e => (e \ "id").as[Long] == enrolment.id.longValue)
+          .getOrElse(fail("Enrolment not listed"))
+        (event \ "user").toOption.filterNot(_ == JsNull) mustBe empty
+
+      "still show the student to an admin" in:
+        val (teacher, _)        = runIO(loginAsTeacher())
+        val (_, session)        = runIO(loginAsAdmin())
+        val (reservation, _, _) = setupOngoingReservation()
+        makeAnonymousAndOwned(reservation, teacher)
+        val window = s"start=${fixedNow.minus(Duration.ofDays(1))}"
+        val result = runIO(get(s"/app/reservations?$window", session = session))
+        val listed = contentAsJsonOf(result).as[JsArray].value
+          .find(r => (r \ "id").as[Long] == reservation.id.longValue)
+          .getOrElse(fail("Reservation not listed"))
+        (listed \ "user" \ "eppn").asOpt[String] must be(Some("student@funet.fi"))
+
+  private def makeAnonymousAndOwned(reservation: Reservation, teacher: User): ExamEnrolment =
+    val enrolment =
+      DB.find(classOf[ExamEnrolment]).where().eq("reservation", reservation).find
+        .getOrElse(fail("Enrolment not found"))
+    val exam = DB.find(classOf[Exam], enrolment.exam.id)
+    exam.anonymous = true
+    exam.examOwners.add(teacher)
+    exam.update()
+    enrolment
+
+  private def moveToExaminationEvent(enrolment: ExamEnrolment): Unit =
+    val event = new ExaminationEvent()
+    event.start = fixedNow.plus(Duration.ofDays(1))
+    event.capacity = 10
+    event.save()
+    val config = new ExaminationEventConfiguration()
+    config.exam = enrolment.exam
+    config.examinationEvent = event
+    config.save()
+    enrolment.reservation = null
+    enrolment.examinationEventConfiguration = config
+    enrolment.update()

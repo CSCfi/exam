@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -44,14 +44,14 @@ class MoodleXmlExporterImpl extends MoodleXmlExporter:
   private def convertByType(question: Question): NodeBuffer = question.`type`.toString match
     case "MultipleChoiceQuestion" =>
       val config =
-        <shuffleanswers>1</shuffleanswers>
+        <shuffleanswers>{if question.defaultOptionShufflingOn then 1 else 0}</shuffleanswers>
         <single>true</single>
         <answernumbering>none</answernumbering>
       val options = question.options.asScala.map(convertMultiChoiceOption)
       config ++= options
     case "WeightedMultipleChoiceQuestion" =>
       val config =
-        <shuffleanswers>1</shuffleanswers>
+        <shuffleanswers>{if question.defaultOptionShufflingOn then 1 else 0}</shuffleanswers>
         <single>false</single>
         <answernumbering>none</answernumbering>
       val options =

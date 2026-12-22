@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -7,7 +7,6 @@ import { RouterLink } from '@angular/router';
 import { NgbPopover } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateModule } from '@ngx-translate/core';
 import { DateTime } from 'luxon';
-import { DefaultWorkingHoursWithEditing } from 'src/app/facility/facility.model';
 import { MachineListComponent } from 'src/app/facility/machines/machines.component';
 import { ExceptionListComponent } from 'src/app/facility/schedule/exceptions.component';
 import { OpenHoursComponent } from 'src/app/facility/schedule/opening-hours.component';
@@ -21,7 +20,6 @@ import { RoomService } from './room.service';
 interface ExtendedRoom extends ExamRoom {
     addressVisible: boolean;
     availabilityVisible: boolean;
-    extendedDwh: DefaultWorkingHoursWithEditing[];
     activate: boolean;
 }
 
@@ -90,8 +88,9 @@ export class RoomComponent {
             return;
         }
         const fmt = 'dd.MM.yyyy HH:mm';
-        const start = DateTime.fromISO(exception.startDate);
-        const end = DateTime.fromISO(exception.endDate);
+        const zone = this.room().localTimezone;
+        const start = DateTime.fromISO(exception.startDate, { zone });
+        const end = DateTime.fromISO(exception.endDate, { zone });
         return (
             start.toFormat(fmt) +
             ' - ' +

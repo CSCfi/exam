@@ -1,9 +1,10 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
 package services.exam
 
+import database.EbeanPaths.path
 import database.EbeanQueryExtensions
 import io.ebean.DB
 import models.assessment.AutoEvaluationReleaseType
@@ -206,7 +207,9 @@ class ExamUpdaterImpl @Inject() (
           exam.organisations = null
 
     examType.foreach { typeStr =>
-      Option(DB.find(classOf[ExamType]).where().eq("type", typeStr).findOne()).foreach(t =>
+      Option(
+        DB.find(classOf[ExamType]).where().eq(path[ExamType]("type"), typeStr).findOne()
+      ).foreach(t =>
         exam.examType = t
       )
     }
@@ -265,6 +268,23 @@ class ExamUpdaterImpl @Inject() (
 
         finalConfig.save()
         exam.examFeedbackConfig = finalConfig
+
+  override def validateAutoEvaluationConfig(
+      exam: Exam,
+      newConfig: AutoEvaluationConfig
+  ): Option[Result] =
+    val isMaturity = exam.executionType.`type` == ExamExecutionType.Type.MATURITY.toString
+    Option(newConfig).filterNot(_ => isMaturity).flatMap { nc =>
+      val gs = Option(exam.gradeScale).getOrElse(exam.course.gradeScale)
+      val outsideScale = nc.gradeEvaluations.asScala.toList
+        .flatMap(src => Option(DB.find(classOf[Grade], src.grade.id)))
+        .filterNot(gs.grades.contains)
+      Option.when(outsideScale.nonEmpty)(
+        BadRequest(
+          s"Grades ${outsideScale.map(_.id).mkString(", ")} are not in the exam grade scale"
+        )
+      )
+    }
 
   override def updateAutoEvaluationConfig(exam: Exam, newConfig: AutoEvaluationConfig): Unit =
     val config = exam.autoEvaluationConfig
@@ -344,6 +364,7 @@ class ExamUpdaterImpl @Inject() (
     // Handle proposed entries, persist new ones where necessary
     newConfig.gradeEvaluations.asScala.foreach { src =>
       Option(DB.find(classOf[Grade], src.grade.id)).foreach { grade =>
+        // validateAutoEvaluationConfig has rejected grades outside the scale
         if gs.grades.contains(grade) then
           val ge = gradeMap.getOrElse(
             grade.id, {
@@ -357,7 +378,6 @@ class ExamUpdaterImpl @Inject() (
           ge.percentage = src.percentage
           ge.save()
           handledEvaluations += grade.id
-        else throw new IllegalArgumentException("unknown grade")
       }
     }
 
@@ -413,7 +433,9 @@ class ExamUpdaterImpl @Inject() (
         .flatMap(c => Option(c.gradeScale))
         .isEmpty
     then
-      Option(DB.find(classOf[GradeScale]).fetch("grades").where().idEq(grading).findOne()) match
+      Option(DB.find(classOf[GradeScale]).fetch(path[GradeScale]("grades")).where().idEq(
+        grading
+      ).findOne()) match
         case Some(scale) =>
           exam.gradeScale = scale
         case None =>

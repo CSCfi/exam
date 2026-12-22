@@ -1,9 +1,10 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
 package features.user.services
 
+import database.EbeanPaths.path
 import database.{EbeanJsonExtensions, EbeanQueryExtensions}
 import features.user.services.SessionError.*
 import io.ebean.DB
@@ -14,7 +15,7 @@ import org.apache.commons.codec.digest.DigestUtils
 import play.api.libs.json.{JsValue, Json}
 import play.api.{Environment, Logger}
 import repository.EnrolmentRepository
-import security.BlockingIOExecutionContext
+import security.{BlockingIOExecutionContext, SessionTimeout}
 import services.config.ConfigReader
 import services.datetime.AppClock
 import services.exam.ExternalExamHandler
@@ -28,6 +29,7 @@ import javax.inject.Inject
 import javax.mail.internet.InternetAddress
 import scala.concurrent.Future
 import scala.jdk.CollectionConverters.*
+import scala.util.control.NonFatal
 import scala.util.{Failure, Success, Try}
 
 class SessionService @Inject() (
@@ -42,8 +44,7 @@ class SessionService @Inject() (
 
   private val logger = Logger(getClass)
 
-  private val SESSION_TIMEOUT_MINUTES = 30
-  private val URN_PREFIX              = "urn:"
+  private val URN_PREFIX = "urn:"
   private val SESSION_HEADER_MAP = Map(
     "x-exam-start-exam"         -> "ongoingExamHash",
     "x-exam-upcoming-exam"      -> "upcomingExamHash",
@@ -87,7 +88,7 @@ class SessionService @Inject() (
         if blockExternal || blockTempVisitorWrongMachine then
           Future.successful(Left(DisallowedLogin(configReader.getHomeOrganisations)))
         else
-          val userResult = DB.find(classOf[User]).where().eq("eppn", eppn).find match
+          val userResult = DB.find(classOf[User]).where().eq(path[User]("eppn"), eppn).find match
             case Some(u) => updateUser(u, headers).map(_ => u)
             case None    => createNewUser(eppn, headers, isTemporaryVisitor)
 
@@ -131,8 +132,8 @@ class SessionService @Inject() (
             val pwd = DigestUtils.md5Hex(pass)
             DB.find(classOf[User])
               .where()
-              .eq("eppn", s"$user@funet.fi")
-              .eq("password", pwd)
+              .eq(path[User]("eppn"), s"$user@funet.fi")
+              .eq(path[User]("password"), pwd)
               .find match
               case Some(u) =>
                 u.lastLogin = new Date()
@@ -156,12 +157,15 @@ class SessionService @Inject() (
       remoteAddress: String
   ): Future[Either[SessionError, LoginResponse]] = reservation match
     case Some(res) =>
+      // Updating the reservation is Ebean, which throws
       Try(handleExternalReservation(user, res)) match
         case Success(future) =>
-          future.flatMap { _ =>
-            createSession(user, isTemporaryVisitor = true, headers, remoteAddress)
+          future.flatMap {
+            case Right(_) => createSession(user, isTemporaryVisitor = true, headers, remoteAddress)
+            case Left(error) => Future.successful(Left(error))
           }
-        case Failure(_) =>
+        case Failure(e) =>
+          logger.error(s"Failed to handle external reservation ${res.id}", e)
           Future.successful(Left(FailedToHandleExternalReservation))
     case None => createSession(user, isTemporaryVisitor = false, headers, remoteAddress)
 
@@ -171,7 +175,7 @@ class SessionService @Inject() (
   private def associateWithPreEnrolments(user: User): Unit =
     DB.find(classOf[ExamEnrolment])
       .where()
-      .isNotNull("preEnrolledUserEmail")
+      .isNotNull(path[ExamEnrolment]("preEnrolledUserEmail"))
       .distinct
       .toList
       .filter(ee => isUserPreEnrolled(ee.preEnrolledUserEmail, user))
@@ -186,34 +190,45 @@ class SessionService @Inject() (
       remoteAddress: String
   ): Option[Reservation] =
     val now = clock.now()
-    val lookAheadMinutes =
-      Duration.between(
-        now,
-        LocalDate.now(ZoneOffset.UTC).plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant
-      ).toMinutes
-    val future = now.plus(Duration.ofMinutes(lookAheadMinutes))
+    // The exam day follows the organisation's calendar, not UTC's
+    val zone   = configReader.getDefaultTimeZone
+    val future = now.atZone(zone).toLocalDate.plusDays(1).atStartOfDay(zone).toInstant
     DB
       .find(classOf[Reservation])
       .where()
-      .eq("externalUserRef", eppn)
-      .isNotNull("externalRef")
-      .le("startAt", future)
-      .gt("endAt", now)
-      .orderBy("startAt")
+      .eq(path[Reservation]("externalUserRef"), eppn)
+      .isNotNull(path[Reservation]("externalRef"))
+      .le(path[Reservation]("startAt"), future)
+      .gt(path[Reservation]("endAt"), now)
+      .orderBy(path[Reservation]("startAt"))
       .list
       .headOption
 
-  private def handleExternalReservation(user: User, reservation: Reservation): Future[Unit] =
-    DB.find(classOf[ExamEnrolment]).where().eq("reservation", reservation).find match
-      case Some(_) =>
-        // already imported
-        Future.successful(())
-      case None =>
-        reservation.user = user
-        reservation.update()
-        externalExamHandler.requestEnrolment(user, reservation).flatMap {
-          case Some(_) => Future.successful(())
-          case None    => Future.failed(new RuntimeException("Failed to request enrolment"))
+  private def handleExternalReservation(
+      user: User,
+      reservation: Reservation
+  ): Future[Either[SessionError, Unit]] =
+    // exists, not find: a reservation imported twice before the import was locked has two
+    if DB.find(classOf[ExamEnrolment]).where().eq(
+        path[ExamEnrolment]("reservation"),
+        reservation
+      ).exists()
+    then
+      // already imported
+      Future.successful(Right(()))
+    else
+      reservation.user = user
+      reservation.update()
+      // None means XM answered but the enrolment could not be created, which is logged there
+      externalExamHandler
+        .requestEnrolment(user, reservation)
+        .map {
+          case Some(_) => Right(())
+          case None    => Left(FailedToHandleExternalReservation)
+        }
+        .recover { case NonFatal(e) =>
+          logger.error(s"Could not request enrolment for reservation ${reservation.id}", e)
+          Left(FailedToHandleExternalReservation)
         }
 
   private def getLanguage(code: String): Language =
@@ -282,7 +297,7 @@ class SessionService @Inject() (
       .toRight(ValidationError("Missing given name"))
 
   private def findOrganisation(attribute: String): Option[Organisation] =
-    DB.find(classOf[Organisation]).where().eq("code", attribute).find
+    DB.find(classOf[Organisation]).where().eq(path[Organisation]("code"), attribute).find
 
   private def updateUser(
       user: User,
@@ -306,7 +321,7 @@ class SessionService @Inject() (
       val permission = DB
         .find(classOf[Permission])
         .where()
-        .eq("type", PermissionType.CAN_CREATE_BYOD_EXAM)
+        .eq(path[Permission]("type"), PermissionType.CAN_CREATE_BYOD_EXAM)
         .findOne()
       user.permissions.add(permission)
 
@@ -382,45 +397,50 @@ class SessionService @Inject() (
         Map("permissions" -> user.permissions.asScala.map(_.value).mkString(","))
       else Map.empty[String, String]
 
-    val studentRole =
-      Option(DB.find(classOf[Role]).where().eq("name", Role.Name.STUDENT.toString).findOne)
-        .getOrElse(throw new IllegalStateException("Student role not found"))
-    val isLocalAccount = configReader.isLocalUser(user.eppn)
-    val roles =
-      if isTemporaryVisitor || !isLocalAccount then Seq(studentRole)
-      else user.roles.asScala.toSeq
+    val studentRole = Option(
+      DB.find(classOf[Role]).where().eq(path[Role]("name"), Role.Name.STUDENT.toString).findOne
+    )
+    studentRole match
+      case None =>
+        logger.error("Student role is missing from the database")
+        Future.successful(Left(RoleNotFound))
+      case Some(studentRole) =>
+        val isLocalAccount = configReader.isLocalUser(user.eppn)
+        val roles =
+          if isTemporaryVisitor || !isLocalAccount then Seq(studentRole)
+          else user.roles.asScala.toSeq
 
-    val (rolePayload, responseData) =
-      if isTemporaryVisitor then
-        // External exam taker
-        (
-          Map("visitingStudent" -> "true", "role" -> studentRole.name),
-          Map.empty[String, JsValue]
-        )
-      else if !isLocalAccount then
-        // External account - may only login as students
-        val homeOrgs = configReader.getHomeOrganisations.mkString(", ")
-        (
-          Map("role" -> studentRole.name),
-          Map(
-            "externalUserOrg"   -> Json.toJson(user.eppn.split("@")(1)),
-            "homeOrganisations" -> Json.toJson(homeOrgs)
-          )
-        )
-      else if user.roles.size() == 1 then
-        // Local account with a single role - automatically set it
-        (Map("role" -> user.roles.asScala.head.name), Map.empty[String, JsValue])
-      else
-        // Local account with multiple roles: don't set role, let user choose via setLoginRole
-        (Map.empty[String, String], Map.empty[String, JsValue])
+        val (rolePayload, responseData) =
+          if isTemporaryVisitor then
+            // External exam taker
+            (
+              Map("visitingStudent" -> "true", "role" -> studentRole.name),
+              Map.empty[String, JsValue]
+            )
+          else if !isLocalAccount then
+            // External account - may only login as students
+            val homeOrgs = configReader.getHomeOrganisations.mkString(", ")
+            (
+              Map("role" -> studentRole.name),
+              Map(
+                "externalUserOrg"   -> Json.toJson(user.eppn.split("@")(1)),
+                "homeOrganisations" -> Json.toJson(homeOrgs)
+              )
+            )
+          else if user.roles.size() == 1 then
+            // Local account with a single role - automatically set it
+            (Map("role" -> user.roles.asScala.head.name), Map.empty[String, JsValue])
+          else
+            // Local account with multiple roles: don't set role, let user choose via setLoginRole
+            (Map.empty[String, String], Map.empty[String, JsValue])
 
-    val sessionData = basePayload ++ permissionsPayload ++ rolePayload
-    val finalUserData = responseData
-      .foldLeft(userData) { case (acc, (k, v)) => acc + (k -> v) } + ("roles" -> Json.toJson(
-      roles.map(_.asJson)
-    ))
+        val sessionData = basePayload ++ permissionsPayload ++ rolePayload
+        val finalUserData = responseData
+          .foldLeft(userData) { case (acc, (k, v)) => acc + (k -> v) } + ("roles" -> Json.toJson(
+          roles.map(_.asJson)
+        ))
 
-    Future.successful(Right(LoginResponse(finalUserData, sessionData)))
+        Future.successful(Right(LoginResponse(finalUserData, sessionData)))
 
   private def parseRoles(
       attribute: String,
@@ -459,7 +479,7 @@ class SessionService @Inject() (
     Option(DB.find(classOf[User], userId)) match
       case None => Future.successful(Left(UserNotFound))
       case Some(user) =>
-        DB.find(classOf[Role]).where().eq("name", roleName).find match
+        DB.find(classOf[Role]).where().eq(path[Role]("name"), roleName).find match
           case None => Future.successful(Left(RoleNotFound))
           case Some(role) =>
             if !user.roles.contains(role) then Future.successful(Left(UserDoesNotHaveRole))
@@ -480,7 +500,7 @@ class SessionService @Inject() (
       case Some(s) =>
         val expirationTime =
           Instant.from(DateTimeFormatter.ISO_DATE_TIME.parse(s)).plus(
-            Duration.ofMinutes(SESSION_TIMEOUT_MINUTES)
+            SessionTimeout.Timeout
           )
         val alarmTime = expirationTime.minus(Duration.ofMinutes(2))
         logger.debug(s"Session expiration due at $expirationTime")

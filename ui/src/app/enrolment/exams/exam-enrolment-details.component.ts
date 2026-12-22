@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -19,6 +19,15 @@ import { TeacherListComponent } from 'src/app/shared/user/teacher-list.component
 @Component({
     selector: 'xm-enrolment-details',
     templateUrl: './exam-enrolment-details.component.html',
+    styles: `
+        /* A stack stretches its children; keep the button as wide as its text */
+        .reserve {
+            align-self: start;
+        }
+        header > span {
+            display: block;
+        }
+    `,
     imports: [
         CourseCodeComponent,
         TeacherListComponent,

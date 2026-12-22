@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -18,6 +18,7 @@ class RetentionPolicySpec extends AnyWordSpec with Matchers:
     ConfigFactory
       .parseString(overrides)
       .withFallback(ConfigFactory.parseResources("application.conf"))
+      .withFallback(ConfigFactory.defaultReference())
       .resolve()
 
   "fromConfig" should {

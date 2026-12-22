@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -16,13 +16,13 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FullCalendarComponent, FullCalendarModule } from '@fullcalendar/angular';
-import { CalendarOptions, EventApi, EventClickArg, EventInput } from '@fullcalendar/core';
+import { CalendarOptions, EventApi, EventClickArg, EventInput, ViewMountArg } from '@fullcalendar/core';
 import enLocale from '@fullcalendar/core/locales/en-gb';
 import fiLocale from '@fullcalendar/core/locales/fi';
 import svLocale from '@fullcalendar/core/locales/sv';
 import luxon2Plugin from '@fullcalendar/luxon3';
 import timeGridPlugin from '@fullcalendar/timegrid';
-import { TranslateService } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { DateTime } from 'luxon';
 import { combineLatest, skip } from 'rxjs';
 import type { Accessibility, ExamRoom } from 'src/app/reservation/reservation.model';
@@ -39,21 +39,31 @@ const MIN_EVENT_HEIGHT_EM = 2.7;
 /** Shorter exams are scaled as this long, otherwise the grid would grow to tens of thousands of pixels. */
 const MIN_SCALED_DURATION = 10;
 
+/** Event length in minutes, or Infinity when it cannot be determined. */
+const durationMinutes = (event: EventInput): number => {
+    const { start, end } = event;
+    if (!(start instanceof Date) || !(end instanceof Date)) {
+        return Infinity;
+    }
+    const minutes = (end.getTime() - start.getTime()) / 60_000;
+    return minutes > 0 ? minutes : Infinity;
+};
+
 @Component({
     selector: 'xm-booking-calendar',
     host: { '[style.--xm-fc-slot-height]': 'slotHeight()' },
     template: `
-        @if (visible()) {
-            <div class="row my-2">
-                @if (visible() && (passwordVerified() || isAdmin())) {
-                    <div class="col-md-12">
-                        <full-calendar #fc [options]="calendarOptions()"></full-calendar>
-                    </div>
-                }
-            </div>
+        @if (visible() && (passwordVerified() || isAdmin())) {
+            @if (otherZone(); as zone) {
+                <p class="small text-body-secondary mb-2" role="note">
+                    <i class="bi bi-clock me-1" aria-hidden="true"></i
+                    >{{ 'i18n_calendar_room_time' | translate: { zone } }}
+                </p>
+            }
+            <full-calendar #fc [options]="calendarOptions()"></full-calendar>
         }
     `,
-    imports: [FullCalendarModule],
+    imports: [FullCalendarModule, TranslateModule],
 })
 export class BookingCalendarComponent {
     readonly calendar = viewChild<FullCalendarComponent>('fc');
@@ -66,6 +76,12 @@ export class BookingCalendarComponent {
     }>();
 
     readonly room = input.required<ExamRoom>();
+    /** The room's zone when this device is on another clock, as the calendar shows room time. */
+    readonly otherZone = computed(() => {
+        const zone = this.room().localTimezone;
+        const now = DateTime.now();
+        return zone && now.setZone(zone).offset !== now.offset ? zone : undefined;
+    });
     readonly visible = input(false);
     readonly passwordVerified = input(false);
     readonly minDate = input<Date>();
@@ -74,8 +90,11 @@ export class BookingCalendarComponent {
     /** Exam duration in minutes; short exams get taller grid slots so their events stay readable. */
     readonly examDuration = input(0);
 
+    /** Shortest event of the loaded week in minutes, e.g. the student's own reservation for a shorter exam. */
+    readonly shortestEvent = signal(Infinity);
+
     readonly slotHeight = computed(() => {
-        const duration = this.examDuration();
+        const duration = Math.min(this.examDuration(), this.shortestEvent());
         if (!(duration > 0)) {
             return `${SLOT_HEIGHT_EM}em`;
         }
@@ -128,6 +147,7 @@ export class BookingCalendarComponent {
             slotLabelFormat: { hour: 'numeric', minute: '2-digit', hour12: false },
             eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
             // note: do not set eventMinHeight here, it will cause a mess in calendar grid
+            viewDidMount: (arg: ViewMountArg) => this.labelScrollRegion(arg.el),
             events: this.refetch.bind(this),
             eventClick: this.eventClicked.bind(this),
         });
@@ -151,21 +171,10 @@ export class BookingCalendarComponent {
             .subscribe((roomVal) => {
                 const searchStart = this.searchStart();
                 const searchEnd = this.searchEnd();
-                const earliestOpening = this.Calendar.getEarliestOpening(roomVal, searchStart, searchEnd);
-                const latestClosing = this.Calendar.getLatestClosing(roomVal, searchStart, searchEnd);
-                const minTime =
-                    earliestOpening.getHours() > 1
-                        ? DateTime.fromJSDate(earliestOpening).minus({ hour: 1 }).toJSDate()
-                        : earliestOpening;
-                const maxTime =
-                    latestClosing.getHours() < 23
-                        ? DateTime.fromJSDate(latestClosing).plus({ hour: 1 }).toJSDate()
-                        : latestClosing;
                 this.calendarOptions.update((cos) => ({
                     ...cos,
                     hiddenDays: this.Calendar.getClosedWeekdays(roomVal, searchStart, searchEnd),
-                    slotMinTime: DateTime.fromJSDate(minTime).toFormat('HH:mm:ss'),
-                    slotMaxTime: DateTime.fromJSDate(maxTime).toFormat('HH:mm:ss'),
+                    ...this.visibleHours(roomVal, searchStart, searchEnd),
                     timeZone: roomVal.localTimezone,
                 }));
                 this.calendar()?.getApi().refetchEvents();
@@ -203,23 +212,66 @@ export class BookingCalendarComponent {
 
     refetch(input: { startStr: string; timeZone: string }, success: (events: EventInput[]) => void) {
         this.searchStart.set(input.startStr);
-        this.searchEnd.set(DateTime.fromISO(input.startStr).endOf('week').toISO() as string);
+        this.searchEnd.set(DateTime.fromISO(input.startStr, { setZone: true }).endOf('week').toISO() as string);
         const hidden = this.Calendar.getClosedWeekdays(this.room(), this.searchStart(), this.searchEnd());
-        const earliestOpening = this.Calendar.getEarliestOpening(this.room(), this.searchStart(), this.searchEnd());
-        const latestClosing = this.Calendar.getLatestClosing(this.room(), this.searchStart(), this.searchEnd());
         this.calendarOptions.update((cos) => ({
             ...cos,
             hiddenDays: hidden,
-            slotMinTime: DateTime.fromJSDate(earliestOpening).toFormat('HH:mm:ss'),
-            slotMaxTime: DateTime.fromJSDate(latestClosing).toFormat('HH:mm:ss'),
+            ...this.visibleHours(this.room(), this.searchStart(), this.searchEnd()),
         }));
 
-        this.moreEventsNeeded.emit({ date: input.startStr, timeZone: input.timeZone, success: success });
+        this.moreEventsNeeded.emit({
+            date: input.startStr,
+            timeZone: input.timeZone,
+            success: (events: EventInput[]) => {
+                const previousHeight = this.slotHeight();
+                this.shortestEvent.set(Math.min(Infinity, ...events.map(durationMinutes)));
+                success(events);
+                if (this.slotHeight() !== previousHeight) {
+                    // The grid rows changed height after FullCalendar measured them, so the events sit at the
+                    // old positions. updateSize() does not measure the rows again, re-rendering the view does.
+                    afterNextRender(() => this.rerenderView(), { injector: this.injector });
+                }
+            },
+        });
     }
 
     eventClicked(arg: EventClickArg): void {
         if (arg.event.extendedProps?.availableMachines > 0) {
             this.eventSelected.emit(arg.event);
+        }
+    }
+
+    private rerenderView() {
+        const api = this.calendar()?.getApi();
+        api?.changeView(api.view.type);
+    }
+
+    /** The week's opening hours with an hour of padding on both sides, within the day. */
+    private visibleHours(room: ExamRoom, searchStart: string, searchEnd: string) {
+        const earliestOpening = this.Calendar.getEarliestOpening(room, searchStart, searchEnd);
+        const latestClosing = this.Calendar.getLatestClosing(room, searchStart, searchEnd);
+        const minTime =
+            earliestOpening.getHours() > 1
+                ? DateTime.fromJSDate(earliestOpening).minus({ hour: 1 }).toJSDate()
+                : earliestOpening;
+        const maxTime =
+            latestClosing.getHours() < 23
+                ? DateTime.fromJSDate(latestClosing).plus({ hour: 1 }).toJSDate()
+                : latestClosing;
+        return {
+            slotMinTime: DateTime.fromJSDate(minTime).toFormat('HH:mm:ss'),
+            slotMaxTime: DateTime.fromJSDate(maxTime).toFormat('HH:mm:ss'),
+        };
+    }
+
+    /** The view scrolls inside a fixed-height box (see `styles.scss`); keyboard users must be able to scroll it. */
+    private labelScrollRegion(viewEl: HTMLElement) {
+        const harness = viewEl.closest('.fc-view-harness');
+        if (harness) {
+            harness.setAttribute('tabindex', '0');
+            harness.setAttribute('role', 'region');
+            harness.setAttribute('aria-label', this.translate.instant('i18n_calendar_exam_times'));
         }
     }
 
@@ -235,61 +287,66 @@ export class BookingCalendarComponent {
     }
 
     private getFormatOverrides(lang: string) {
-        return {
-            dayHeaderFormat:
-                lang === 'fi'
-                    ? 'cccc d.L.'
-                    : {
-                          weekday: 'short' as const,
-                          month: 'numeric' as const,
-                          day: 'numeric' as const,
-                          omitCommas: true,
-                      },
-            titleFormat:
-                lang === 'fi'
-                    ? (info: { start: { marker: Date }; end?: { marker: Date } }) => {
-                          const start = new Date(info.start.marker);
-                          if (!info.end) return start.toLocaleDateString('fi');
-                          const end = new Date(info.end.marker);
-                          end.setDate(end.getDate() - 1);
-
-                          if (start.getMonth() === end.getMonth() && start.getFullYear() === end.getFullYear()) {
-                              return `${start.getDate()}. – ${end.getDate()}.${start.getMonth() + 1}.${start.getFullYear()}`;
-                          } else {
-                              return `${start.getDate()}.${start.getMonth() + 1}. – ${end.getDate()}.${end.getMonth() + 1}.${end.getFullYear()}`;
-                          }
-                      }
-                    : // English title format
-                      lang === 'en'
-                      ? (info: { start: { marker: Date }; end?: { marker: Date } }) => {
-                            const start = new Date(info.start.marker);
-                            if (!info.end) {
-                                return `${start.getDate()} ${start.toLocaleString('en-GB', { month: 'short' })} ${start.getFullYear()}`;
-                            }
-                            const end = new Date(info.end.marker);
-                            end.setDate(end.getDate() - 1);
-
-                            const sameMonth =
-                                start.getMonth() === end.getMonth() && start.getFullYear() === end.getFullYear();
-                            const sameYear = start.getFullYear() === end.getFullYear();
-
-                            if (sameMonth) {
-                                return `${start.getDate()} - ${end.getDate()} ${end.toLocaleString('en-GB', { month: 'short' })} ${end.getFullYear()}`;
-                            }
-                            if (sameYear) {
-                                const sm = start.toLocaleString('en-GB', { month: 'short' });
-                                const em = end.toLocaleString('en-GB', { month: 'short' });
-                                return `${start.getDate()} ${sm} - ${end.getDate()} ${em} ${end.getFullYear()}`;
-                            }
-                            const sm = start.toLocaleString('en-GB', { month: 'short' });
-                            const em = end.toLocaleString('en-GB', { month: 'short' });
-                            return `${start.getDate()} ${sm} ${start.getFullYear()} - ${end.getDate()} ${em} ${end.getFullYear()}`;
-                        }
-                      : { year: 'numeric' as const, month: 'short' as const, day: 'numeric' as const },
-        };
+        switch (lang) {
+            case 'fi':
+                return { dayHeaderFormat: 'cccc d.L.', titleFormat: finnishTitle };
+            case 'en':
+                return { dayHeaderFormat: SHORT_DAY_HEADER, titleFormat: englishTitle };
+            default:
+                return { dayHeaderFormat: SHORT_DAY_HEADER, titleFormat: SHORT_TITLE };
+        }
     }
     // Fix for FullCalendar locale
     private resolveCalendarLocale(lang: string): string {
         return lang === 'en' ? 'en-gb' : lang;
     }
+}
+
+const SHORT_DAY_HEADER = { weekday: 'short', month: 'numeric', day: 'numeric', omitCommas: true } as const;
+const SHORT_TITLE = { year: 'numeric', month: 'short', day: 'numeric' } as const;
+
+type TitleInfo = { start: { marker: Date }; end?: { marker: Date } };
+type WallDate = { day: number; month: number; year: number; monthName: string };
+
+// FullCalendar date markers hold the calendar's wall time in their UTC fields
+function wallDate(marker: Date): WallDate {
+    return {
+        day: marker.getUTCDate(),
+        month: marker.getUTCMonth() + 1,
+        year: marker.getUTCFullYear(),
+        monthName: marker.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' }),
+    };
+}
+
+// The end marker is exclusive: the title ends on the day before it
+function titleRange({ start, end }: TitleInfo): [WallDate, WallDate | undefined] {
+    const last = end && new Date(end.marker);
+    last?.setUTCDate(last.getUTCDate() - 1);
+    return [wallDate(start.marker), last && wallDate(last)];
+}
+
+// 10.6.2030, 10. – 16.6.2030, 28.6. – 4.7.2030, 30.12.2030 – 5.1.2031
+function finnishTitle(info: TitleInfo): string {
+    const [s, e] = titleRange(info);
+    if (!e) return `${s.day}.${s.month}.${s.year}`;
+    const from =
+        s.year !== e.year
+            ? `${s.day}.${s.month}.${s.year}`
+            : s.month !== e.month
+              ? `${s.day}.${s.month}.`
+              : `${s.day}.`;
+    return `${from} – ${e.day}.${e.month}.${e.year}`;
+}
+
+// 10 Jun 2030, 10 - 16 Jun 2030, 28 Jun - 4 Jul 2030, 30 Dec 2030 - 5 Jan 2031
+function englishTitle(info: TitleInfo): string {
+    const [s, e] = titleRange(info);
+    if (!e) return `${s.day} ${s.monthName} ${s.year}`;
+    const from =
+        s.year !== e.year
+            ? `${s.day} ${s.monthName} ${s.year}`
+            : s.month !== e.month
+              ? `${s.day} ${s.monthName}`
+              : `${s.day}`;
+    return `${from} - ${e.day} ${e.monthName} ${e.year}`;
 }

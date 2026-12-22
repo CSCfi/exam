@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -100,7 +100,7 @@ export class ExaminationToolbarComponent implements OnInit {
                         finalize(() =>
                             this.Examination.logout('i18n_exam_returned', currentExam.hash, {
                                 quitLinkEnabled: currentExam.implementation === 'CLIENT_AUTH',
-                                canFail: false,
+                                leaveOnError: false,
                                 external: currentExam.external,
                             }),
                         ),

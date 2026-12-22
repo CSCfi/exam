@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -34,6 +34,7 @@ libraryDependencies ++= Seq(
   "org.typelevel"           %% "cats-effect"        % "3.7.0",
   "org.jsoup"                % "jsoup"              % "1.23.2",
   "org.postgresql"           % "postgresql"         % "42.7.14",
+  "com.nimbusds"             % "nimbus-jose-jwt"    % "10.5",
   "com.icegreen"             % "greenmail"          % "2.1.8"  % Test,
   "com.icegreen"             % "greenmail-junit4"   % "2.1.8"  % Test,
   "org.eclipse.jetty"        % "jetty-server"       % "12.1.7" % Test,
@@ -54,7 +55,10 @@ dependencyOverrides ++= Seq(
   "com.fasterxml.jackson.module" %% "jackson-module-scala" % "2.21.7",
   "ch.qos.logback"                % "logback-core"         % "1.5.38",
   "ch.qos.logback"                % "logback-classic"      % "1.5.38",
-  "com.sun.mail"                  % "jakarta.mail"         % "1.6.8"
+  "com.sun.mail"                  % "jakarta.mail"         % "1.6.8",
+  "com.google.guava"              % "guava"                % "33.8.0-jre",
+  "at.yawk.lz4"                   % "lz4-java"             % "1.11.4",
+  "org.apache.logging.log4j"      % "log4j-api"            % "2.25.5"
 )
 
 javacOptions ++= Seq("-Xlint:unchecked", "-Xlint:deprecation", "-proc:full")
@@ -65,6 +69,8 @@ Test / testOptions += Tests.Argument(TestFrameworks.ScalaTest, "-oD")
 // Play applies evolutions unconditionally in Test mode - downs included, ignoring autoApply -
 // so such a run can wipe the dev database.
 Test / javaOptions += "-Dconfig.resource=integrationtest.conf"
+// Coverage only applies after `sbt coverage` (see `pnpm coverage:backend`); skip the generated routes
+coverageExcludedFiles                  := ".*/routes/main/.*"
 routesGenerator                        := InjectedRoutesGenerator
 PlayKeys.fileWatchService              := play.dev.filewatch.FileWatchService.polling(500)
 Compile / doc / sources                := Seq.empty

@@ -1,17 +1,18 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
 package features.examination.controllers
 
 import database.EbeanJsonExtensions
-import features.examination.services.ExaminationService.getPath
+import database.EbeanPaths.props
+import features.examination.services.ExaminationService
 import features.examination.services.{
   ExternalExaminationError,
   ExternalExaminationService,
   RequestData
 }
-import io.ebean.text.PathProperties
+import models.questions.ClozeTestAnswer
 import models.user.Role
 import play.api.libs.json.JsValue
 import play.api.mvc.*
@@ -56,16 +57,16 @@ class ExternalExaminationController @Inject() (
       case ExternalExaminationError.ValidationError(message) => Forbidden(message)
 
   def startExam(hash: String): Action[AnyContent] =
-    authenticated.andThen(authorized(Seq(Role.Name.STUDENT))).async { request =>
+    secureAction.andThen(authorized(Seq(Role.Name.STUDENT))).async { request =>
       val user = request.attrs(Auth.ATTR_USER)
       externalExaminationService.startExam(hash, user, extractRequestData(request)).map {
         case Left(error) => toResult(error)
-        case Right(exam) => Ok(exam.asJson(getPath(false)))
+        case Right(exam) => Ok(exam.asJson(ExaminationService.StudentView))
       }
     }
 
   def turnExam(hash: String): Action[AnyContent] =
-    audited.andThen(authenticated).andThen(authorized(Seq(Role.Name.STUDENT))) { request =>
+    audited.andThen(secureAction).andThen(authorized(Seq(Role.Name.STUDENT))) { request =>
       val user = request.attrs(Auth.ATTR_USER)
       externalExaminationService.turnExam(hash, user) match
         case Left(error) => toResult(error)
@@ -73,7 +74,7 @@ class ExternalExaminationController @Inject() (
     }
 
   def abortExam(hash: String): Action[AnyContent] =
-    audited.andThen(authenticated).andThen(authorized(Seq(Role.Name.STUDENT))) { request =>
+    audited.andThen(secureAction).andThen(authorized(Seq(Role.Name.STUDENT))) { request =>
       val user = request.attrs(Auth.ATTR_USER)
       externalExaminationService.abortExam(hash, user) match
         case Left(error) => toResult(error)
@@ -81,7 +82,7 @@ class ExternalExaminationController @Inject() (
     }
 
   def answerMultiChoice(hash: String, qid: Long): Action[JsValue] =
-    audited.andThen(authenticated).andThen(authorized(Seq(Role.Name.STUDENT))).async(parse.json) {
+    audited.andThen(secureAction).andThen(authorized(Seq(Role.Name.STUDENT))).async(parse.json) {
       request =>
         val user      = request.attrs(Auth.ATTR_USER)
         val optionIds = (request.body \ "oids").asOpt[Seq[Long]].getOrElse(Seq.empty)
@@ -99,7 +100,7 @@ class ExternalExaminationController @Inject() (
 
   def answerEssay(hash: String, qid: Long): Action[JsValue] =
     audited
-      .andThen(authenticated)
+      .andThen(secureAction)
       .andThen(authorized(Seq(Role.Name.STUDENT)))
       .andThen(EssayAnswerValidator.filter)
       .async(parse.json) { request =>
@@ -119,7 +120,7 @@ class ExternalExaminationController @Inject() (
 
   def answerClozeTest(hash: String, qid: Long): Action[JsValue] =
     audited
-      .andThen(authenticated)
+      .andThen(secureAction)
       .andThen(authorized(Seq(Role.Name.STUDENT)))
       .andThen(ClozeTestAnswerValidator.filter)
       .async(parse.json) { request =>
@@ -134,6 +135,6 @@ class ExternalExaminationController @Inject() (
         ).map {
           case Left(error) => toResult(error)
           case Right(answer) =>
-            Ok(answer.asJson(PathProperties.parse("(id, objectVersion, answer)")))
+            Ok(answer.asJson(props[ClozeTestAnswer]("(id, objectVersion, answer)")))
         }
       }

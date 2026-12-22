@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -18,10 +18,10 @@ import org.scalatest.BeforeAndAfterEach
 import play.api.Application
 import play.api.http.Status
 import play.api.inject.bind
-import play.api.inject.guice.GuiceApplicationBuilder
 import play.api.libs.json.{JsNumber, Json}
 import play.api.test.Helpers.*
-import services.datetime.{AppClock, FixedAppClock}
+import services.config.ConfigReader
+import services.datetime.*
 
 import java.time.*
 import java.time.format.DateTimeFormatter
@@ -32,18 +32,21 @@ import scala.jdk.CollectionConverters.*
 class CalendarControllerSpec extends BaseIntegrationSpec with BeforeAndAfterEach
     with EbeanQueryExtensions:
 
-  // Anchored to today at 10:00 — consistent with LocalDate.now() in test setup while keeping
+  // Anchored to today at 10:00 — consistent with LocalDate.now(ZoneOffset.UTC) in test setup while keeping
   // the time-of-day safely within working hours and well before midnight
-  val fixedNow: Instant = LocalDate.now().atTime(10, 0).atZone(ZoneOffset.UTC).toInstant
+  val fixedNow: Instant =
+    LocalDate.now(ZoneOffset.UTC).atTime(10, 0).atZone(ZoneOffset.UTC).toInstant
 
   override def fakeApplication(): Application =
-    new GuiceApplicationBuilder()
+    appBuilder
       .overrides(bind[AppClock].toInstance(FixedAppClock(fixedNow)))
       .build()
 
   private val MAIL_TIMEOUT = 5000L
 
   // GreenMail setup for email testing - using GreenMail directly instead of JUnit rule
+  override protected def sendsMail: Boolean = true
+
   private lazy val greenMail = new GreenMail(ServerSetupTest.SMTP)
     .withConfiguration(new GreenMailConfiguration().withDisabledAuthentication())
 
@@ -116,8 +119,10 @@ class CalendarControllerSpec extends BaseIntegrationSpec with BeforeAndAfterEach
         exam.examOwners.add(Option(DB.find(classOf[User], 4L)).orNull)
         exam.save()
 
-        val start = LocalDate.now().plusDays(1).atTime(12, 0).atZone(ZoneOffset.UTC).toInstant
-        val end   = LocalDate.now().plusDays(1).atTime(13, 0).atZone(ZoneOffset.UTC).toInstant
+        val start =
+          LocalDate.now(ZoneOffset.UTC).plusDays(1).atTime(12, 0).atZone(ZoneOffset.UTC).toInstant
+        val end =
+          LocalDate.now(ZoneOffset.UTC).plusDays(1).atTime(13, 0).atZone(ZoneOffset.UTC).toInstant
 
         val callCount = 10
         val latch     = new CountDownLatch(callCount)
@@ -170,8 +175,10 @@ class CalendarControllerSpec extends BaseIntegrationSpec with BeforeAndAfterEach
         exam.examOwners.add(Option(DB.find(classOf[User], 4L)).orNull)
         exam.save()
 
-        val start = LocalDate.now().plusDays(1).atTime(12, 0).atZone(ZoneOffset.UTC).toInstant
-        val end   = LocalDate.now().plusDays(1).atTime(13, 0).atZone(ZoneOffset.UTC).toInstant
+        val start =
+          LocalDate.now(ZoneOffset.UTC).plusDays(1).atTime(12, 0).atZone(ZoneOffset.UTC).toInstant
+        val end =
+          LocalDate.now(ZoneOffset.UTC).plusDays(1).atTime(13, 0).atZone(ZoneOffset.UTC).toInstant
 
         val reservationData = Json.obj(
           "roomId" -> JsNumber(BigDecimal(room.id)),
@@ -208,11 +215,39 @@ class CalendarControllerSpec extends BaseIntegrationSpec with BeforeAndAfterEach
         body must include("information in English here")
         body must include(room.name)
 
+      "give the reservation time on the room's clock in the email" in:
+        val (_, session)               = runIO(loginAsStudent())
+        val (exam, room, _, enrolment) = setupTestData()
+        room.localTimezone = "Asia/Tokyo"
+        room.update()
+
+        // 10:00 - 11:00 in Tokyo, within its opening hours there
+        val start =
+          LocalDate.now(ZoneOffset.UTC).plusDays(1).atTime(1, 0).atZone(ZoneOffset.UTC).toInstant
+        val end = start.plus(Duration.ofHours(1))
+        val reservationData = Json.obj(
+          "roomId" -> JsNumber(BigDecimal(room.id)),
+          "examId" -> JsNumber(BigDecimal(exam.id)),
+          "start"  -> DateTimeFormatter.ISO_INSTANT.format(start),
+          "end"    -> DateTimeFormatter.ISO_INSTANT.format(end)
+        )
+        val result = runIO(
+          makeRequest(POST, "/app/calendar/reservation", Some(reservationData), session = session)
+        )
+        statusOf(result).must(be(Status.OK))
+
+        greenMail.waitForIncomingEmail(MAIL_TIMEOUT, 1) must be(true)
+        val body = GreenMailUtil.getBody(greenMail.getReceivedMessages()(0))
+        body must include("10:00 JST")
+        body must include("11:00 JST")
+
       "create reservation when previous reservation is in future" in:
         val (user, session)                      = runIO(loginAsStudent())
         val (exam, room, reservation, enrolment) = setupTestData()
-        val start = LocalDate.now().plusDays(1).atTime(12, 0).atZone(ZoneOffset.UTC).toInstant
-        val end   = LocalDate.now().plusDays(1).atTime(13, 0).atZone(ZoneOffset.UTC).toInstant
+        val start =
+          LocalDate.now(ZoneOffset.UTC).plusDays(1).atTime(12, 0).atZone(ZoneOffset.UTC).toInstant
+        val end =
+          LocalDate.now(ZoneOffset.UTC).plusDays(1).atTime(13, 0).atZone(ZoneOffset.UTC).toInstant
 
         // Setup existing future reservation (must be after fixedNow=10:00 so checkEnrolment passes)
         reservation.startAt = fixedNow.plus(Duration.ofHours(2))
@@ -255,8 +290,10 @@ class CalendarControllerSpec extends BaseIntegrationSpec with BeforeAndAfterEach
       "create reservation when previous reservation is in past" in:
         val (user, session)                      = runIO(loginAsStudent())
         val (exam, room, reservation, enrolment) = setupTestData()
-        val start = LocalDate.now().plusDays(1).atTime(12, 0).atZone(ZoneOffset.UTC).toInstant
-        val end   = LocalDate.now().plusDays(1).atTime(13, 0).atZone(ZoneOffset.UTC).toInstant
+        val start =
+          LocalDate.now(ZoneOffset.UTC).plusDays(1).atTime(12, 0).atZone(ZoneOffset.UTC).toInstant
+        val end =
+          LocalDate.now(ZoneOffset.UTC).plusDays(1).atTime(13, 0).atZone(ZoneOffset.UTC).toInstant
 
         // Setup past reservation with no-show
         reservation.startAt = fixedNow.minus(Duration.ofDays(1)).minus(Duration.ofMinutes(10))
@@ -303,6 +340,97 @@ class CalendarControllerSpec extends BaseIntegrationSpec with BeforeAndAfterEach
         greenMail.waitForIncomingEmail(MAIL_TIMEOUT, 1) must be(true)
         val mails = greenMail.getReceivedMessages
         mails must have size 1
+
+    "counting the reservation window" should:
+      "count its days in the room's zone" in:
+        ensureTestDataLoaded()
+        app.injector.instanceOf[ConfigReader].getOrCreateSettings(
+          "reservation_window_size",
+          Some("0"),
+          None
+        )
+        val handler = app.injector.instanceOf[CalendarHandler]
+        // At 10:00 UTC it is already the next day at UTC+14
+        val zone       = ZoneId.of("Pacific/Kiritimati")
+        val roomToday  = fixedNow.atZone(zone).toLocalDate
+        val farExamEnd = roomToday.plusYears(1)
+
+        handler.getEndSearchDate(roomToday, farExamEnd, zone) must be(roomToday)
+
+    "choosing the days to search for slots" should:
+      def searchFrom(day: String, examStarts: LocalDate, window: Int = 30): Option[LocalDate] =
+        ensureTestDataLoaded()
+        app.injector.instanceOf[ConfigReader].getOrCreateSettings(
+          "reservation_window_size",
+          Some(window.toString),
+          None
+        )
+        val exam = new Exam
+        exam.periodStart = examStarts.atStartOfDay(ZoneOffset.UTC).toInstant
+        exam.periodEnd = examStarts.plusYears(1).atStartOfDay(ZoneOffset.UTC).toInstant
+        val room = new ExamRoom
+        room.localTimezone = "UTC"
+        app.injector.instanceOf[CalendarHandler].parseSearchDate(day, exam, Some(room))
+
+      val today = fixedNow.atZone(ZoneOffset.UTC).toLocalDate
+
+      "start today, or on the Monday of a later week" in:
+        searchFrom("", today.minusDays(1)) must be(Some(today))
+        searchFrom(today.minusDays(7).toString, today.minusDays(1)) must be(Some(today))
+        val later = today.plusDays(9)
+        searchFrom(later.toString, today.minusDays(1)) must be(
+          Some(later.`with`(java.time.temporal.TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)))
+        )
+
+      "start when the exam period does" in:
+        searchFrom("", today.plusDays(3)) must be(Some(today.plusDays(3)))
+
+      "find nothing past the reservation window" in:
+        searchFrom(today.plusDays(14).toString, today.minusDays(1), window = 7) must be(None)
+
+      "offer nothing for an exam that starts after the window" in:
+        ensureTestDataLoaded()
+        val (exam, room, _, enrolment) = setupTestData()
+        app.injector.instanceOf[ConfigReader].getOrCreateSettings(
+          "reservation_window_size",
+          Some("7"),
+          None
+        )
+        exam.periodStart = today.plusDays(10).atStartOfDay(ZoneOffset.UTC).toInstant
+        exam.periodEnd = today.plusDays(40).atStartOfDay(ZoneOffset.UTC).toInstant
+        exam.update()
+        app.injector.instanceOf[CalendarHandler]
+          .getSlots(enrolment.user, exam, room.id, "", Nil) must be(Right(Json.arr()))
+
+    "listing a room's slots" should:
+      "answer for an unknown room" in:
+        ensureTestDataLoaded()
+        val (exam, _, _, enrolment) = setupTestData()
+        app.injector.instanceOf[CalendarHandler]
+          .getSlots(enrolment.user, exam, 999999L, "", Nil) must be(
+          Left(CalendarHandlerError.RoomNotFound(999999L))
+        )
+
+      "offer nothing in a room out of service or without the accessibility needed" in:
+        ensureTestDataLoaded()
+        val (exam, room, _, enrolment) = setupTestData()
+        val handler                    = app.injector.instanceOf[CalendarHandler]
+        def slots(aids: Seq[Long] = Nil) =
+          handler.getSlots(enrolment.user, exam, room.id, "", aids)
+
+        app.injector.instanceOf[ConfigReader].getOrCreateSettings(
+          "reservation_window_size",
+          Some("30"),
+          None
+        )
+        exam.periodStart = fixedNow.minus(Duration.ofDays(1))
+        exam.periodEnd = fixedNow.plus(Duration.ofDays(30))
+        exam.update()
+        slots() must not be Right(Json.arr())
+        slots(Seq(999999L)) must be(Right(Json.arr()))
+        room.outOfService = true
+        room.update()
+        slots() must be(Right(Json.arr()))
 
     "handling invalid reservations" should:
       "reject reservation with start time in past" in:

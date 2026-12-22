@@ -1,5 +1,5 @@
 <!--
-SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+SPDX-FileCopyrightText: The members of the EXAM Consortium
 
 SPDX-License-Identifier: EUPL-1.2
 -->
@@ -139,6 +139,10 @@ Frontend: `ui/src/app/interceptors/examination.interceptor.ts` inspects every HT
 ### IOP (Inter-Organizational Protocol)
 
 The `iop/` feature on both ends supports collaborative and external exams between institutions. External exam state is synchronized via REST calls to partner institutions. Models for this are prefixed `External*` (e.g. `ExternalExam`, `ExternalReservation`).
+
+#### Protocol versions
+
+What EXAM sends to other installations is built in `app/services/iop/IopPayloads.scala` and locked by `IopPayloadFixturesSpec` against fixtures per protocol version (`test/resources/iop-fixtures/v<N>/`). If that spec fails, the wire format changed: see `docs/iop-protocol-versions.md` for the steps (bump `IopProtocol.Version`, generate fixtures, sync them to XM, add the translation step). Never regenerate a released version's fixtures.
 
 #### XM proxy service
 

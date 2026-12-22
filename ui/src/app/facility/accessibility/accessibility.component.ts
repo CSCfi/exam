@@ -1,10 +1,10 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, Injector, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { FormField, form, required } from '@angular/forms/signals';
+import { form, FormField, required } from '@angular/forms/signals';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import type { Accessibility } from 'src/app/reservation/reservation.model';
 import { ToastService } from 'src/app/shared/toast/toast.service';
@@ -12,6 +12,15 @@ import { AccessibilityService } from './accessibility.service';
 
 @Component({
     templateUrl: './accessibility.component.html',
+    styles: `
+        .indented {
+            margin-inline-start: var(--xm-space-3);
+        }
+        /* A stack stretches its children; keep the button as wide as its text */
+        .create {
+            align-self: start;
+        }
+    `,
     selector: 'xm-accessibility',
     imports: [FormsModule, FormField, TranslateModule],
 })
@@ -23,6 +32,7 @@ export class AccessibilityComponent {
 
     private readonly editNameForms = new Map<number, ReturnType<typeof this.createEditNameForm>>();
 
+    private readonly injector = inject(Injector);
     private readonly accessibilityService = inject(AccessibilityService);
     private readonly toast = inject(ToastService);
     private readonly translate = inject(TranslateService);
@@ -88,7 +98,8 @@ export class AccessibilityComponent {
         }
     }
 
+    // Created on demand from the template, where there is no injection context of its own
     private createEditNameForm(name: string) {
-        return form(signal({ name }));
+        return form(signal({ name }), { injector: this.injector });
     }
 }

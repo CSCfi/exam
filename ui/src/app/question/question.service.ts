@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -6,7 +6,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { Observable, of } from 'rxjs';
-import { map, switchMap, tap } from 'rxjs/operators';
+import { catchError, map, shareReplay, switchMap, tap } from 'rxjs/operators';
 import type { Attachment } from 'src/app/shared/attachment/attachment.model';
 import { AttachmentService } from 'src/app/shared/attachment/attachment.service';
 import { FileService } from 'src/app/shared/file/file.service';
@@ -14,6 +14,9 @@ import { ToastService } from 'src/app/shared/toast/toast.service';
 import {
     ExamSectionQuestion,
     ExamSectionQuestionOption,
+    LtiDeepLinkRequest,
+    LtiDeepLinkResult,
+    LtiTool,
     MultipleChoiceOption,
     Question,
     QuestionDraft,
@@ -27,6 +30,11 @@ export class QuestionService {
     private readonly toast = inject(ToastService);
     private readonly Files = inject(FileService);
     private readonly Attachment = inject(AttachmentService);
+    private readonly ltiActive$ = this.http.get<{ ltiActive: boolean }>('/app/settings/lti').pipe(
+        map((data) => data.ltiActive),
+        catchError(() => of(false)),
+        shareReplay(1),
+    );
 
     getQuestionType = (type: string) => {
         let questionType;
@@ -46,6 +54,9 @@ export class QuestionService {
             case 'claim':
                 questionType = 'ClaimChoiceQuestion';
                 break;
+            case 'lti':
+                questionType = 'LtiQuestion';
+                break;
             default:
                 throw Error('question type not found!');
         }
@@ -53,6 +64,20 @@ export class QuestionService {
     };
 
     getQuestion = (id: number): Observable<ReverseQuestion> => this.http.get<ReverseQuestion>(this.questionsApi(id));
+
+    /** Whether LTI, an optional integration, is in use on this installation. */
+    isLtiActive$ = (): Observable<boolean> => this.ltiActive$;
+
+    /** The LTI tools this installation is registered with, and the parameters each one takes. */
+    getLtiTools$ = (): Observable<LtiTool[]> => this.http.get<LtiTool[]>('/app/lti/tools');
+
+    /** Starts picking content in the tool; the answer names the URL to open the tool's picker at. */
+    startLtiDeepLink$ = (tool: string): Observable<LtiDeepLinkRequest> =>
+        this.http.post<LtiDeepLinkRequest>('/app/lti/deep-link', { tool });
+
+    /** What the teacher picked in the tool. A finished result is given out once. */
+    getLtiDeepLink$ = (id: string): Observable<LtiDeepLinkResult> =>
+        this.http.get<LtiDeepLinkResult>(`/app/lti/deep-link/${id}`);
 
     createQuestion$ = (question: QuestionDraft): Observable<Question> =>
         this.http.post<Question>(this.questionsApi(), this.getQuestionData(question)).pipe(
@@ -126,6 +151,9 @@ export class QuestionService {
         switch (question.type) {
             case 'EssayQuestion':
                 data.expectedWordCount = sectionQuestion.expectedWordCount;
+                data.evaluationType = sectionQuestion.evaluationType;
+                break;
+            case 'LtiQuestion':
                 data.evaluationType = sectionQuestion.evaluationType;
                 break;
         }
@@ -318,6 +346,8 @@ export class QuestionService {
             questionOwners: question.questionOwners,
             tags: question.tags,
             options: question.options,
+            ltiTool: question.ltiTool,
+            ltiCustom: question.ltiCustom,
         };
         if (question.id) {
             questionToUpdate.id = question.id;
@@ -332,6 +362,9 @@ export class QuestionService {
             case 'MultipleChoiceQuestion':
             case 'WeightedMultipleChoiceQuestion':
                 questionToUpdate.options = question.options;
+                break;
+            case 'LtiQuestion':
+                questionToUpdate.defaultEvaluationType = question.defaultEvaluationType;
                 break;
         }
         return questionToUpdate;

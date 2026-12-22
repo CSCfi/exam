@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -52,7 +52,7 @@ export class StatisticsComponent {
     readonly endDate = signal<Date | null>(null);
 
     readonly confirmedQueryParams = signal<QueryParams | null>(null);
-    readonly canSearch = computed(() => !!this.startDate() && !!this.endDate());
+    readonly hasDepartmentFilter = computed(() => this.departments().some((d) => d.filtered));
 
     readonly filteredDepartments = computed(() => {
         const filter = this._departmentFilter().toLowerCase();
@@ -63,7 +63,7 @@ export class StatisticsComponent {
     });
 
     readonly queryParams = computed<QueryParams>(() => {
-        const params: { start?: string; end?: string; dept?: string } = {};
+        const params: QueryParams = {};
         const currentStartDate = this.startDate();
         const currentEndDate = this.endDate();
         if (currentStartDate) {
@@ -74,7 +74,7 @@ export class StatisticsComponent {
         }
         const filteredDepts = this.departments().filter((d) => d.filtered);
         if (filteredDepts.length > 0) {
-            params.dept = filteredDepts.map((d) => d.name).join();
+            params.dept = filteredDepts.map((d) => d.name);
         }
         return params;
     });
@@ -127,8 +127,6 @@ export class StatisticsComponent {
     };
 
     search() {
-        if (this.canSearch()) {
-            this.confirmedQueryParams.set(this.queryParams());
-        }
+        this.confirmedQueryParams.set(this.queryParams());
     }
 }

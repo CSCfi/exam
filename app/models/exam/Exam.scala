@@ -1,10 +1,11 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
 package models.exam
 
-import com.fasterxml.jackson.annotation.{JsonBackReference, JsonManagedReference}
+import cats.syntax.all.*
+import com.fasterxml.jackson.annotation.{JsonBackReference, JsonIgnore, JsonManagedReference}
 import features.exam.copy.ExamCopyContext
 import jakarta.persistence.*
 import models.assessment.*
@@ -87,11 +88,9 @@ class Exam extends OwnedModel with Ordered[Exam] with AttachmentContainer:
   @OneToOne(mappedBy = "exam") var languageInspection: LanguageInspection     = uninitialized
 
   @JsonInstant
-  @Column(name = "exam_active_start_date")
   var periodStart: Instant = uninitialized
 
   @JsonInstant
-  @Column(name = "exam_active_end_date")
   var periodEnd: Instant = uninitialized
 
   @JsonInstant var gradedTime: Instant             = uninitialized
@@ -163,6 +162,16 @@ class Exam extends OwnedModel with Ordered[Exam] with AttachmentContainer:
       languageInspection != null &&
       languageInspection.assignee != null
 
+  /** Who may write the teacher's feedback (text or attachment) on a student's exam copy: the same
+    * users who may open its assessment (ReviewService.getReview). Students are kept out by the role
+    * checks on the routes, not here.
+    */
+  def isFeedbackWritableBy(user: User): Boolean =
+    user.isAdminOrSupport || isChildInspectedOrCreatedOrOwnedBy(user) ||
+      isViewableForLanguageInspector(user)
+
+  // These are derived from fields that are sent themselves, so they stay off the JSON
+  @JsonIgnore
   def isPrivate: Boolean =
     executionType != null &&
       executionType.`type` != ExamExecutionType.Type.PUBLIC.toString &&
@@ -174,9 +183,11 @@ class Exam extends OwnedModel with Ordered[Exam] with AttachmentContainer:
   def markLocked(at: Instant): Unit =
     if lockedAt == null then lockedAt = at
 
+  @JsonIgnore
   def isPrintout: Boolean =
     executionType != null && executionType.`type` == ExamExecutionType.Type.PRINTOUT.toString
 
+  @JsonIgnore
   def isMaturity: Boolean =
     executionType != null && executionType.`type` == ExamExecutionType.Type.MATURITY.toString
 
@@ -188,8 +199,22 @@ class Exam extends OwnedModel with Ordered[Exam] with AttachmentContainer:
   def supportsOptionalSections: Boolean =
     (implementation == null || implementation == ExamImplementation.AQUARIUM) && !isMaturity
 
+  /** Taken outside an exam room: a home exam or one started with SEB. No implementation means an
+    * aquarium exam, as in supportsOptionalSections.
+    */
+  @JsonIgnore
   def isUnsupervised: Boolean =
-    executionType == null || executionType.`type` != ExamImplementation.AQUARIUM.toString
+    implementation != null && implementation != ExamImplementation.AQUARIUM
+
+  /** An LTI question is a live pointer into a tool this installation is registered with as an LTI
+    * platform - the registration is installation-global config, not exam content. Only the tool key
+    * and parameters travel over IOP, so such a question cannot be launched anywhere but here. See
+    * `docs/lti-and-exam-visits.md`.
+    */
+  def hasLtiQuestions: Boolean =
+    examSections.asScala
+      .flatMap(_.sectionQuestions.asScala)
+      .exists(esq => Option(esq.question).map(_.`type`).contains(QuestionType.LtiQuestion))
 
   def setDerivedMaxScores(): Unit =
     examSections.asScala
@@ -205,7 +230,10 @@ class Exam extends OwnedModel with Ordered[Exam] with AttachmentContainer:
         esq.options.asScala.foreach(_.score = 0)
       }
 
-  def createCopy(context: ExamCopyContext): Exam =
+  /** Left as in ExamSectionQuestion.copy. The copy is saved as it goes, so callers that can get a
+    * Left copy inside a transaction and leave it uncommitted.
+    */
+  def createCopy(context: ExamCopyContext): Either[String, Exam] =
     val clone = scalarCopy()
     if !context.shouldExcludeExamOwners then clone.examOwners = examOwners
     if context.shouldSetParent then clone.parent = this
@@ -229,20 +257,22 @@ class Exam extends OwnedModel with Ordered[Exam] with AttachmentContainer:
       inspection.exam = clone
       inspection.save()
 
-    for es <- selectSectionsToCopy(context) do
-      val esCopy = es.copy(clone, context)
-      esCopy.setCreatorWithDate(context.getUser)
-      esCopy.setModifierWithDate(context.getUser)
-      if context.shouldShuffleOptions then
-        esCopy.sectionQuestions.asScala.foreach(shuffleQuestionOptions)
-      esCopy.save()
-      if context.isStudentExam then updateQuestionMetadata(esCopy, context.getUser)
-      clone.examSections.add(esCopy)
-
-    if attachment != null then
-      clone.attachment = attachment.copy()
-
-    clone
+    selectSectionsToCopy(context).toList
+      .traverse_ { es =>
+        es.copy(clone, context).map { esCopy =>
+          esCopy.setCreatorWithDate(context.getUser)
+          esCopy.setModifierWithDate(context.getUser)
+          if context.shouldShuffleOptions then
+            esCopy.sectionQuestions.asScala.foreach(shuffleQuestionOptions)
+          esCopy.save()
+          if context.isStudentExam then updateQuestionMetadata(esCopy, context.getUser)
+          clone.examSections.add(esCopy)
+        }
+      }
+      .map { _ =>
+        if attachment != null then clone.attachment = attachment.copy()
+        clone
+      }
 
   def scalarCopy(): Exam =
     val dest = new Exam

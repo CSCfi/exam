@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -134,11 +134,13 @@ class ReviewService @Inject() (
         |examLanguages(*),
         |parent(*,
         |  course(*),
+        |  gradeScale(*),
         |  examOwners(*),
         |  examInspections(*, user(*))
         |),
         |examParticipation(*, user(*)),
-        |examEnrolments(*)
+        |examEnrolments(*),
+        |examInspections(id, ready, user(id, firstName, lastName, email))
         |)""".stripMargin
     )
     val baseQuery = DB
@@ -191,21 +193,41 @@ class ReviewService @Inject() (
       )
     }.toSeq
 
-  def scoreExamQuestion(id: Long, score: Option[Double]): Either[ReviewError, Unit] =
-    Option(DB.find(classOf[ExamSectionQuestion], id)) match
+  def scoreExamQuestion(id: Long, score: Option[Double], user: User): Either[ReviewError, Unit] =
+    DB.find(classOf[ExamSectionQuestion])
+      .fetch(path[ExamSectionQuestion]("examSection.exam.parent.examOwners"))
+      .where()
+      .idEq(id)
+      .find match
       case Some(question) =>
-        val essayAnswer = Option(question.essayAnswer) match
-          case Some(answer) => answer
-          case None =>
-            val answer = new EssayAnswer
-            answer.save()
-            question.essayAnswer = answer
-            question.update()
-            answer
-        essayAnswer.evaluatedScore = round(score.fold(null: java.lang.Double)(Double.box))
-        essayAnswer.update()
-        Right(())
+        checkScoring(question.examSection.exam, user).map { _ =>
+          scoreEssay(question, score)
+        }
       case None => Left(ReviewError.QuestionNotFound)
+
+  private def scoreEssay(question: ExamSectionQuestion, score: Option[Double]): Unit =
+    val essayAnswer = Option(question.essayAnswer) match
+      case Some(answer) => answer
+      case None =>
+        val answer = new EssayAnswer
+        answer.save()
+        question.essayAnswer = answer
+        question.update()
+        answer
+    essayAnswer.evaluatedScore = rounded(score)
+    essayAnswer.update()
+
+  /** Only the exam's owners, creators and inspectors score, and not once the grade is final. */
+  private def checkScoring(exam: Exam, user: User): Either[ReviewError, Unit] =
+    if isDisallowedToScore(exam, user) then Left(ReviewError.NoPermissionToScore)
+    else if exam.hasState(
+        ExamState.ABORTED,
+        ExamState.REJECTED,
+        ExamState.GRADED_LOGGED,
+        ExamState.ARCHIVED
+      )
+    then Left(ReviewError.NotAllowedToUpdateScoring)
+    else Right(())
 
   def forceScoreExamQuestion(
       id: Long,
@@ -219,22 +241,14 @@ class ReviewService @Inject() (
       .ne(path[ExamSectionQuestion]("question.type"), QuestionType.EssayQuestion)
       .find match
       case Some(esq) =>
-        val exam = esq.examSection.exam
-        if isDisallowedToScore(exam, user) then Left(ReviewError.NoPermissionToScore)
-        else if exam.hasState(
-            ExamState.ABORTED,
-            ExamState.REJECTED,
-            ExamState.GRADED_LOGGED,
-            ExamState.ARCHIVED
-          )
-        then Left(ReviewError.NotAllowedToUpdateScoring)
-        else if score.isDefined && (score.get < esq.getMinScore || score.get > esq.getMaxAssessedScore)
-        then
-          Left(ReviewError.InvalidScoreRange)
-        else
-          esq.forcedScore = round(score.fold(null: java.lang.Double)(Double.box))
-          esq.update()
-          Right(())
+        checkScoring(esq.examSection.exam, user).flatMap { _ =>
+          if score.exists(s => s < esq.getMinScore || s > esq.getMaxAssessedScore) then
+            Left(ReviewError.InvalidScoreRange)
+          else
+            esq.forcedScore = rounded(score)
+            esq.update()
+            Right(())
+        }
       case None => Left(ReviewError.QuestionNotFound)
 
   def updateAssessmentInfo(id: Long, info: Option[String], user: User): Either[ReviewError, Unit] =
@@ -361,6 +375,8 @@ class ReviewService @Inject() (
       .fetch(path[ExamEnrolment]("collaborativeExam"))
       .fetch(path[ExamEnrolment]("exam.executionType"))
       .fetch(path[ExamEnrolment]("reservation"))
+      .fetch(path[ExamEnrolment]("reservation.machine.room"), "localTimezone")
+      .fetch(path[ExamEnrolment]("reservation.externalReservation"), "roomTz")
       .fetch(path[ExamEnrolment]("examinationEventConfiguration.examinationEvent"))
       .fetch(path[ExamEnrolment]("user"), "id, firstName, lastName, email, userIdentifier")
       .fetch(path[ExamEnrolment]("exam.course"), "code, credits")
@@ -391,9 +407,11 @@ class ReviewService @Inject() (
       case Some(exam) =>
         if exam.hasState(ExamState.ABORTED, ExamState.GRADED_LOGGED, ExamState.ARCHIVED) then
           Left(ReviewError.Forbidden)
+        else if !exam.isFeedbackWritableBy(user) then Left(ReviewError.Forbidden)
         else
+          // An existing comment can only be this exam's feedback, not any comment by id
           val comment = commentId match
-            case Some(id) => DB.find(classOf[Comment], id)
+            case Some(id) => Option(exam.examFeedback).filter(_.id.longValue == id).orNull
             case None     => new Comment
           if Option(comment).isEmpty then Left(ReviewError.CommentNotFound)
           else
@@ -489,13 +507,16 @@ class ReviewService @Inject() (
       |    course(*, organisation(*), gradeScale(*, grades(*))),
       |    parent(*, creator(*), gradeScale(*, grades(*)), examOwners(*), examFeedbackConfig(*)),
       |    examOwners(*),
-      |    examEnrolments(information, reservation(*, machine(*, room(*))), examinationEventConfiguration(*, examinationEvent(*))),
+      |    examEnrolments(information,
+      |      reservation(*, machine(id, name, room(id, name, roomCode))),
+      |      examinationEventConfiguration(*, examinationEvent(*))
+      |    ),
       |    examInspections(*, user(*)),
       |    examType(*),
       |    executionType(*),
       |    examSections(*,
       |      sectionQuestions(*,
-      |        question(id, type, question, shared, attachment(fileName)),
+      |        question(id, type, question, shared, attachment(id, fileName)),
       |        options(*, option(id, option, correctOption, claimChoiceType)),
       |        essayAnswer(id, answer, evaluatedScore, attachment(fileName)),
       |        clozeTestAnswer(id, question, answer, score)
@@ -562,3 +583,7 @@ class ReviewService @Inject() (
     }
 
   private def round(src: Double): Double = Math.round(src * 100) / 100.0
+
+  /** No score (a cleared field) stays null; unboxed for rounding, it became 0 */
+  private def rounded(score: Option[Double]): java.lang.Double =
+    score.map(s => Double.box(round(s))).orNull

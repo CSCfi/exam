@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -11,8 +11,8 @@ import org.apache.pekko.stream.scaladsl.StreamConverters
 import play.api.Logging
 import play.api.libs.json.Json
 import play.api.mvc.*
-import security.Auth.authorized
-import security.BlockingIOExecutionContext
+import security.Auth.{AuthenticatedAction, authorized}
+import security.{Auth, BlockingIOExecutionContext, ExamAccess}
 import system.AuditedAction
 import validation.CommaJoinedListValidator
 import validation.core.{ScalaAttrs, Validators}
@@ -20,12 +20,14 @@ import validation.core.{ScalaAttrs, Validators}
 import java.io.{PipedInputStream, PipedOutputStream}
 import javax.inject.Inject
 import scala.concurrent.Future
+import scala.util.control.NonFatal
 
 class StatisticsController @Inject() (
     val controllerComponents: ControllerComponents,
     private val statisticsService: StatisticsService,
     validators: Validators,
     audited: AuditedAction,
+    authenticated: AuthenticatedAction,
     implicit val ec: BlockingIOExecutionContext
 ) extends BaseController
     with EbeanJsonExtensions
@@ -40,7 +42,7 @@ class StatisticsController @Inject() (
     }
 
   def listParticipations(
-      dept: Option[String],
+      dept: List[String],
       start: Option[String],
       end: Option[String]
   ): Action[AnyContent] =
@@ -50,7 +52,7 @@ class StatisticsController @Inject() (
     }
 
   def listReservations(
-      dept: Option[String],
+      dept: List[String],
       start: Option[String],
       end: Option[String]
   ): Action[AnyContent] =
@@ -60,17 +62,17 @@ class StatisticsController @Inject() (
     }
 
   def listIopReservations(
-      dept: Option[String],
+      dept: List[String],
       start: Option[String],
       end: Option[String]
   ): Action[AnyContent] =
     Action.andThen(authorized(Seq(Role.Name.ADMIN))) { _ =>
       val reservations = statisticsService.listIopReservations(dept, start, end)
-      Ok(reservations.asJson)
+      Ok(reservations.asJsonText).as(JSON)
     }
 
   def listPublishedExams(
-      dept: Option[String],
+      dept: List[String],
       start: Option[String],
       end: Option[String]
   ): Action[AnyContent] =
@@ -80,7 +82,7 @@ class StatisticsController @Inject() (
     }
 
   def listResponses(
-      dept: Option[String],
+      dept: List[String],
       start: Option[String],
       end: Option[String]
   ): Action[AnyContent] =
@@ -90,22 +92,27 @@ class StatisticsController @Inject() (
     }
 
   def exportExamQuestionScoresAsExcel(examId: Long): Action[AnyContent] =
-    Action
+    authenticated
       .andThen(authorized(Seq(Role.Name.ADMIN, Role.Name.TEACHER)))
       .andThen(validators.validated(CommaJoinedListValidator))
       .andThen(audited)
       .async { request =>
         val childIds = request.attrs(ScalaAttrs.ID_LIST)
-        val pos      = new PipedOutputStream()
-        val pis      = new PipedInputStream(pos)
-        Future {
-          try statisticsService.streamExamQuestionScoresAsExcel(examId, childIds)(pos)
-          catch case e: Exception => logger.error("Failed to stream question scores Excel", e)
-          finally pos.close()
-        }(using ec)
-        Future.successful(
-          Ok.chunked(StreamConverters.fromInputStream(() => pis))
-            .as(XLSX_MIME)
-            .withHeaders("Content-Disposition" -> "attachment; filename=\"exam_records.xlsx\"")
-        )
+        statisticsService.findExamForQuestionScores(examId) match
+          case None => Future.successful(NotFound)
+          case Some(_) if !ExamAccess.mayReadResults(examId, request.attrs(Auth.ATTR_USER)) =>
+            Future.successful(Forbidden)
+          case Some(parentExam) =>
+            val pos = new PipedOutputStream()
+            val pis = new PipedInputStream(pos)
+            Future {
+              try statisticsService.streamExamQuestionScoresAsExcel(parentExam, childIds)(pos)
+              catch case NonFatal(e) => logger.error("Failed to stream question scores Excel", e)
+              finally pos.close()
+            }(using ec)
+            Future.successful(
+              Ok.chunked(StreamConverters.fromInputStream(() => pis))
+                .as(XLSX_MIME)
+                .withHeaders("Content-Disposition" -> "attachment; filename=\"exam_records.xlsx\"")
+            )
       }

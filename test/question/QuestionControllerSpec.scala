@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -163,8 +163,7 @@ class QuestionControllerSpec extends BaseIntegrationSpec with EbeanQueryExtensio
     "exporting questions" should:
       def exportableQuestionIds: Seq[java.lang.Long] =
         DB.find(classOf[Question])
-          .findList()
-          .asScala
+          .list
           .filter(q =>
             q.`type` != QuestionType.ClaimChoiceQuestion && q.`type` != QuestionType.ClozeTestQuestion
           )
@@ -205,6 +204,15 @@ class QuestionControllerSpec extends BaseIntegrationSpec with EbeanQueryExtensio
         val content = contentAsStringOf(result)
         content must include("<quiz>")
         content.split("<question ").length - 1 must be(questionIds.size)
+
+    "adding question owners" should:
+      "reject question ids that are not numbers" in:
+        val (user, session) = runIO(loginAsTeacher())
+        val body            = Json.obj("questionIds" -> "1,abc")
+        val result = runIO(
+          makeRequest(POST, s"/app/questions/owner/${user.id}", Some(body), session = session)
+        )
+        statusOf(result).must(be(Status.BAD_REQUEST))
 
     "working with claim choice questions" should:
       "create and update claim choice question" in:
@@ -333,10 +341,71 @@ class QuestionControllerSpec extends BaseIntegrationSpec with EbeanQueryExtensio
         val result = runIO(makeRequest(POST, s"/app/question/${q.id}", session = session))
         statusOf(result).must(be(Status.FORBIDDEN))
 
-  // Helper methods
-  /** Fetch the test question fresh from DB and ensure teacher ownership is set up. This avoids test
-    * isolation issues where question owners might be cleared between tests.
-    */
+    // Helper methods
+    /** Fetch the test question fresh from DB and ensure teacher ownership is set up. This avoids
+      * test isolation issues where question owners might be cleared between tests.
+      */
+    "working with LTI questions" should:
+      def ltiDraft(user: User, tool: Option[String], custom: JsObject): JsObject =
+        Json.obj(
+          "type"                  -> "LtiQuestion",
+          "question"              -> "Solve the exercise in Moodle",
+          "defaultMaxScore"       -> 5,
+          "defaultEvaluationType" -> "Points",
+          "ltiCustom"             -> custom,
+          "questionOwners"        -> Json.arr(Json.obj("id" -> JsNumber(BigDecimal(user.id))))
+        ) ++ tool.fold(Json.obj())(t => Json.obj("ltiTool" -> t))
+
+      def create(body: JsObject, session: Session): Result =
+        runIO(makeRequest(POST, "/app/questions", Some(body), session = session))
+
+      // conf/integrationtest.conf registers the `moodle` tool, requiring the parameter `id`.
+      "save the tool and only the parameters it declares" in:
+        val (user, session) = runIO(loginAsTeacher())
+        val result = create(
+          ltiDraft(user, Some("moodle"), Json.obj("id" -> " r-1 ", "course_slug" -> "x")),
+          session
+        )
+        statusOf(result).must(be(Status.OK))
+        val question = DB.find(classOf[Question], (contentAsJsonOf(result) \ "id").as[Long])
+        question.ltiTool must be("moodle")
+        question.ltiCustomParameters must be(Map("id" -> "r-1"))
+
+      "keep the tool and parameters through an update" in:
+        val (user, session) = runIO(loginAsTeacher())
+        val id = (contentAsJsonOf(
+          create(ltiDraft(user, Some("moodle"), Json.obj("id" -> "r-1")), session)
+        ) \ "id").as[Long]
+        val update = ltiDraft(user, Some("moodle"), Json.obj("id" -> "r-2"))
+        statusOf(runIO(put(s"/app/questions/$id", update, session = session))).must(
+          be(Status.OK)
+        )
+        DB.find(classOf[Question], id).ltiCustomParameters must be(Map("id" -> "r-2"))
+
+      "reject a tool that is not configured" in:
+        val (user, session) = runIO(loginAsTeacher())
+        Seq(Some("removed-tool"), None).foreach { tool =>
+          val result = create(ltiDraft(user, tool, Json.obj("id" -> "r-1")), session)
+          withClue(s"tool $tool: ")(statusOf(result).must(be(Status.BAD_REQUEST)))
+          contentAsStringOf(result) must include("i18n_lti_tool_not_configured")
+        }
+
+      "reject a question missing a parameter its tool requires" in:
+        val (user, session) = runIO(loginAsTeacher())
+        val result          = create(ltiDraft(user, Some("moodle"), Json.obj("id" -> " ")), session)
+        statusOf(result).must(be(Status.BAD_REQUEST))
+        contentAsStringOf(result) must include("i18n_lti_parameters_missing")
+
+      "not store LTI fields on other question types" in:
+        val (user, session) = runIO(loginAsTeacher())
+        val essay = ltiDraft(user, Some("moodle"), Json.obj("id" -> "r-1")) ++
+          Json.obj("type" -> "EssayQuestion")
+        val result = create(essay, session)
+        statusOf(result).must(be(Status.OK))
+        val question = DB.find(classOf[Question], (contentAsJsonOf(result) \ "id").as[Long])
+        question.ltiTool must be(null)
+        question.ltiCustom must be(null)
+
   private def getQuestionWithOwnership: Question =
     ensureTestDataLoaded()
     val q = DB
@@ -362,7 +431,9 @@ class QuestionControllerSpec extends BaseIntegrationSpec with EbeanQueryExtensio
       user: User,
       session: play.api.mvc.Session
   ): Unit =
-    val options = question.options.asScala.toList.sortBy(_.id)
+    // Ids come from a sequence Ebean prefetches in batches, so they need not follow insert order
+    def idOf(text: String) =
+      question.options.asScala.find(_.option == text).getOrElse(fail(s"No option $text")).id
     val json = Json.obj(
       "id"       -> JsNumber(BigDecimal(question.id)),
       "type"     -> "WeightedMultipleChoiceQuestion",
@@ -370,17 +441,17 @@ class QuestionControllerSpec extends BaseIntegrationSpec with EbeanQueryExtensio
       "options" -> JsArray(
         Seq(
           Json.obj(
-            "id"           -> JsNumber(BigDecimal(options.head.id)),
+            "id"           -> JsNumber(BigDecimal(idOf("Kumpi"))),
             "defaultScore" -> 1.0,
             "option"       -> "Kumpi"
           ),
           Json.obj(
-            "id"           -> JsNumber(BigDecimal(options(1).id)),
+            "id"           -> JsNumber(BigDecimal(idOf("Kampi"))),
             "defaultScore" -> 1.0,
             "option"       -> "Kampi"
           ),
           Json.obj(
-            "id"           -> JsNumber(BigDecimal(options(2).id)),
+            "id"           -> JsNumber(BigDecimal(idOf("Molemmat"))),
             "defaultScore" -> -1.0,
             "option"       -> "Molemmat"
           )
@@ -442,7 +513,10 @@ class QuestionControllerSpec extends BaseIntegrationSpec with EbeanQueryExtensio
     saved.options.size must be(4)
     saved.getMinDefaultScore must be(minDefaultScore +- 0.01)
 
-    val defaultScores = saved.options.asScala.toList.sortBy(_.id).map(_.defaultScore)
+    // Matched by text: the new option's id need not be the highest (see deleteAddedOption)
+    val defaultScores = Seq("Kumpi", "Kampi", "Molemmat", "Uusi").map(text =>
+      saved.options.asScala.find(_.option == text).getOrElse(fail(s"No option $text")).defaultScore
+    )
     // Handle NaN comparison specially
     expectedDefaultScores.zip(defaultScores).foreach { case (expected, actual) =>
       if (expected.isNaN) Option(actual).forall(_ == 0.0) must be(true)
@@ -467,7 +541,11 @@ class QuestionControllerSpec extends BaseIntegrationSpec with EbeanQueryExtensio
     esq.getMinScore.doubleValue must be(minScore +- 0.01)
     esq.getMaxAssessedScore.doubleValue must be(maxScore +- 0.01)
 
-    val scores = esq.options.asScala.map(_.score)
+    // In option text order rather than by id, which need not follow insert order
+    val textOrder = Seq("Kumpi", "Kampi", "Molemmat", "Uusi")
+    val scores = esq.options.asScala.toList
+      .sortBy(o => textOrder.indexOf(o.option.option))
+      .map(_.score)
     expectedScores.zip(scores).foreach { case (expected, actual) =>
       if (expected.isNaN) Option(actual).forall(_.isNaN) must be(true)
       else if (actual != null)

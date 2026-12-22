@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -129,6 +129,7 @@ class RetentionReservationListSpec extends RetentionSpecBase:
       val eventGradedAt = eventAt.plusDays(1)
       val eventLockedAt = eventAt.plusDays(2)
       eventAttempt.copy.gradedTime = eventGradedAt
+      eventAttempt.copy.assessmentInfo = "Locked info"
       eventAttempt.copy.update()
       eventAttempt.record.timeStamp = eventLockedAt
       eventAttempt.record.update()
@@ -165,4 +166,6 @@ class RetentionReservationListSpec extends RetentionSpecBase:
       val eventUrl  = s"/app/events?examId=${exam.id}&${window(eventAt)}"
       val eventExam = attemptExam(eventUrl, eventAttempt.enrolment.id)
       Instant.parse((eventExam \ "gradedTime").as[String]) mustBe eventGradedAt
+      (eventExam \ "assessmentInfo").as[String] mustBe "Locked info"
+      (eventExam \ "grade").isDefined mustBe true
       Instant.parse((eventExam \ "examRecord" \ "timeStamp").as[String]) mustBe eventLockedAt

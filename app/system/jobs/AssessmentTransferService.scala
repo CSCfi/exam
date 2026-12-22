@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -7,15 +7,12 @@ package system.jobs
 import cats.effect.syntax.all.concurrentParTraverseOps
 import cats.effect.{IO, Resource}
 import cats.syntax.all.*
-import com.fasterxml.jackson.databind.ObjectMapper
+import database.EbeanPaths.path
 import database.{EbeanJsonExtensions, EbeanQueryExtensions}
 import io.ebean.DB
-import io.ebean.text.PathProperties
 import models.enrolment.ExamEnrolment
 import models.iop.ExternalExam
 import play.api.Logging
-import play.api.libs.json.JsonParserSettings
-import play.api.libs.json.jackson.PlayJsonMapperModule
 import play.api.libs.ws.{WSClient, writeableOf_String}
 import play.mvc.Http
 import security.BlockingIOExecutionContext
@@ -40,8 +37,6 @@ class AssessmentTransferService @Inject() (
 
   // Maximum number of concurrent HTTP requests
   private val maxConcurrency = 10
-  private val objectMapper =
-    new ObjectMapper().registerModule(new PlayJsonMapperModule(JsonParserSettings.settings))
 
   private def parseUrl(reservationRef: String) =
     URI.create(s"${configReader.getIopHost}/api/enrolments/$reservationRef/assessment").toURL
@@ -51,14 +46,13 @@ class AssessmentTransferService @Inject() (
     logger.info(s"Transferring back assessment for reservation $ref")
     val url  = parseUrl(ref)
     val ee   = enrolment.externalExam
-    val json = DB.json.toJson(ee, PathProperties.parse("(*, creator(id))"))
-    val node = objectMapper.readTree(json)
+    val body = IopPayloads.assessmentTransfer(ee)
     IO.fromFuture(
       IO(
         wsClient
           .url(url.toString)
           .addHttpHeaders("Content-Type" -> "application/json")
-          .post(node.toString)
+          .post(body)
       )
     ).attempt
       .map {
@@ -103,12 +97,12 @@ class AssessmentTransferService @Inject() (
       DB
         .find(classOf[ExamEnrolment])
         .where
-        .isNotNull("externalExam")
-        .isNull("externalExam.sent")
-        .isNull("externalExam.deliveryAbandonedAt")
-        .isNotNull("externalExam.started")
-        .isNotNull("externalExam.finished")
-        .isNotNull("reservation.externalRef")
+        .isNotNull(path[ExamEnrolment]("externalExam"))
+        .isNull(path[ExamEnrolment]("externalExam.sent"))
+        .isNull(path[ExamEnrolment]("externalExam.deliveryAbandonedAt"))
+        .isNotNull(path[ExamEnrolment]("externalExam.started"))
+        .isNotNull(path[ExamEnrolment]("externalExam.finished"))
+        .isNotNull(path[ExamEnrolment]("reservation.externalRef"))
         .list
         // Attempts that have kept failing for long are tried only once a week
         .filter(e =>

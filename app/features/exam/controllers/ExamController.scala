@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -43,6 +43,7 @@ class ExamController @Inject() (
       case ExamError.UnsupportedExecutionType => BadRequest("Unsupported execution type")
       case ExamError.NoPermissionToCreateByodExam => Forbidden("i18n_access_forbidden")
       case ExamError.ValidationError(message)     => BadRequest(message)
+      case ExamError.CopyFailed(message)          => InternalServerError(message)
       case ExamError.UpdateError(result)          => result
 
   def searchExams(filter: Option[String]): Action[AnyContent] =
@@ -55,7 +56,7 @@ class ExamController @Inject() (
     }
 
   def listPrintouts(): Action[AnyContent] =
-    Action { _ =>
+    authenticated.andThen(authorized(Seq(Role.Name.ADMIN))) { _ =>
       val printouts = examService.listPrintouts()
       val pp = props[Exam](
         "(id, name, course(code), examinationDates(date), examOwners(firstName, lastName))"
@@ -119,29 +120,36 @@ class ExamController @Inject() (
       }
 
   def getExamTypes: Action[AnyContent] =
-    Action { _ =>
-      Ok(examService.getExamTypes.asJson)
+    authenticated.andThen(authorized(Seq(Role.Name.TEACHER, Role.Name.ADMIN, Role.Name.SUPPORT))) {
+      _ =>
+        Ok(examService.getExamTypes.asJson)
     }
 
   def getExamGradeScales: Action[AnyContent] =
-    Action { _ =>
-      Ok(examService.getExamGradeScales.asJson)
+    authenticated.andThen(authorized(Seq(Role.Name.TEACHER, Role.Name.ADMIN, Role.Name.SUPPORT))) {
+      _ =>
+        Ok(examService.getExamGradeScales.asJson)
     }
 
   def getExamExecutionTypes: Action[AnyContent] =
-    Action { _ =>
-      Ok(examService.getExamExecutionTypes.asJson)
+    authenticated.andThen(authorized(Seq(Role.Name.TEACHER, Role.Name.ADMIN, Role.Name.SUPPORT))) {
+      _ =>
+        Ok(examService.getExamExecutionTypes.asJson)
     }
 
   def getExamPreview(id: Long): Action[AnyContent] =
-    authenticated.andThen(
-      authorized(Seq(Role.Name.TEACHER, Role.Name.ADMIN, Role.Name.SUPPORT))
-    ).async { request =>
-      val user = request.attrs(Auth.ATTR_USER)
-      examService.getExamPreview(id, user) match
-        case Left(error) => Future.successful(toResult(error))
-        case Right(exam) => Future.successful(Ok(exam.asJson))
-    }
+    authenticated
+      .andThen(authorized(Seq(Role.Name.TEACHER, Role.Name.ADMIN, Role.Name.SUPPORT)))
+      .andThen(anonymousJsonFilter.apply(Set("creator")))
+      .async { request =>
+        val user = request.attrs(Auth.ATTR_USER)
+        examService.getExamPreview(id, user) match
+          case Left(error) => Future.successful(toResult(error))
+          case Right(exam) =>
+            // The creator of an exam's student copy is the student
+            val studentCopy = exam.anonymous && Option(exam.parent).isDefined
+            Future.successful(writeAnonymousResult(request, Ok(exam.asJson), studentCopy))
+      }
 
   def updateExam(id: Long): Action[JsValue] =
     authenticated

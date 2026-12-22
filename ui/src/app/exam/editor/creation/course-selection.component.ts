@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -19,6 +19,7 @@ import { ToastService } from 'src/app/shared/toast/toast.service';
 @Component({
     selector: 'xm-course-selection',
     templateUrl: './course-selection.component.html',
+    styleUrl: '../../exam.shared.scss',
     imports: [
         NgbPopover,
         ExamCourseComponent,
@@ -87,12 +88,7 @@ export class CourseSelectionComponent {
         if (!currentExam) return;
         this.Exam.updateExam$(currentExam).subscribe({
             next: () => this.router.navigate(['/staff/exams', currentExam.id, 1]),
-            error: (error) => {
-                if (error.data) {
-                    const msg = error.data.message || error.data;
-                    this.toast.error(this.translate.instant(msg));
-                }
-            },
+            error: (err) => this.toast.error(err),
         });
     }
 }

@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+ * SPDX-FileCopyrightText: The members of the EXAM Consortium
  *
  * SPDX-License-Identifier: EUPL-1.2
  */
@@ -23,5 +23,18 @@
 
 .autosave-text {
     color: #727272;
-    margin-top: 1em;
+}
+
+/* Points or save at the start, attachment actions at the end */
+.answer-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--xm-space-2);
+}
+
+// Keeps the place of an LTI frame while its launch waits for its turn
+.lti-frame-placeholder {
+    height: 500px;
 }

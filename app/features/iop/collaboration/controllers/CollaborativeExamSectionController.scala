@@ -1,9 +1,10 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
 package features.iop.collaboration.controllers
 
+import database.EbeanPaths.props
 import database.{EbeanJsonExtensions, EbeanQueryExtensions}
 import features.iop.collaboration.services.*
 import features.question.services.QuestionService
@@ -12,7 +13,7 @@ import io.ebean.text.PathProperties
 import models.exam.Exam
 import models.questions.Question
 import models.questions.QuestionType
-import models.sections.ExamSectionQuestion
+import models.sections.{ExamSection, ExamSectionQuestion}
 import models.user.{Role, User}
 import play.api.Logging
 import play.api.libs.json.JsValue
@@ -28,6 +29,8 @@ import java.time.Instant
 import javax.inject.Inject
 import scala.concurrent.Future
 import scala.jdk.CollectionConverters.*
+
+import CollaborativeExamSectionController.*
 
 class CollaborativeExamSectionController @Inject() (
     wsClient: play.api.libs.ws.WSClient,
@@ -64,7 +67,7 @@ class CollaborativeExamSectionController @Inject() (
       request: play.api.mvc.Request[?],
       examId: Long,
       updater: (Exam, User) => Option[Result],
-      resultProvider: Exam => Option[? <: Model]
+      result: Exam => Option[(Model, PathProperties)]
   ): Future[Result] =
     collaborativeExamAuthorizationService.findCollaborativeExam(examId).flatMap {
       case Left(errorResult) => Future.successful(errorResult)
@@ -80,10 +83,9 @@ class CollaborativeExamSectionController @Inject() (
             updater(exam, user) match
               case Some(err) => Future.successful(err)
               case None =>
-                val pp = PathProperties.parse(
-                  "(*, question(*, attachment(*), questionOwners(*), tags(*), options(*)), options(*, option(*)))"
-                )
-                examLoader.uploadExam(ce, exam, user, resultProvider(exam).orNull, pp)
+                result(exam) match
+                  case Some((model, pp)) => examLoader.uploadExam(ce, exam, user, model, pp)
+                  case None              => examLoader.uploadExam(ce, exam, user)
         }
     }
 
@@ -118,7 +120,9 @@ class CollaborativeExamSectionController @Inject() (
             (body \ "expanded").asOpt[Boolean].foreach(v => es.expanded = v)
             (body \ "lotteryOn").asOpt[Boolean].foreach(v => es.lotteryOn = v)
             (body \ "lotteryItemCount").asOpt[Int].foreach(v =>
-              es.lotteryItemCount = Math.max(1, v)
+              // A section cannot draw more questions than it has
+              val questionCount = Option(es.sectionQuestions).map(_.size()).getOrElse(0)
+              es.lotteryItemCount = Math.max(1, Math.min(v, questionCount))
             )
             (body \ "description").asOpt[String].foreach(v => es.description = v)
             None
@@ -127,7 +131,7 @@ class CollaborativeExamSectionController @Inject() (
         request,
         examId,
         updater,
-        exam => exam.examSections.asScala.find(_.id == sectionId)
+        exam => exam.examSections.asScala.find(_.id == sectionId).map(_ -> SectionProps)
       )
     }
 
@@ -138,7 +142,7 @@ class CollaborativeExamSectionController @Inject() (
       val updater = (exam: Exam, _: User) =>
         ((request.body \ "from").asOpt[Int], (request.body \ "to").asOpt[Int]) match
           case (Some(from), Some(to)) =>
-            checkBounds(from, to) match
+            checkBounds(from, to, exam.examSections.size) match
               case Some(err) => Some(err)
               case None      =>
                 // Reorder by sequenceNumber (TreeSet orders the collection based on it)
@@ -163,12 +167,12 @@ class CollaborativeExamSectionController @Inject() (
       val updater = (exam: Exam, _: User) =>
         ((request.body \ "from").asOpt[Int], (request.body \ "to").asOpt[Int]) match
           case (Some(from), Some(to)) =>
-            checkBounds(from, to) match
-              case Some(err) => Some(err)
-              case None =>
-                exam.examSections.asScala.find(_.id == sectionId) match
-                  case None     => Some(NotFound("i18n_error_not_found"))
-                  case Some(es) =>
+            exam.examSections.asScala.find(_.id == sectionId) match
+              case None => Some(NotFound("i18n_error_not_found"))
+              case Some(es) =>
+                checkBounds(from, to, es.sectionQuestions.size) match
+                  case Some(err) => Some(err)
+                  case None      =>
                     // Reorder by sequenceNumber
                     val questions =
                       es.sectionQuestions.asScala.toSeq.sortBy(_.sequenceNumber).toBuffer
@@ -201,49 +205,51 @@ class CollaborativeExamSectionController @Inject() (
             question.questionOwners.asScala.foreach(CollaborativeExamProcessingService.cleanUser)
 
             // Validate question
-            questionService.validate(question, questionBody) match
-              case Some(message) => Some(BadRequest(message))
-              case None =>
-                val esq = new ExamSectionQuestion()
-                question.id = CollaborativeExamProcessingService.newId()
+            if question.`type` == QuestionType.LtiQuestion then Some(BadRequest(LtiNotAllowed))
+            else
+              questionService.validate(question, questionBody) match
+                case Some(message) => Some(BadRequest(message))
+                case None =>
+                  val esq = new ExamSectionQuestion()
+                  question.id = CollaborativeExamProcessingService.newId()
 
-                if question.`type` == QuestionType.ClaimChoiceQuestion then
-                  // Naturally order generated ids before saving them to question options
-                  val options = question.options.asScala.toSeq
-                  val generatedIds =
-                    options.indices.map(_ => CollaborativeExamProcessingService.newId()).sorted
-                  options.zip(generatedIds).foreach { case (opt, id) => opt.id = id }
-                else
-                  question.options.asScala.foreach(o =>
-                    o.id = CollaborativeExamProcessingService.newId()
-                  )
+                  if question.`type` == QuestionType.ClaimChoiceQuestion then
+                    // Naturally order generated ids before saving them to question options
+                    val options = question.options.asScala.toSeq
+                    val generatedIds =
+                      options.indices.map(_ => CollaborativeExamProcessingService.newId()).sorted
+                    options.zip(generatedIds).foreach { case (opt, id) => opt.id = id }
+                  else
+                    question.options.asScala.foreach(o =>
+                      o.id = CollaborativeExamProcessingService.newId()
+                    )
 
-                esq.id = sectionQuestionId
-                esq.question = question
+                  esq.id = sectionQuestionId
+                  esq.question = question
 
-                // Assert that the sequence number provided is within limits
-                val sequence = Math.min(Math.max(0, seq), es.sectionQuestions.size())
-                updateSequences(es.sectionQuestions.asScala.toList, sequence)
-                esq.sequenceNumber = sequence
+                  // Assert that the sequence number provided is within limits
+                  val sequence = Math.min(Math.max(0, seq), es.sectionQuestions.size())
+                  updateSequences(es.sectionQuestions.asScala.toList, sequence)
+                  esq.sequenceNumber = sequence
 
-                if es.sectionQuestions.contains(esq) || es.hasQuestion(question) then
-                  Some(BadRequest("i18n_question_already_in_section"))
-                else
-                  if question.`type` == QuestionType.EssayQuestion then
-                    // disable auto evaluation for this exam
-                    Option(exam.autoEvaluationConfig).foreach(_.delete())
+                  if es.sectionQuestions.contains(esq) || es.hasQuestion(question) then
+                    Some(BadRequest("i18n_question_already_in_section"))
+                  else
+                    if question.`type` == QuestionType.EssayQuestion then
+                      // disable auto evaluation for this exam
+                      Option(exam.autoEvaluationConfig).foreach(_.delete())
 
-                  // Insert a new section question
-                  esq.creator = user
-                  esq.created = Instant.now()
-                  updateExamQuestion(esq, question)
-                  esq.options.asScala.foreach(o =>
-                    o.id = CollaborativeExamProcessingService.newId()
-                  )
-                  CollaborativeExamProcessingService.cleanUser(user)
-                  es.setModifierWithDate(user)
-                  es.sectionQuestions.add(esq)
-                  None
+                    // Insert a new section question
+                    esq.creator = user
+                    esq.created = Instant.now()
+                    updateExamQuestion(esq, question)
+                    esq.options.asScala.foreach(o =>
+                      o.id = CollaborativeExamProcessingService.newId()
+                    )
+                    CollaborativeExamProcessingService.cleanUser(user)
+                    es.setModifierWithDate(user)
+                    es.sectionQuestions.add(esq)
+                    None
 
       update(
         request,
@@ -253,6 +259,7 @@ class CollaborativeExamSectionController @Inject() (
           exam.examSections.asScala
             .flatMap(_.sectionQuestions.asScala)
             .find(_.id == sectionQuestionId)
+            .map(_ -> QuestionProps)
       )
     }
 
@@ -284,7 +291,7 @@ class CollaborativeExamSectionController @Inject() (
         request,
         examId,
         updater,
-        exam => exam.examSections.asScala.find(_.id == sectionId)
+        exam => exam.examSections.asScala.find(_.id == sectionId).map(_ -> SectionProps)
       )
     }
 
@@ -301,7 +308,7 @@ class CollaborativeExamSectionController @Inject() (
         request,
         examId,
         updater,
-        exam => exam.examSections.asScala.find(_.id == sectionId)
+        exam => exam.examSections.asScala.find(_.id == sectionId).map(_ -> SectionProps)
       )
     }
 
@@ -330,24 +337,37 @@ class CollaborativeExamSectionController @Inject() (
                       val questionBody =
                         JsonDeserializer.deserialize(classOf[Question], toJacksonJson(payload))
 
-                      questionService.validate(questionBody, payload) match
-                        case Some(message) => Future.successful(BadRequest(message))
-                        case None =>
-                          questionBody.options.asScala
-                            .filter(o => Option(o.id).forall(_ == 0))
-                            .foreach(o => o.id = CollaborativeExamProcessingService.newId())
+                      if questionBody.`type` == QuestionType.LtiQuestion then
+                        Future.successful(BadRequest(LtiNotAllowed))
+                      else
+                        questionService.validate(questionBody, payload) match
+                          case Some(message) => Future.successful(BadRequest(message))
+                          case None =>
+                            questionBody.options.asScala
+                              .filter(o => Option(o.id).forall(_ == 0))
+                              .foreach(o => o.id = CollaborativeExamProcessingService.newId())
 
-                          updateExamQuestion(esq, questionBody)
-                          esq.options.asScala.foreach(o =>
-                            o.id = CollaborativeExamProcessingService.newId()
-                          )
+                            updateExamQuestion(esq, questionBody)
+                            esq.options.asScala.foreach(o =>
+                              o.id = CollaborativeExamProcessingService.newId()
+                            )
 
-                          val pp = PathProperties.parse(
-                            "(*, question(*, attachment(*), questionOwners(*), tags(*), options(*)), options(*, option(*)))"
-                          )
-                          examLoader.uploadExam(ce, exam, user, esq, pp)
+                            examLoader.uploadExam(ce, exam, user, esq, QuestionProps)
           }
       }
     }
 
-  // Helper to convert Play JSON to Jackson JSON (for models that still use Jackson)
+object CollaborativeExamSectionController:
+  /** A collaborative exam is taken in every participating installation, but an LTI question can
+    * only be launched by the installation registered with its tool, and its tool and parameters are
+    * never sent to others (IopPayloads).
+    */
+  private val LtiNotAllowed = "i18n_lti_not_in_collaborative_exam"
+
+  // An inline val so that the section spec below can embed it and still be checked as a literal
+  private inline val QuestionSpec =
+    "(*, question(*, attachment(*), questionOwners(*), tags(*), options(*)), options(*, option(*)))"
+
+  private val QuestionProps = props[ExamSectionQuestion](QuestionSpec)
+  private val SectionProps =
+    props[ExamSection]("(*, examMaterials(*), sectionQuestions" + QuestionSpec + ")")

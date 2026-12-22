@@ -1,9 +1,10 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
 package features.iop.collaboration.controllers
 
+import database.EbeanPaths.path
 import database.{EbeanJsonExtensions, EbeanQueryExtensions}
 import features.iop.collaboration.services.*
 import io.ebean.DB
@@ -18,7 +19,7 @@ import play.api.libs.json.*
 import play.api.libs.json.Json.*
 import play.api.libs.ws.JsonBodyWritables
 import play.api.mvc.*
-import security.Auth.{AuthenticatedAction, authorized, subjectNotPresent}
+import security.Auth.{AuthenticatedAction, authorized}
 import security.{Auth, BlockingIOExecutionContext}
 import services.config.ConfigReader
 import services.exam.ExamUpdater
@@ -56,7 +57,7 @@ class CollaborativeExamController @Inject() (
     val examExecutionType = DB
       .find(classOf[ExamExecutionType])
       .where()
-      .eq("type", ExamExecutionType.Type.PUBLIC.toString)
+      .eq(path[ExamExecutionType]("type"), ExamExecutionType.Type.PUBLIC.toString)
       .findOne()
 
     val exam = new Exam()
@@ -159,12 +160,12 @@ class CollaborativeExamController @Inject() (
     }
 
   def listGradeScales(): Action[AnyContent] =
-    controllerComponents.actionBuilder.andThen(subjectNotPresent) { _ =>
+    authenticated.andThen(authorized(Seq(Role.Name.ADMIN, Role.Name.TEACHER))) { _ =>
       val grades = DB
         .find(classOf[GradeScale])
-        .fetch("grades")
+        .fetch(path[GradeScale]("grades"))
         .where()
-        .isNull("externalRef")
+        .isNull(path[GradeScale]("externalRef"))
         .distinct
       Ok(grades.asJson)
     }

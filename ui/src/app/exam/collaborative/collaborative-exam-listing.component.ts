@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -46,6 +46,11 @@ interface ListedCollaborativeExam extends Exam {
 @Component({
     selector: 'xm-collaborative-exam-listing',
     templateUrl: './collaborative-exam-listing.component.html',
+    styles: `
+        .list-search {
+            flex: 0 1 26rem;
+        }
+    `,
     imports: [
         NgbNavModule,
         NgbPopover,

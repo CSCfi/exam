@@ -1,10 +1,16 @@
 /*
- * SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+ * SPDX-FileCopyrightText: The members of the EXAM Consortium
  *
  * SPDX-License-Identifier: EUPL-1.2
  */
 
 @use '../../shared/definitions.scss' as shared;
+
+/* Full width of the page: cancel the page's side padding (set by the app shell on #mainView) */
+:host {
+    display: block;
+    margin-inline: calc(-1 * var(--xm-page-gutter, 0px));
+}
 
 .exam-header {
     background-color: #212121;
@@ -17,7 +23,7 @@
     }
 }
 .exam-mobile-header {
-    background-color: #212121;;
+    background-color: #212121;
     button {
         max-height: 45px;
     }

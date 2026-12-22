@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -18,5 +18,9 @@ object ExternalExamError:
     val message = "Failed to create assessment"
   case object CouldNotDownloadCollaborativeExam extends ExternalExamError:
     val message = "Could not download collaborative exam"
+  case object FailedToCopyExam extends ExternalExamError:
+    val message = "Failed to copy exam"
   case object FailedToProvideEnrolment extends ExternalExamError:
     val message = "Failed to provide enrolment"
+  case object ExamNotTransferable extends ExternalExamError:
+    val message = "Exam contains LTI questions and cannot be taken in another installation"

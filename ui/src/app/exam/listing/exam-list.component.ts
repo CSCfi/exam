@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+// SPDX-FileCopyrightText: The members of the EXAM Consortium
 //
 // SPDX-License-Identifier: EUPL-1.2
 
@@ -29,6 +29,14 @@ type ExamListExam = Exam & { expired: boolean; ownerAggregate: string };
 @Component({
     selector: 'xm-exam-list',
     templateUrl: './exam-list.component.html',
+    styles: `
+        .list-search {
+            max-width: 26rem;
+        }
+        .searching {
+            align-self: start;
+        }
+    `,
     imports: [
         NgbNavModule,
         NgbPopover,

@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+ * SPDX-FileCopyrightText: The members of the EXAM Consortium
  *
  * SPDX-License-Identifier: EUPL-1.2
  */
@@ -31,4 +31,12 @@
     border-radius: 4px;
     vertical-align: bottom;
     margin-right: 10px;
+}
+
+.date-field {
+    max-width: 20rem;
+}
+/* Begin and end dates side by side, the restriction note beside them when it fits */
+.validity {
+    grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 16rem));
 }
