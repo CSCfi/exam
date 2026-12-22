@@ -479,7 +479,7 @@ class ReviewService @Inject() (
       |    executionType(*),
       |    examSections(*,
       |      sectionQuestions(*,
-      |        question(id, type, question, shared, attachment(fileName)),
+      |        question(id, type, question, shared, attachment(id, fileName)),
       |        options(*, option(id, option, correctOption, claimChoiceType)),
       |        essayAnswer(id, answer, evaluatedScore, attachment(fileName)),
       |        clozeTestAnswer(id, question, answer, score)
