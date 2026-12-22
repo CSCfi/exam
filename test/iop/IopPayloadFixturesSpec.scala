@@ -71,6 +71,9 @@ class IopPayloadFixturesSpec extends BaseIntegrationSpec with Matchers:
     // Section questions are an unordered set loaded in row order, which earlier specs can change
     case JsArray(items) if items.nonEmpty && items.forall(i => (i \ "sequenceNumber").isDefined) =>
       JsArray(items.sortBy(i => (i \ "sequenceNumber").asOpt[Int]).map(normalise))
+    // Other collections of objects (e.g. grades) are sets too, compared regardless of order
+    case JsArray(items) if items.nonEmpty && items.forall(_.isInstanceOf[JsObject]) =>
+      JsArray(items.map(normalise).sortBy(Json.stringify))
     case JsArray(items) => JsArray(items.map(normalise))
     case other          => other
 
@@ -95,7 +98,8 @@ class IopPayloadFixturesSpec extends BaseIntegrationSpec with Matchers:
           "fixtures with IOP_FIXTURES_UPDATE=1, push, then run `pnpm run sync-fixtures <branch>` " +
           "in XM and add the matching translation step there. See the class comment.\n"
       ) {
-        actual mustBe expected
+        // The released fixtures are compared, never rewritten, so they get the same normalising
+        actual mustBe normalise(expected)
       }
 
   // The richest exam in the test data: most section questions
