@@ -9,9 +9,12 @@ import base.BaseIntegrationSpec
 import database.EbeanQueryExtensions
 import io.ebean.DB
 import models.assessment.*
+import models.attachment.Attachment
 import models.enrolment.{ExamEnrolment, ExamParticipation, Reservation}
 import models.exam.*
 import models.facility.ExamRoom
+import models.questions.{Question, QuestionType}
+import models.sections.{ExamSection, ExamSectionQuestion}
 import models.user.{Permission, PermissionType, User}
 import play.api.http.Status
 import play.api.libs.json.*
@@ -445,3 +448,31 @@ class ReviewControllerSpec extends BaseIntegrationSpec with EbeanQueryExtensions
         shown must contain(room.roomCode)
         body must not include "internal-secret"
         body must not include "external-secret"
+
+      // The client only downloads a question attachment that has an id (CSCEXAM-1762)
+      "include the id of a question attachment" in:
+        val (_, session) = loginAsTeacherWithExamInspection()
+        val attachment   = new Attachment
+        attachment.fileName = "Doc1.pdf"
+        attachment.save()
+        val question = new Question
+        question.`type` = QuestionType.EssayQuestion
+        question.question = "Aihe1"
+        question.attachment = attachment
+        question.save()
+        val section = new ExamSection
+        section.exam = exam.get
+        section.name = "Essays"
+        section.sequenceNumber = 99
+        section.save()
+        val sectionQuestion = new ExamSectionQuestion
+        sectionQuestion.examSection = section
+        sectionQuestion.question = question
+        sectionQuestion.save()
+
+        val result = runIO(get(s"/app/review/${exam.get.id}", session = session))
+        statusOf(result) must be(Status.OK)
+        val shown = (contentAsJsonOf(result) \\ "attachment")
+          .filter(a => (a \ "fileName").asOpt[String].contains("Doc1.pdf"))
+        shown must not be empty
+        shown.flatMap(a => (a \ "id").asOpt[Long]).distinct must be(Seq(attachment.id))
