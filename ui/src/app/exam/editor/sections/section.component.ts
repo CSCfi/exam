@@ -173,6 +173,11 @@ export class SectionComponent implements OnInit {
 
     lotteryDisabled() {
         const currentSection = this.section();
+        // Switching off is always possible: question points are locked while the lottery is on, so a
+        // section whose points do not match could not be repaired otherwise
+        if (currentSection.lotteryOn) {
+            return false;
+        }
         return (
             !currentSection.sectionQuestions ||
             currentSection.sectionQuestions.length < 2 ||
@@ -187,13 +192,6 @@ export class SectionComponent implements OnInit {
     toggleLottery() {
         const currentSection = this.section();
         if (this.lotteryDisabled()) {
-            this.sectionForm.lotteryOn().value.set(false);
-            const updated = { ...currentSection, lotteryOn: false };
-            this.updated.emit(updated);
-            return;
-        }
-        if (!this.questionPointsMatch()) {
-            this.toast.error(this.translate.instant('i18n_error_lottery_points_not_match'));
             this.sectionForm.lotteryOn().value.set(false);
             const updated = { ...currentSection, lotteryOn: false };
             this.updated.emit(updated);
