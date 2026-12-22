@@ -61,6 +61,12 @@ class IopPayloadFixturesSpec extends BaseIntegrationSpec with Matchers with Ebea
         case (k, v) if Volatile(k) && v != JsNull => k -> JsString(s"<$k>")
         case (k, v)                               => k -> normalise(v)
       })
+    // Section questions are an unordered set loaded in row order, which earlier specs can change
+    case JsArray(items) if items.nonEmpty && items.forall(i => (i \ "sequenceNumber").isDefined) =>
+      JsArray(items.sortBy(i => (i \ "sequenceNumber").asOpt[Int]).map(normalise))
+    // Other collections of objects (e.g. grades) are sets too, compared regardless of order
+    case JsArray(items) if items.nonEmpty && items.forall(_.isInstanceOf[JsObject]) =>
+      JsArray(items.map(normalise).sortBy(Json.stringify))
     case JsArray(items) => JsArray(items.map(normalise))
     case other          => other
 
@@ -73,7 +79,8 @@ class IopPayloadFixturesSpec extends BaseIntegrationSpec with Matchers with Ebea
         "1, and other installations rely on what it sends; a 7.0.x release must not change it. " +
         "See the class comment.\n"
     ) {
-      normalise(payload) mustBe fixture(name)
+      // The fixtures are compared, never rewritten, so they get the same normalising
+      normalise(payload) mustBe normalise(fixture(name))
     }
 
   private def callPrivate[T](target: AnyRef, name: String, args: AnyRef*): T =
