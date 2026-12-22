@@ -387,6 +387,48 @@ class ExternalExaminationControllerSpec
         textualExam.must(include("cloze 2"))
         textualExam.must(include("this is my answer"))
 
+      // Two logins at the same time used to import the visit twice onto one reservation. The
+      // generated test schema forbids that, the production schema does not.
+      "start and turn in the exam when the reservation has a second enrolment" in:
+        val (_, ee, enrolment, _) = setupTestData()
+        DB.sqlUpdate("ALTER TABLE exam_enrolment DROP CONSTRAINT uq_exam_enrolment_reservation_id")
+          .execute()
+        try
+          val duplicateExam = new ExternalExam()
+          duplicateExam.externalRef = ee.externalRef
+          duplicateExam.hash = UUID.randomUUID().toString
+          duplicateExam.created = DateTime.now()
+          duplicateExam.creator = ee.creator
+          duplicateExam.content = ee.content
+          val duplicate = new ExamEnrolment()
+          duplicate.externalExam = duplicateExam
+          duplicate.user = enrolment.user
+          duplicate.reservation = enrolment.reservation
+          duplicate.save()
+
+          val (_, session) = runIO(loginAsStudent())
+          val hash         = enrolment.externalExam.hash
+          statusOf(runIO(get(s"/app/iop/student/exam/$hash", session = session))) must be(
+            Status.OK
+          )
+          statusOf(
+            runIO(put(s"/app/iop/student/exam/$hash", Json.obj(), session = session))
+          ) must be(Status.OK)
+          DB.find(classOf[ExternalExam])
+            .where()
+            .eq("hash", hash)
+            .find
+            .flatMap(e => Option(e.finished)) must not be empty
+        finally
+          // Not through Ebean, whose cascade would delete the shared reservation
+          DB.sqlUpdate("DELETE FROM exam_enrolment WHERE reservation_id = :rid AND id <> :id")
+            .setParameter("rid", enrolment.reservation.id)
+            .setParameter("id", enrolment.id)
+            .execute()
+          DB.sqlUpdate(
+            "ALTER TABLE exam_enrolment ADD CONSTRAINT uq_exam_enrolment_reservation_id UNIQUE (reservation_id)"
+          ).execute()
+
       "answer skip on claim choice question" in:
         val (_, _, enrolment, _) = setupTestData()
         val (user, session)      = runIO(loginAsStudent())
