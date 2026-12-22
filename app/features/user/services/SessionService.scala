@@ -208,27 +208,28 @@ class SessionService @Inject() (
       user: User,
       reservation: Reservation
   ): Future[Either[SessionError, Unit]] =
-    DB.find(classOf[ExamEnrolment]).where().eq(
-      path[ExamEnrolment]("reservation"),
-      reservation
-    ).find match
-      case Some(_) =>
-        // already imported
-        Future.successful(Right(()))
-      case None =>
-        reservation.user = user
-        reservation.update()
-        // None means XM answered but the enrolment could not be created, which is logged there
-        externalExamHandler
-          .requestEnrolment(user, reservation)
-          .map {
-            case Some(_) => Right(())
-            case None    => Left(FailedToHandleExternalReservation)
-          }
-          .recover { case NonFatal(e) =>
-            logger.error(s"Could not request enrolment for reservation ${reservation.id}", e)
-            Left(FailedToHandleExternalReservation)
-          }
+    // exists, not find: a reservation imported twice before the import was locked has two
+    if DB.find(classOf[ExamEnrolment]).where().eq(
+        path[ExamEnrolment]("reservation"),
+        reservation
+      ).exists()
+    then
+      // already imported
+      Future.successful(Right(()))
+    else
+      reservation.user = user
+      reservation.update()
+      // None means XM answered but the enrolment could not be created, which is logged there
+      externalExamHandler
+        .requestEnrolment(user, reservation)
+        .map {
+          case Some(_) => Right(())
+          case None    => Left(FailedToHandleExternalReservation)
+        }
+        .recover { case NonFatal(e) =>
+          logger.error(s"Could not request enrolment for reservation ${reservation.id}", e)
+          Left(FailedToHandleExternalReservation)
+        }
 
   private def getLanguage(code: String): Language =
     val language = Option(code).flatMap { c =>

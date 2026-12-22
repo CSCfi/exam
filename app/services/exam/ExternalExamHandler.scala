@@ -39,7 +39,7 @@ import javax.inject.Inject
 import scala.concurrent.Future
 import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
-import scala.util.{Random, Try}
+import scala.util.{Random, Try, Using}
 
 @ImplementedBy(classOf[ExternalExamHandlerImpl])
 trait ExternalExamHandler:
@@ -136,22 +136,8 @@ class ExternalExamHandlerImpl @Inject() (
             val txt = EbeanMapper.create().writeValueAsString(document)
             EJson.parseObject(txt)
 
-          val ee = new ExternalExam()
-          ee.externalRef = externalRef
-          ee.hash = ref
-          ee.content = content
-          ee.creator = user
-          ee.created = Instant.now()
-          ee.save()
-
-          val enrolment = new ExamEnrolment()
-          enrolment.externalExam = ee
-          enrolment.reservation = reservation
-          enrolment.user = user
-          enrolment.setRandomDelay()
-          enrolment.save()
-          enrolment
-        }.fold(
+          saveEnrolment(user, reservation, externalRef, ref, content)
+        }.flatten.fold(
           e => {
             logger.error("Failed to create enrolment", e)
             None
@@ -159,6 +145,52 @@ class ExternalExamHandlerImpl @Inject() (
           Some(_)
         )
     }
+
+  /** Two logins at the same time (two windows, a restored browser session) both get here, so the
+    * reservation is locked and checked again before saving. Without that both saved an enrolment,
+    * and the second one broke the student's logins and exam for the rest of the reservation.
+    */
+  private def saveEnrolment(
+      user: User,
+      reservation: Reservation,
+      externalRef: String,
+      ref: String,
+      content: java.util.Map[String, Object]
+  ): Try[ExamEnrolment] = Try {
+    Using.resource(DB.beginTransaction()) { tx =>
+      // Plain SQL: loading a Reservation joins its enrolments, and Postgres refuses FOR UPDATE there
+      DB.sqlQuery("SELECT id FROM reservation WHERE id = :id FOR UPDATE")
+        .setParameter("id", reservation.id)
+        .findOne()
+      val existing = DB
+        .find(classOf[ExamEnrolment])
+        .where()
+        .eq(path[ExamEnrolment]("reservation.id"), reservation.id)
+        .setMaxRows(1)
+        .findList()
+        .asScala
+        .headOption
+      val enrolment = existing.getOrElse {
+        val ee = new ExternalExam()
+        ee.externalRef = externalRef
+        ee.hash = ref
+        ee.content = content
+        ee.creator = user
+        ee.created = Instant.now()
+        ee.save()
+
+        val created = new ExamEnrolment()
+        created.externalExam = ee
+        created.reservation = reservation
+        created.user = user
+        created.setRandomDelay()
+        created.save()
+        created
+      }
+      tx.commit()
+      enrolment
+    }
+  }
 
   override def notifyAndAutoEvaluate(exam: Exam): Unit =
     if exam.state == ExamState.REVIEW then

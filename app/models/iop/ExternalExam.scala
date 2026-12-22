@@ -19,7 +19,8 @@ import scala.compiletime.uninitialized
 
 @Entity
 class ExternalExam extends GeneratedIdentityModel:
-  @OneToOne var creator: User                         = uninitialized
+  // One per visit, so a student who visits more than once has several
+  @ManyToOne var creator: User                        = uninitialized
   @DbJsonB var content: java.util.Map[String, Object] = uninitialized
   @JsonInstant var created: Instant                   = uninitialized
   @JsonInstant var started: Instant                   = uninitialized
