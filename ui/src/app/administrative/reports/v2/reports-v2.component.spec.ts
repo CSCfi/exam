@@ -217,7 +217,7 @@ describe('ReportsV2Component', () => {
         translate.setTranslation(
             'fi',
             {
-                i18n_reports_page_indicator: 'Sivu {{current}} / {{total}}',
+                i18n_page_number: 'Sivu {{number}}',
                 i18n_reports_page_size: 'Tuloksia sivulla',
                 i18n_reports_result_count: 'Hakutuloksia: {{count}} (näytetään {{visible}})',
                 i18n_reports_no_data: 'Valituilla hakuehdoilla ei löytynyt tietoja.',
@@ -255,7 +255,7 @@ describe('ReportsV2Component', () => {
         expect(compiled.querySelector('table')).toBeTruthy();
         expect(compiled.querySelectorAll('thead th').length).toBeGreaterThan(0);
         expect(compiled.querySelector('.reports-empty-message')?.textContent).toContain('i18n_reports_select_filter');
-        expect(compiled.querySelector('nav[aria-label="i18n_reports_pagination"]')).toBeNull();
+        expect(compiled.querySelector('xm-paginator')).toBeNull();
         expect(listReservationsMock).not.toHaveBeenCalled();
     });
 
@@ -287,7 +287,6 @@ describe('ReportsV2Component', () => {
         component.sort('firstName');
         const sortedRows = component.sortedReportData();
         expect(sortedRows).toHaveLength(753);
-        expect(component.totalPages()).toBe(26);
         expect(component.paginatedReportData()).toEqual(sortedRows.slice(0, 30));
 
         fixture.detectChanges();
@@ -297,26 +296,20 @@ describe('ReportsV2Component', () => {
         expect(resultCount?.textContent).toContain('Hakutuloksia: 753 (näytetään 30)');
         const pageSizeSelect = compiled.querySelector('#reports-page-size') as HTMLSelectElement;
         expect(Array.from(pageSizeSelect.options, (option) => option.value)).toEqual(['30', '50', '100', '250']);
-        const pagination = compiled.querySelector('nav[aria-label="i18n_reports_pagination"]');
-        expect(pagination).toBeTruthy();
-        const previousButton = Array.from(pagination?.querySelectorAll('button') ?? []).find((button) =>
-            button.textContent?.includes('i18n_reports_previous_page'),
-        );
-        const nextButton = Array.from(pagination?.querySelectorAll('button') ?? []).find((button) =>
-            button.textContent?.includes('i18n_reports_next_page'),
-        );
-        expect(previousButton?.disabled).toBe(true);
-        expect(nextButton?.disabled).toBe(false);
-        expect(pagination?.textContent).toContain('Sivu 1 / 26');
-        expect(pagination?.querySelector('.xm-badge')).toBeTruthy();
+        const pageButton = (label: string) =>
+            compiled.querySelector<HTMLButtonElement>(`xm-paginator button[aria-label="${label}"]`);
+        const currentPageLabel = () =>
+            compiled.querySelector('xm-paginator [aria-current="page"]')?.getAttribute('aria-label');
+        expect(currentPageLabel()).toBe('Sivu 1');
+        expect(pageButton('Sivu 26')).toBeTruthy();
+        expect(pageButton('i18n_previous_page')).toBeNull();
         expect(compiled.querySelectorAll('tbody tr')).toHaveLength(30);
 
-        component.nextPage();
-        expect(component.currentPage()).toBe(2);
+        pageButton('i18n_next_page')?.click();
+        expect(component.currentPage()).toBe(1);
         expect(component.paginatedReportData()).toEqual(sortedRows.slice(30, 60));
         fixture.detectChanges();
-        expect(previousButton?.disabled).toBe(false);
-        expect(pagination?.textContent).toContain('Sivu 2 / 26');
+        expect(currentPageLabel()).toBe('Sivu 2');
         expect(resultCount?.textContent).toContain('Hakutuloksia: 753 (näytetään 30)');
         expect(compiled.querySelectorAll('tbody tr')).toHaveLength(30);
 
@@ -324,13 +317,12 @@ describe('ReportsV2Component', () => {
         pageSizeSelect.dispatchEvent(new Event('change'));
         fixture.detectChanges();
         expect(component.pageSize()).toBe(50);
-        expect(component.currentPage()).toBe(1);
-        expect(component.totalPages()).toBe(16);
+        expect(component.currentPage()).toBe(0);
         expect(component.paginatedReportData()).toEqual(sortedRows.slice(0, 50));
         expect(resultCount?.textContent).toContain('Hakutuloksia: 753 (näytetään 50)');
         expect(compiled.querySelectorAll('tbody tr')).toHaveLength(50);
 
-        component.currentPage.set(component.totalPages());
+        pageButton('Sivu 16')?.click();
         fixture.detectChanges();
         expect(component.paginatedReportData()).toEqual(sortedRows.slice(750));
         expect(resultCount?.textContent).toContain('Hakutuloksia: 753 (näytetään 3)');
@@ -339,19 +331,16 @@ describe('ReportsV2Component', () => {
         pageSizeSelect.value = '30';
         pageSizeSelect.dispatchEvent(new Event('change'));
         fixture.detectChanges();
-        expect(component.currentPage()).toBe(1);
+        expect(component.currentPage()).toBe(0);
 
-        component.previousPage();
-        expect(component.currentPage()).toBe(1);
-
-        component.currentPage.set(component.totalPages());
+        pageButton('Sivu 26')?.click();
         expect(component.paginatedReportData()).toEqual(sortedRows.slice(750));
         fixture.detectChanges();
-        expect(nextButton?.disabled).toBe(true);
+        expect(pageButton('i18n_next_page')).toBeNull();
         expect(compiled.querySelectorAll('tbody tr')).toHaveLength(3);
 
         component.setColumnSearch('firstName', 'Student100');
-        expect(component.currentPage()).toBe(1);
+        expect(component.currentPage()).toBe(0);
         expect(component.sortedReportData().map((row) => row.firstName)).toEqual([
             'Student100',
             'Student1000',
@@ -361,6 +350,7 @@ describe('ReportsV2Component', () => {
         expect(component.paginatedReportData()).toHaveLength(4);
         fixture.detectChanges();
         expect(resultCount?.textContent).toContain('Hakutuloksia: 4 (näytetään 4)');
+        expect(compiled.querySelector('xm-paginator')).toBeNull();
 
         component.setColumnSearch('firstName', 'no matching student');
         fixture.detectChanges();
@@ -368,19 +358,19 @@ describe('ReportsV2Component', () => {
         expect(compiled.querySelector('.reports-empty-message')?.textContent).toContain(
             'Valituilla hakuehdoilla ei löytynyt tietoja.',
         );
-        expect(compiled.querySelector('nav[aria-label="i18n_reports_pagination"]')).toBeNull();
+        expect(compiled.querySelector('xm-paginator')).toBeNull();
 
         component.setColumnSearch('firstName', '');
-        component.nextPage();
+        component.pageSelected({ page: 1 });
         component.sort('lastName');
-        expect(component.currentPage()).toBe(1);
+        expect(component.currentPage()).toBe(0);
 
-        component.nextPage();
+        component.pageSelected({ page: 1 });
         component.status.set('PUBLISHED');
         TestBed.flushEffects();
         vi.advanceTimersByTime(350);
         expect(component.reportData()).toHaveLength(3);
-        expect(component.currentPage()).toBe(1);
+        expect(component.currentPage()).toBe(0);
         expect(component.paginatedReportData()).toHaveLength(3);
     });
 
@@ -586,7 +576,7 @@ describe('ReportsV2Component', () => {
         expect(component.endDate()).toBeNull();
         expect(component.reportData()).toEqual([]);
         expect(compiled.querySelector('.reports-empty-message')?.textContent).toContain('i18n_reports_select_filter');
-        expect(compiled.querySelector('nav[aria-label="i18n_reports_pagination"]')).toBeNull();
+        expect(compiled.querySelector('xm-paginator')).toBeNull();
         expect(listReservationsMock).toHaveBeenCalledTimes(2);
     });
 
@@ -607,7 +597,7 @@ describe('ReportsV2Component', () => {
         expect(compiled.querySelector('.reports-empty-message')?.textContent).toContain(
             'Valituilla hakuehdoilla ei löytynyt tietoja.',
         );
-        expect(compiled.querySelector('nav[aria-label="i18n_reports_pagination"]')).toBeNull();
+        expect(compiled.querySelector('xm-paginator')).toBeNull();
     });
 
     it('should discard cached results when every filter is cleared', () => {
@@ -1162,7 +1152,7 @@ describe('ReportsV2Component', () => {
 
         component.sort('firstName');
         component.visibleColumns.set(['firstName', 'examId']);
-        component.currentPage.set(component.totalPages());
+        component.pageSelected({ page: 25 });
         expect(component.paginatedReportData()).toHaveLength(3);
 
         fixture.detectChanges();
@@ -1177,7 +1167,7 @@ describe('ReportsV2Component', () => {
         expect(rows.every((row) => row.length === 2)).toBe(true);
         expect(rows[0][0]).toBe('Student0');
         expect(rows.at(-1)?.[0]).toBe('Student998');
-        expect(component.currentPage()).toBe(component.totalPages());
+        expect(component.currentPage()).toBe(25);
     });
 
     it('should render sortable icon when column is unsorted and caret icons when sorted', () => {

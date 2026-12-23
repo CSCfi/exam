@@ -28,6 +28,7 @@ import { PageHeaderComponent } from 'src/app/shared/components/page-header.compo
 import { DatePickerComponent } from 'src/app/shared/date/date-picker.component';
 import { FileService } from 'src/app/shared/file/file.service';
 import { CommonExamService } from 'src/app/shared/miscellaneous/common-exam.service';
+import { PaginatorComponent } from 'src/app/shared/paginator/paginator.component';
 import { DropdownSelectComponent } from 'src/app/shared/select/dropdown-select.component';
 import { Option } from 'src/app/shared/select/select.model';
 
@@ -101,6 +102,7 @@ const STATE_CLASSES: Record<string, string> = {
         DatePickerComponent,
         DropdownSelectComponent,
         PageHeaderComponent,
+        PaginatorComponent,
         PageContentComponent,
     ],
     providers: [DatePipe],
@@ -152,7 +154,7 @@ export class ReportsV2Component {
     readonly examMethodOptions = signal<Option<string, string>[]>([]);
     readonly columnOptions = signal<Option<string, string>[]>([]);
     readonly reportData = signal<ReportRow[]>([]);
-    readonly currentPage = signal(1);
+    readonly currentPage = signal(0);
     readonly pageSize = signal(30);
     readonly pageSizes: number[] = [30, 50, 100, 250];
     readonly displayedColumns = computed(() => {
@@ -193,10 +195,8 @@ export class ReportsV2Component {
         });
     });
 
-    readonly totalPages = computed(() => Math.max(1, Math.ceil(this.sortedReportData().length / this.pageSize())));
-
     readonly paginatedReportData = computed(() => {
-        const start = (this.currentPage() - 1) * this.pageSize();
+        const start = this.currentPage() * this.pageSize();
         return this.sortedReportData().slice(start, start + this.pageSize());
     });
 
@@ -452,7 +452,7 @@ export class ReportsV2Component {
                 delete updated[columnId];
                 return updated;
             });
-            this.currentPage.set(1);
+            this.currentPage.set(0);
         } else {
             this.visibleColumns.set([...current, columnId]);
         }
@@ -465,13 +465,13 @@ export class ReportsV2Component {
     hideAllColumns() {
         this.visibleColumns.set([]);
         this.columnSearchTerms.set({});
-        this.currentPage.set(1);
+        this.currentPage.set(0);
     }
 
     setColumnSearch(columnId: string | undefined, term: string) {
         if (!columnId) return;
         this.columnSearchTerms.update((terms) => ({ ...terms, [columnId]: term }));
-        this.currentPage.set(1);
+        this.currentPage.set(0);
     }
 
     columnSearchTypeahead(columnId: string) {
@@ -511,7 +511,7 @@ export class ReportsV2Component {
 
     sort(columnId: string) {
         const col = columnId as keyof ReportRow;
-        this.currentPage.set(1);
+        this.currentPage.set(0);
         if (this.sortColumn() === col) {
             this.sortDirection.update((d) => (d === 'asc' ? 'desc' : 'asc'));
         } else {
@@ -555,19 +555,15 @@ export class ReportsV2Component {
         this.resizingColumn.set(true);
     }
 
-    previousPage() {
-        this.currentPage.update((page) => Math.max(1, page - 1));
-    }
-
-    nextPage() {
-        this.currentPage.update((page) => Math.min(this.totalPages(), page + 1));
+    pageSelected(event: { page: number }) {
+        this.currentPage.set(event.page);
     }
 
     pageSizeChanged(event: Event) {
         const selectedPageSize = Number((event.target as HTMLSelectElement).value);
         if (this.pageSizes.includes(selectedPageSize)) {
             this.pageSize.set(selectedPageSize);
-            this.currentPage.set(1);
+            this.currentPage.set(0);
         }
     }
 
@@ -749,7 +745,7 @@ export class ReportsV2Component {
     }
 
     private setReportData(rows: ReportRow[]) {
-        this.currentPage.set(1);
+        this.currentPage.set(0);
         this.reportData.set(rows);
     }
 
