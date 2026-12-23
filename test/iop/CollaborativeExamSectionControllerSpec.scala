@@ -189,7 +189,11 @@ class CollaborativeExamSectionControllerSpec
         val result = runIO(
           put(s"/app/iop/exams/${ce.id}/sections/${section.id}/questions/987654321", body, session)
         )
-        statusOf(result) must be(Status.BAD_REQUEST)
+        // Has failed with a 404 in CI once: show what was not found
+        val stored = examServlet.getExam.examSections.asScala
+          .map(es => es.id -> es.sectionQuestions.asScala.map(_.id))
+        withClue(s"${contentAsStringOf(result)}, section ${section.id}, in XM: $stored: "):
+          statusOf(result) must be(Status.BAD_REQUEST)
         contentAsStringOf(result) must be("i18n_lti_not_in_collaborative_exam")
         val after = examServlet.getExam.examSections.asScala.minBy(_.sequenceNumber)
         after.sectionQuestions.asScala.map(
