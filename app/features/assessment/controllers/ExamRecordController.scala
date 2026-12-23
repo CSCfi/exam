@@ -7,20 +7,18 @@ package features.assessment.controllers
 import database.EbeanJsonExtensions
 import features.assessment.services.{ExamRecordError, ExamRecordService}
 import models.user.Role
-import org.apache.pekko.stream.scaladsl.StreamConverters
-import play.api.Logging
 import play.api.libs.json.JsValue
 import play.api.mvc.*
 import security.Auth.{AuthenticatedAction, authorized}
 import security.{Auth, BlockingIOExecutionContext, ExamAccess}
+import services.file.StreamedFile
 import system.AuditedAction
 import validation.CommaJoinedListValidator
 import validation.core.{ScalaAttrs, Validators}
 
-import java.io.{OutputStream, PipedInputStream, PipedOutputStream}
+import java.io.OutputStream
 import javax.inject.Inject
 import scala.concurrent.Future
-import scala.util.control.NonFatal
 
 class ExamRecordController @Inject() (
     val controllerComponents: ControllerComponents,
@@ -30,8 +28,7 @@ class ExamRecordController @Inject() (
     private val examRecordService: ExamRecordService,
     implicit val ec: BlockingIOExecutionContext
 ) extends BaseController
-    with EbeanJsonExtensions
-    with Logging:
+    with EbeanJsonExtensions:
 
   private val XLSX_MIME  = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
   private val CSV_MIME   = "text/csv"
@@ -40,15 +37,8 @@ class ExamRecordController @Inject() (
   private def streamChunked(mimeType: String, headers: (String, String)*)(
       write: OutputStream => Unit
   ): Future[Result] =
-    val pos = new PipedOutputStream()
-    val pis = new PipedInputStream(pos)
-    Future {
-      try write(pos)
-      catch case NonFatal(e) => logger.error("File generation failed", e)
-      finally pos.close()
-    }(using ec)
     Future.successful(
-      Ok.chunked(StreamConverters.fromInputStream(() => pis))
+      Ok.chunked(StreamedFile.source("exam records")(write))
         .as(mimeType)
         .withHeaders(headers*)
     )

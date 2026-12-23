@@ -7,20 +7,17 @@ package features.admin.controllers
 import database.EbeanJsonExtensions
 import features.admin.services.StatisticsService
 import models.user.Role
-import org.apache.pekko.stream.scaladsl.StreamConverters
-import play.api.Logging
 import play.api.libs.json.Json
 import play.api.mvc.*
 import security.Auth.{AuthenticatedAction, authorized}
 import security.{Auth, BlockingIOExecutionContext, ExamAccess}
+import services.file.StreamedFile
 import system.AuditedAction
 import validation.CommaJoinedListValidator
 import validation.core.{ScalaAttrs, Validators}
 
-import java.io.{PipedInputStream, PipedOutputStream}
 import javax.inject.Inject
 import scala.concurrent.Future
-import scala.util.control.NonFatal
 
 class StatisticsController @Inject() (
     val controllerComponents: ControllerComponents,
@@ -30,8 +27,7 @@ class StatisticsController @Inject() (
     authenticated: AuthenticatedAction,
     implicit val ec: BlockingIOExecutionContext
 ) extends BaseController
-    with EbeanJsonExtensions
-    with Logging:
+    with EbeanJsonExtensions:
 
   private val XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
@@ -103,15 +99,9 @@ class StatisticsController @Inject() (
           case Some(_) if !ExamAccess.mayReadResults(examId, request.attrs(Auth.ATTR_USER)) =>
             Future.successful(Forbidden)
           case Some(parentExam) =>
-            val pos = new PipedOutputStream()
-            val pis = new PipedInputStream(pos)
-            Future {
-              try statisticsService.streamExamQuestionScoresAsExcel(parentExam, childIds)(pos)
-              catch case NonFatal(e) => logger.error("Failed to stream question scores Excel", e)
-              finally pos.close()
-            }(using ec)
+            val write = statisticsService.streamExamQuestionScoresAsExcel(parentExam, childIds)
             Future.successful(
-              Ok.chunked(StreamConverters.fromInputStream(() => pis))
+              Ok.chunked(StreamedFile.source("question scores")(write))
                 .as(XLSX_MIME)
                 .withHeaders("Content-Disposition" -> "attachment; filename=\"exam_records.xlsx\"")
             )

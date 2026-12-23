@@ -11,6 +11,7 @@ import org.apache.pekko.stream.scaladsl.StreamConverters
 import play.api.mvc.*
 import security.Auth.{AuthenticatedAction, authorized}
 import security.{Auth, BlockingIOExecutionContext}
+import services.file.StreamedFile
 import system.interceptors.SensitiveDataFilter
 
 import java.io.{PipedInputStream, PipedOutputStream}
@@ -58,14 +59,8 @@ class StudentActionsController @Inject() (
           case Left(StudentActionsError.ExamNotFound) =>
             Future.successful(NotFound(StudentActionsError.ExamNotFound.message))
           case Right(writer) =>
-            val pos = new PipedOutputStream()
-            val pis = new PipedInputStream(pos)
-            Future {
-              try writer(pos)
-              finally pos.close()
-            }(using ec)
             Future.successful(
-              Ok.chunked(StreamConverters.fromInputStream(() => pis))
+              Ok.chunked(StreamedFile.source("exam score report")(writer))
                 .as(XLSX_MIME)
                 .withHeaders("Content-Disposition" -> "attachment; filename=\"exam_records.xlsx\"")
             )
