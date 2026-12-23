@@ -41,6 +41,7 @@ interface ReportRow {
     courseName: string;
     examName: string;
     teachers: string;
+    registrationTime: string;
     reservationStart: string;
     reservationEnd: string;
     participationStart: string;
@@ -253,6 +254,7 @@ export class ReportsV2Component {
             { id: 'courseName', label: 'i18n_course_name' },
             { id: 'examName', label: 'i18n_exam_name' },
             { id: 'teachers', label: 'i18n_exam_owners' },
+            { id: 'registrationTime', label: 'i18n_registration_time' },
             { id: 'reservationStart', label: 'i18n_reservation_start' },
             { id: 'reservationEnd', label: 'i18n_reservation_end' },
             { id: 'participationStart', label: 'i18n_participation_start' },
@@ -742,8 +744,11 @@ export class ReportsV2Component {
                     examName: exam?.name ?? '',
                     teachers:
                         (exam?.examOwners?.length ? exam.examOwners : exam?.parent?.examOwners)
-                            ?.map((o) => `${o.firstName} ${o.lastName} (${o.email})`)
+                            ?.map((o) => `${o.firstName} ${o.lastName}` + (o.email ? ` (${o.email})` : ''))
                             .join(', ') ?? '',
+                    registrationTime: enrolment?.enrolledOn
+                        ? DateTime.fromISO(enrolment.enrolledOn as string).toFormat('yyyy-MM-dd HH:mm')
+                        : '',
                     reservationStart: r.startAt ? roomTime(r.startAt) : '',
                     reservationEnd: r.endAt ? roomTime(r.endAt) : '',
                     participationStart: participation?.started ? roomTime(participation.started) : '',

@@ -387,6 +387,20 @@ SPDX-License-Identifier: EUPL-1.2
                                 }
                             </th>
                         }
+                        @if (visibleColumns().includes('registrationTime')) {
+                            <th class="sortable" [class.sorted]="sortColumn() === 'registrationTime'">
+                                {{ 'i18n_registration_time' | translate }}
+                                @if (sortColumn() === 'registrationTime') {
+                                    <i
+                                        class="bi"
+                                        [class.bi-caret-up-fill]="sortDirection() === 'asc'"
+                                        [class.bi-caret-down-fill]="sortDirection() === 'desc'"
+                                    ></i>
+                                } @else {
+                                    <i class="bi bi-arrow-down-up text-muted"></i>
+                                }
+                            </th>
+                        }
                         @if (visibleColumns().includes('reservationStart')) {
                             <th class="sortable" [class.sorted]="sortColumn() === 'reservationStart'">
                                 {{ 'i18n_reservation_start' | translate }}
@@ -704,6 +718,9 @@ SPDX-License-Identifier: EUPL-1.2
                                 <td class="text-truncate" style="max-width: 250px" [title]="row.teachers">
                                     {{ row.teachers }}
                                 </td>
+                            }
+                            @if (visibleColumns().includes('registrationTime')) {
+                                <td>{{ row.registrationTime }}</td>
                             }
                             @if (visibleColumns().includes('reservationStart')) {
                                 <td>{{ row.reservationStart }}</td>

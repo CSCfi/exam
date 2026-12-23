@@ -154,6 +154,11 @@ class RetentionReservationListSpec extends RetentionSpecBase:
           (enrolment \ "id").asOpt[Long].contains(enrolmentId)
         }.get
         val enrolment = (row \ "enrolment").toOption.getOrElse(row)
+        // What the generic report shows besides the exam itself
+        (row \ "user" \ "eppn").asOpt[String] must not be empty
+        (enrolment \ "enrolledOn").isDefined mustBe true
+        (enrolment \ "exam" \ "parent" \ "examOwners" \\ "email")
+          .map(_.as[String]) must contain(teacher.email)
         (enrolment \ "exam").get
 
       val reservationExam =

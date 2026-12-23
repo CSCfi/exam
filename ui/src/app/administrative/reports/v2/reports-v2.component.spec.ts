@@ -405,7 +405,7 @@ describe('ReportsV2Component', () => {
         fixture.detectChanges();
 
         expect(component.columnWidths()['firstName']).toBe(180);
-        expect(component.resizedTableWidth()).toBe(26 * 120 + 60);
+        expect(component.resizedTableWidth()).toBe(27 * 120 + 60);
         expect(compiled.querySelector('table')?.classList.contains('table-resizable')).toBe(true);
 
         document.dispatchEvent(pointerEvent('pointerup', 180));
@@ -1430,6 +1430,8 @@ describe('ReportsV2Component', () => {
     });
 });
 
+const enrolledOn = new Date(2026, 5, 1, 9, 30);
+
 /** A reservation as the backend lists it for the report */
 const reservation = (overrides: Record<string, unknown> = {}, exam: Record<string, unknown> = {}) => ({
     startAt: '2026-06-12T07:00:00Z',
@@ -1445,6 +1447,7 @@ const reservation = (overrides: Record<string, unknown> = {}, exam: Record<strin
     participation: { started: '2026-06-12T07:05:00Z', ended: '2026-06-12T08:35:00Z', duration: '1970-01-01T01:30:00Z' },
     enrolment: {
         noShow: false,
+        enrolledOn: enrolledOn.toISOString(),
         exam: {
             id: 7,
             name: 'Algebra',
@@ -1537,6 +1540,7 @@ describe('ReportsV2Component rows and export', () => {
                 examName: 'Algebra',
                 teachers: 'Olli Opettaja (olli@uni.fi)',
                 // 07:00 UTC is 10:00 in Helsinki in June
+                registrationTime: '2026-06-01 09:30',
                 reservationStart: '2026-06-12 10:00',
                 reservationEnd: '2026-06-12 12:00',
                 participationStart: '2026-06-12 10:05',
@@ -1561,6 +1565,14 @@ describe('ReportsV2Component rows and export', () => {
             settle();
             expect(c.reportData()[0].teachers).toBe('Arvo P (arvo@uni.fi)');
             expect(c.reportData()[0].firstName).toBe('visitor@other.fi');
+        });
+
+        it('should name an owner without an email', () => {
+            const owner = { firstName: 'Olli', lastName: 'Opettaja' };
+            reservations.listReservations$.mockReturnValue(of([reservation({}, { examOwners: [owner] })]));
+            c.status.set('GRADED');
+            settle();
+            expect(c.reportData()[0].teachers).toBe('Olli Opettaja');
         });
 
         it("should read a student's attempt from the student's own copy", () => {

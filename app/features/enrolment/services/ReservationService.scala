@@ -368,7 +368,7 @@ class ReservationService @Inject() (
   ): List[ExamEnrolment] =
     val baseQuery = DB
       .find(classOf[ExamEnrolment])
-      .fetch(path[ExamEnrolment]("user"), "id, firstName, lastName, email, userIdentifier")
+      .fetch(path[ExamEnrolment]("user"), "id, firstName, lastName, email, userIdentifier, eppn")
       // duration is what the UI adds to the event start to show when the examination ends.
       // Ebean keeps only the last fetch per path, so all exam props must be listed here.
       .fetch(
@@ -384,12 +384,12 @@ class ReservationService @Inject() (
       .fetch(path[ExamEnrolment]("exam.course.gradeScale"), "description, displayName")
       .fetch(
         path[ExamEnrolment]("exam.examOwners"),
-        "id, firstName, lastName",
+        "id, firstName, lastName, email",
         FetchConfig.ofQuery()
       )
       .fetch(
         path[ExamEnrolment]("exam.parent.examOwners"),
-        "id, firstName, lastName",
+        "id, firstName, lastName, email",
         FetchConfig.ofQuery()
       )
       .fetch(path[ExamEnrolment]("exam.examInspections.user"), "id, firstName, lastName")
@@ -563,12 +563,12 @@ class ReservationService @Inject() (
       .fetch(path[Reservation]("enrolment.exam.course.gradeScale"), "description, displayName")
       .fetch(
         path[Reservation]("enrolment.exam.examOwners"),
-        "id, firstName, lastName",
+        "id, firstName, lastName, email",
         FetchConfig.ofQuery()
       )
       .fetch(
         path[Reservation]("enrolment.exam.parent.examOwners"),
-        "id, firstName, lastName",
+        "id, firstName, lastName, email",
         FetchConfig.ofQuery()
       )
       .fetch(path[Reservation]("enrolment.exam.examInspections.user"), "id, firstName, lastName")
