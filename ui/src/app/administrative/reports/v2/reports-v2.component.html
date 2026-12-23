@@ -270,6 +270,12 @@ SPDX-License-Identifier: EUPL-1.2
             </span>
         </div>
 
+        @if (isPartial()) {
+            <div class="xm-alert xm-alert-info" role="status">
+                {{ 'i18n_reports_partial' | translate: { shown: reportData().length, total: totalRows() } }}
+            </div>
+        }
+
         <div class="overflow-auto">
             <table
                 class="xm-table xm-table-striped xm-table-hover xm-table-bordered xm-table-sm"

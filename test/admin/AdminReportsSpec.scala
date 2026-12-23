@@ -7,8 +7,8 @@ package admin
 import base.BaseIntegrationSpec
 import database.EbeanQueryExtensions
 import io.ebean.DB
-import models.enrolment.{ExamEnrolment, ExamParticipation, Reservation}
-import models.exam.{Course, Exam, ExamState}
+import models.enrolment.*
+import models.exam.*
 import models.facility.ExamRoom
 import models.user.User
 import org.apache.poi.ss.usermodel.DataFormatter
@@ -19,9 +19,9 @@ import play.api.mvc.{Result, Session}
 import play.api.test.Helpers.contentAsBytes
 
 import java.io.ByteArrayInputStream
+import java.time.*
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit.HOURS
-import java.time.{Instant, LocalDate, ZoneId}
 import scala.concurrent.Future
 import scala.jdk.CollectionConverters.*
 
@@ -88,6 +88,78 @@ class AdminReportsSpec extends BaseIntegrationSpec with EbeanQueryExtensions:
     p.ended = earlyToday.plusSeconds(1800)
     p.save()
     (copy, p)
+
+  private def asAdmin(): Session =
+    val (_, session) = runIO(loginAsAdmin())
+    session
+
+  /** An attempt with its enrolment, in a room two hours ahead of the organisation */
+  private def booked(
+      state: ExamState,
+      name: String = "Taken today",
+      start: Instant = earlyToday
+  ): Exam =
+    val (copy, p) = attempt(state, name)
+    copy.parent.examOwners.add(olli)
+    copy.parent.update()
+    copy.implementation = ExamImplementation.AQUARIUM
+    copy.executionType = copy.parent.executionType
+    copy.organisations = "Faculty of Tests"
+    copy.update()
+    p.reservation.startAt = start
+    p.reservation.endAt = start.plus(1, HOURS)
+    p.reservation.update()
+    val room = p.reservation.machine.room
+    room.localTimezone = roomZone(earlyToday)
+    room.update()
+    val attendee = student
+    attendee.userIdentifier = "S12345"
+    attendee.update()
+    val enrolment = new ExamEnrolment
+    enrolment.exam = copy
+    enrolment.user = attendee
+    enrolment.reservation = p.reservation
+    enrolment.enrolledOn = earlyToday
+    enrolment.save()
+    copy
+
+  private def roomZone(at: Instant): String =
+    ZoneOffset.ofTotalSeconds(zone.getRules.getOffset(at).getTotalSeconds + 2 * 3600).getId
+
+  /** An hour long examination event attended with one's own machine */
+  private def attendingEvent(name: String, start: Instant): Exam =
+    val (copy, p) = attempt(ExamState.REVIEW, name)
+    copy.implementation = ExamImplementation.CLIENT_AUTH
+    copy.update()
+    val event = new ExaminationEvent
+    event.start = start
+    event.capacity = 1
+    event.save()
+    val config = new ExaminationEventConfiguration
+    config.exam = copy.parent
+    config.examinationEvent = event
+    config.save()
+    p.reservation = null
+    p.examinationEvent = event
+    p.update()
+    val enrolment = new ExamEnrolment
+    enrolment.exam = copy
+    enrolment.user = student
+    enrolment.examinationEventConfiguration = config
+    enrolment.enrolledOn = earlyToday
+    enrolment.save()
+    copy
+
+  private def report(session: Session, filters: (String, Json.JsValueWrapper)*): JsValue =
+    contentAsJsonOf(ok(call("POST", "/app/reports/generic", session, Some(Json.obj(filters*)))))
+
+  private def onlyRow(
+      session: Session,
+      filters: (String, Json.JsValueWrapper)*
+  ): Map[String, String] =
+    (report(session, filters*) \ "rows").as[Seq[Map[String, String]]] match
+      case Seq(row) => row
+      case rows     => fail(s"expected one row, got ${rows.size}")
 
   "Reports" when:
     "asked for a single day" should:
@@ -170,24 +242,125 @@ class AdminReportsSpec extends BaseIntegrationSpec with EbeanQueryExtensions:
         statusOf(call("GET", s"/app/reports/student/999999/$todayParam/$todayParam", session)) must
           be(Status.NOT_FOUND)
 
-      "build a report of the rows it is given" in:
-        val (_, session) = runIO(loginAsAdmin())
+  "The report on the reports page" when:
+    "an administrator asks" should:
+      "have a row of a booking, on the clock of its room" in:
+        val session = asAdmin()
+        val copy    = booked(ExamState.GRADED)
+
+        val row = onlyRow(session, "examId" -> copy.parent.id.longValue)
+        val day = today.toString
+        Map(
+          "firstName"          -> student.firstName,
+          "studentEmail"       -> student.email,
+          "examName"           -> "Taken today",
+          "examId"             -> copy.id.toString,
+          "courseCode"         -> copy.course.code,
+          "reservationStart"   -> s"$day 02:30",
+          "reservationEnd"     -> s"$day 03:30",
+          "participationStart" -> s"$day 02:31",
+          "registrationTime"   -> s"$day 00:30",
+          "assessmentDate"     -> s"$day 00:30",
+          "assessmentStatus"   -> "GRADED",
+          "examMethod"         -> "i18n_examination_type_aquarium",
+          "organisation"       -> "Faculty of Tests",
+          "score"              -> ""
+        ).foreach((column, value) => (column, row(column)) must be((column, value)))
+        row("teachers") must be(s"${olli.firstName} ${olli.lastName} (${olli.email})")
+
+      "find rows by every filter" in:
+        val session                             = asAdmin()
+        val copy                                = booked(ExamState.GRADED)
+        val exam: (String, Json.JsValueWrapper) = "examId" -> copy.parent.id.longValue
+
+        def found(filters: (String, Json.JsValueWrapper)*): Int =
+          (report(session, (exam +: filters)*) \ "total").as[Int]
+
+        found() must be(1)
+        List[(String, Json.JsValueWrapper, Json.JsValueWrapper)](
+          ("studentId", student.id.longValue, olli.id.longValue),
+          ("ownerId", olli.id.longValue, student.id.longValue),
+          ("courseId", copy.course.id.longValue, 999999),
+          ("state", "GRADED", "NO_SHOW"),
+          ("examType", copy.executionType.`type`, "PRINTOUT"),
+          ("examMethod", "AQUARIUM", "WHATEVER"),
+          ("eppn", student.eppn.take(6).toUpperCase, "nobody"),
+          ("studentNumber", student.userIdentifier.drop(1), "%"),
+          ("email", student.email.drop(1), "nobody"),
+          ("start", earlyToday.toString, earlyToday.plusSeconds(1).toString),
+          ("end", earlyToday.plus(2, HOURS).toString, earlyToday.plus(1, HOURS).toString)
+        ).foreach { (filter, matching, other) =>
+          (filter, found(filter -> matching)) must be((filter, 1))
+          (filter, found(filter -> other)) must be((filter, 0))
+        }
+
+      "have examination events among the bookings, in time order" in:
+        val session = asAdmin()
+        val first   = booked(ExamState.REVIEW, "First")
+        val last    = booked(ExamState.REVIEW, "Last", earlyToday.plus(5, HOURS))
+        val event   = attendingEvent("Event", earlyToday.plus(3, HOURS))
+
+        val body = report(session, "examId" -> first.parent.id.longValue)
+        (body \ "rows" \\ "examName").map(_.as[String]) must be(Seq("First", "Event", "Last"))
+
+        // An hour long, on the organisation's clock as it has no room
+        val row = onlyRow(session, "email" -> student.email, "examMethod" -> "CLIENT_AUTH")
+        row("reservationStart") must be(s"$today 03:30")
+        row("reservationEnd") must be(s"$today 04:30")
+        def until(end: Instant) =
+          (report(session, "examMethod" -> "CLIENT_AUTH", "end" -> end.toString) \ "total").as[Int]
+        until(earlyToday.plus(4, HOURS)) must be(0)
+        until(earlyToday.plus(4, HOURS).plusSeconds(1)) must be(1)
+
+      "leave out deleted attempts" in:
+        val session = asAdmin()
+        val copy    = booked(ExamState.DELETED)
+        (report(session, "examId" -> copy.parent.id.longValue) \ "total").as[Int] must be(0)
+
+      "refuse filters it doesn't understand" in:
+        val session = asAdmin()
+        List("state" -> "NONSENSE", "examMethod" -> "NONSENSE", "start" -> "yesterday").foreach {
+          (filter, value) =>
+            statusOf(call(
+              "POST",
+              "/app/reports/generic",
+              session,
+              Some(Json.obj(filter -> value))
+            )) must be(Status.BAD_REQUEST)
+        }
+
+      "give the rows as a spreadsheet, searched and in the user's language" in:
+        val session = asAdmin()
+        val copy    = booked(ExamState.GRADED, "Algebra")
+        booked(ExamState.REVIEW, "Algebra")
+        booked(ExamState.GRADED, "Botany")
 
         cells(call(
           "POST",
           "/app/reports/generic/xlsx",
           session,
           Some(Json.obj(
-            "headers" -> Json.arr("Name", "Count"),
-            "rows"    -> Json.arr(Json.arr("A", "1"))
+            "filter" -> Json.obj("examId" -> copy.parent.id.longValue),
+            "columns" -> Json.arr(
+              Json.obj("id" -> "examMethod", "label"       -> "Tapa"),
+              Json.obj("id" -> "examName", "label"         -> "Tentti"),
+              Json.obj("id" -> "assessmentStatus", "label" -> "Tila")
+            ),
+            "columnSearch" -> Json.obj("examName" -> "ALGE", "assessmentStatus" -> "arvioi"),
+            "texts" -> Json.obj(
+              "i18n_examination_type_aquarium" -> "Tenttiakvaario",
+              "i18n_exam_status_graded"        -> "Arvioitu"
+            )
           ))
-        )) must be(Seq("Name", "Count", "A", "1"))
+        )) must be(Seq("Tapa", "Tentti", "Tila", "Tenttiakvaario", "Algebra", "Arvioitu"))
 
     "a teacher asks" should:
       "be refused" in:
         val (_, session) = runIO(loginAsTeacher())
         statusOf(call("GET", "/app/reports/examnames", session)) must be(Status.FORBIDDEN)
         statusOf(call("GET", s"/app/reports/reviewsbydate/$todayParam/$todayParam", session)) must
+          be(Status.FORBIDDEN)
+        statusOf(call("POST", "/app/reports/generic", session, Some(Json.obj()))) must
           be(Status.FORBIDDEN)
 
   "Statistics" when:

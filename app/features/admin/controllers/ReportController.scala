@@ -5,11 +5,11 @@
 package features.admin.controllers
 
 import database.EbeanJsonExtensions
-import features.admin.services.ReportService
+import features.admin.services.*
 import models.user.Role
 import org.apache.pekko.stream.scaladsl.StreamConverters
 import play.api.Logging
-import play.api.libs.json.JsValue
+import play.api.libs.json.*
 import play.api.mvc.*
 import security.Auth.{AuthenticatedAction, authorized}
 import security.BlockingIOExecutionContext
@@ -23,6 +23,7 @@ class ReportController @Inject() (
     val controllerComponents: ControllerComponents,
     val authenticated: AuthenticatedAction,
     private val reportService: ReportService,
+    private val genericReportService: GenericReportService,
     implicit val ec: BlockingIOExecutionContext
 ) extends BaseController
     with EbeanJsonExtensions
@@ -114,12 +115,23 @@ class ReportController @Inject() (
           Future.successful(excel("student_activity.xlsx")(writer))
     }
 
+  /** The first rows of the report on the reports page, and the number of all of them */
   def genericReport: Action[JsValue] =
     authenticated(parse.json).andThen(authorized(Seq(Role.Name.ADMIN))).async { request =>
-      val headers = (request.body \ "headers").as[List[String]]
-      val rows    = (request.body \ "rows").as[List[List[String]]]
-      Future.successful(excel("report.xlsx")(reportService.streamGenericReportAsExcel(
-        headers,
-        rows
-      )))
+      request.body.validate[ReportFilter] match
+        case JsError(_) => Future.successful(BadRequest)
+        case JsSuccess(filter, _) =>
+          Future {
+            val (rows, total) = genericReportService.firstRows(filter)
+            Ok(Json.obj("total" -> total, "rows" -> rows))
+          }
+    }
+
+  /** The whole report as a spreadsheet */
+  def genericReportAsExcel: Action[JsValue] =
+    authenticated(parse.json).andThen(authorized(Seq(Role.Name.ADMIN))) { request =>
+      request.body.validate[ReportExport] match
+        case JsError(_) => BadRequest
+        case JsSuccess(report, _) =>
+          excel("report.xlsx")(genericReportService.streamAsExcel(report))
     }

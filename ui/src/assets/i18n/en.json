@@ -195,6 +195,7 @@
     "i18n_previous_page": "Previous page",
     "i18n_next_page": "Next page",
     "i18n_reports_page_size": "Results per page",
+    "i18n_reports_partial": "The table has the first {{shown}} of {{total}} rows. Sorting and column searches apply to these. Narrow the search, or export to Excel to get all rows.",
     "i18n_reports_result_count": "Search results: {{count}} (showing {{visible}})",
     "i18n_registration_time": "Registration time",
     "i18n_reservation_start": "Reservation start",
