@@ -5,7 +5,7 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NgbDate } from '@ng-bootstrap/ng-bootstrap';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Mock, vi } from 'vitest';
 import { DatePickerComponent } from './date-picker.component';
 
@@ -56,6 +56,42 @@ describe('DatePickerComponent', () => {
         const year = new Date().getFullYear();
         component.setDate(new NgbDate(year, 6, 15));
         expect(emitted).toHaveBeenCalledWith({ date: new Date(year, 5, 15) });
+    });
+
+    // The input and the calendar give plain { year, month, day } objects, not NgbDates
+    describe('through the page', () => {
+        const typeText = (text: string) => {
+            const field = (fixture.nativeElement as HTMLElement).querySelector('input') as HTMLInputElement;
+            field.value = text;
+            field.dispatchEvent(new Event('input'));
+            field.dispatchEvent(new Event('change'));
+            field.dispatchEvent(new Event('blur'));
+        };
+
+        it('should emit a date typed into the input', () => {
+            const year = new Date().getFullYear();
+            typeText(`9.2.${year + 1}`);
+            expect(emitted).toHaveBeenLastCalledWith({ date: new Date(year + 1, 1, 9) });
+        });
+
+        it('should not emit a typed date out of range or text that is not a date', () => {
+            typeText('9.2.10000');
+            typeText('abc');
+            expect(emitted).not.toHaveBeenCalled();
+        });
+
+        it('should emit a day chosen from the calendar', () => {
+            TestBed.inject(TranslateService).use('en'); // names of the days and months
+            const root = fixture.nativeElement as HTMLElement;
+            root.querySelector('button')?.click();
+            fixture.detectChanges();
+            const day = Array.from(document.querySelectorAll<HTMLElement>('.ngb-dp-day')).find(
+                (d) => d.textContent?.trim() === '15',
+            );
+            day?.click();
+            const now = new Date();
+            expect(emitted).toHaveBeenLastCalledWith({ date: new Date(now.getFullYear(), now.getMonth(), 15) });
+        });
     });
 
     it('should emit null when the date is cleared', () => {

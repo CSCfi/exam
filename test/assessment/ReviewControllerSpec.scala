@@ -45,6 +45,37 @@ class ReviewControllerSpec extends BaseIntegrationSpec with EbeanQueryExtensions
 
   private def reload(): Exam = DB.find(classOf[Exam], exam.get.id)
 
+  private def userNamed(eppn: String): User =
+    DB.find(classOf[User]).where().eq("eppn", eppn).find.getOrElse(fail(s"$eppn missing"))
+
+  // Detach the exam copy and its parent from teacher@funet.fi (the test data creator)
+  private def detachFromTeacher(): Unit =
+    val child = reload()
+    child.creator = userNamed("student@funet.fi")
+    child.update()
+    val parent = DB.find(classOf[Exam], examParentId)
+    parent.creator = userNamed("teacher@b.funet.fi")
+    parent.update()
+
+  // Gives the copy a language inspection assigned to the user, as a maturity exam
+  private def assignLanguageInspection(inspector: User): Unit =
+    val perm = new Permission
+    perm.`type` = PermissionType.CAN_INSPECT_LANGUAGE
+    perm.save()
+    inspector.permissions.add(perm)
+    inspector.update()
+    val child = reload()
+    child.executionType = DB.find(classOf[ExamExecutionType])
+      .where()
+      .eq("type", ExamExecutionType.Type.MATURITY.toString)
+      .find
+      .getOrElse(fail("no maturity type"))
+    child.update()
+    val li = new LanguageInspection
+    li.exam = child
+    li.assignee = inspector
+    li.save()
+
   private def reviewBody(state: String, grade: Option[Int], gradingType: String): JsObject =
     Json.obj(
       "id"             -> JsNumber(BigDecimal(exam.get.id)),
@@ -343,18 +374,6 @@ class ReviewControllerSpec extends BaseIntegrationSpec with EbeanQueryExtensions
         Option(locked.lockedAt) must not be None
 
     "updating the feedback comment" should:
-      def userNamed(eppn: String): User =
-        DB.find(classOf[User]).where().eq("eppn", eppn).find.getOrElse(fail(s"$eppn missing"))
-
-      // Detach the exam copy and its parent from teacher@funet.fi (the test data creator)
-      def detachFromTeacher(): Unit =
-        val child = reload()
-        child.creator = userNamed("student@funet.fi")
-        child.update()
-        val parent = DB.find(classOf[Exam], examParentId)
-        parent.creator = userNamed("teacher@b.funet.fi")
-        parent.update()
-
       def saveFeedback(session: Session, body: JsObject) =
         runIO(put(s"/app/review/${exam.get.id}/comment", body, session = session))
 
@@ -387,22 +406,7 @@ class ReviewControllerSpec extends BaseIntegrationSpec with EbeanQueryExtensions
       "allow the assigned language inspector of a maturity exam" in:
         val (inspector, _) = runIO(loginAsTeacher())
         detachFromTeacher()
-        val perm = new Permission
-        perm.`type` = PermissionType.CAN_INSPECT_LANGUAGE
-        perm.save()
-        inspector.permissions.add(perm)
-        inspector.update()
-        val child = reload()
-        child.executionType = DB.find(classOf[ExamExecutionType])
-          .where()
-          .eq("type", ExamExecutionType.Type.MATURITY.toString)
-          .find
-          .getOrElse(fail("no maturity type"))
-        child.update()
-        val li = new LanguageInspection
-        li.exam = child
-        li.assignee = inspector
-        li.save()
+        assignLanguageInspection(inspector)
         // permissions are read into the session at login
         val (_, inspectorSession) = runIO(loginAsTeacher())
 
@@ -476,3 +480,33 @@ class ReviewControllerSpec extends BaseIntegrationSpec with EbeanQueryExtensions
           .filter(a => (a \ "fileName").asOpt[String].contains("Doc1.pdf"))
         shown must not be empty
         shown.flatMap(a => (a \ "id").asOpt[Long]).distinct must be(Seq(attachment.id))
+
+    "listing a student's attempts and the no-shows" should:
+      def statuses(session: Session): Seq[Int] =
+        Seq(
+          s"/app/examparticipations/${exam.get.id}",
+          s"/app/usernoshows/${exam.get.id}",
+          s"/app/noshows/$examParentId"
+        ).map(uri => statusOf(runIO(makeRequest("GET", uri, session = session))))
+
+      "refuse a teacher who has nothing to do with the exam" in:
+        val (_, session) = runIO(loginAsTeacher())
+        detachFromTeacher()
+        statuses(session) must be(Seq(Status.FORBIDDEN, Status.FORBIDDEN, Status.FORBIDDEN))
+
+      "allow the exam's creator" in:
+        val (_, session) = runIO(loginAsTeacher())
+        statuses(session) must be(Seq(Status.OK, Status.OK, Status.OK))
+
+      "allow an admin without any relation to the exam" in:
+        val (_, session) = runIO(loginAsAdmin())
+        detachFromTeacher()
+        statuses(session) must be(Seq(Status.OK, Status.OK, Status.OK))
+
+      "let the assigned language inspector see the student's attempts" in:
+        val (inspector, _) = runIO(loginAsTeacher())
+        detachFromTeacher()
+        assignLanguageInspection(inspector)
+        // permissions are read into the session at login
+        val (_, session) = runIO(loginAsTeacher())
+        statuses(session).take(2) must be(Seq(Status.OK, Status.OK))
