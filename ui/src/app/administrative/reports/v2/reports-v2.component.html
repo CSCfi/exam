@@ -262,19 +262,10 @@ SPDX-License-Identifier: EUPL-1.2
                     <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
                     {{ 'i18n_loading' | translate }}
                 } @else {
-                    {{
-                        'i18n_reports_result_count'
-                            | translate: { count: sortedReportData().length, visible: paginatedReportData().length }
-                    }}
+                    {{ 'i18n_reports_result_count' | translate: { count: totalRows(), visible: reportData().length } }}
                 }
             </span>
         </div>
-
-        @if (isPartial()) {
-            <div class="xm-alert xm-alert-info" role="status">
-                {{ 'i18n_reports_partial' | translate: { shown: reportData().length, total: totalRows() } }}
-            </div>
-        }
 
         <div class="overflow-auto">
             <table
@@ -703,7 +694,7 @@ SPDX-License-Identifier: EUPL-1.2
                     </tr>
                 </thead>
                 <tbody>
-                    @for (row of paginatedReportData(); track $index) {
+                    @for (row of reportData(); track $index) {
                         <tr>
                             @if (visibleColumns().includes('firstName')) {
                                 <td class="text-truncate" style="max-width: 150px" [title]="row.firstName">
@@ -774,8 +765,8 @@ SPDX-License-Identifier: EUPL-1.2
                             }
                             @if (visibleColumns().includes('assessmentStatus')) {
                                 <td>
-                                    <span class="xm-badge state-badge" [class]="stateClass(row.assessmentStatus)">{{
-                                        'i18n_exam_status_' + row.assessmentStatus.toLowerCase() | translate
+                                    <span class="xm-badge state-badge" [class]="stateClass(row.statusCode)">{{
+                                        row.assessmentStatus
                                     }}</span>
                                 </td>
                             }
@@ -825,9 +816,9 @@ SPDX-License-Identifier: EUPL-1.2
                 </tbody>
             </table>
         </div>
-        @if (sortedReportData().length > pageSize()) {
+        @if (totalRows() > pageSize()) {
             <xm-paginator
-                [items]="sortedReportData()"
+                [itemCount]="totalRows()"
                 [pageSize]="pageSize()"
                 [currentPage]="currentPage()"
                 (pageSelected)="pageSelected($event)"

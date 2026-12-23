@@ -102,23 +102,34 @@ class ReportController @Inject() (
           Future.successful(excel("student_activity.xlsx")(writer))
     }
 
-  /** The first rows of the report on the reports page, and the number of all of them */
+  /** A page of the report on the reports page, and the number of all rows if asked for */
   def genericReport: Action[JsValue] =
-    authenticated(parse.json).andThen(authorized(Seq(Role.Name.ADMIN))).async { request =>
-      request.body.validate[ReportFilter] match
-        case JsError(_) => Future.successful(BadRequest)
-        case JsSuccess(filter, _) =>
-          Future {
-            val (rows, total) = genericReportService.firstRows(filter)
-            Ok(Json.obj("total" -> total, "rows" -> rows))
-          }
+    forReport(Reads.of[ReportPage]) { (query, page) =>
+      Future {
+        val (rows, total) = genericReportService.page(query, page)
+        Ok(Json.obj("rows" -> rows) ++ total.fold(Json.obj())(n => Json.obj("total" -> n)))
+      }
+    }
+
+  /** Texts to suggest for searching a column of the report */
+  def genericReportSuggestions: Action[JsValue] =
+    forReport((__ \ "column").read(using ReportQuery.columnReads)) { (query, column) =>
+      Future(Ok(Json.toJson(genericReportService.suggestions(query, column))))
     }
 
   /** The whole report as a spreadsheet */
   def genericReportAsExcel: Action[JsValue] =
-    authenticated(parse.json).andThen(authorized(Seq(Role.Name.ADMIN))) { request =>
-      request.body.validate[ReportExport] match
-        case JsError(_) => BadRequest
-        case JsSuccess(report, _) =>
-          excel("report.xlsx")(genericReportService.streamAsExcel(report))
+    forReport((__ \ "columns").read[List[ReportColumn]]) { (query, columns) =>
+      Future.successful(excel("report.xlsx")(genericReportService.streamAsExcel(query, columns)))
+    }
+
+  /** For an administrator who sends a report query and what to do with it */
+  private def forReport[T](reads: Reads[T])(
+      block: (ReportQuery, T) => Future[Result]
+  ): Action[JsValue] =
+    authenticated(parse.json).andThen(authorized(Seq(Role.Name.ADMIN))).async { request =>
+      val body = request.body
+      body.validate[ReportQuery].flatMap(query => body.validate(using reads).map((query, _))) match
+        case JsError(_)               => Future.successful(BadRequest)
+        case JsSuccess((query, t), _) => block(query, t)
     }
