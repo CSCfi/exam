@@ -63,6 +63,22 @@ dependencyOverrides ++= Seq(
 
 javacOptions ++= Seq("-Xlint:unchecked", "-Xlint:deprecation", "-proc:full")
 Test / testOptions += Tests.Argument(TestFrameworks.ScalaTest, "-oD")
+// CI splits the specs over several runners: TEST_SHARD=1/2 runs every other spec, starting from the
+// first, and 2/2 the rest. New specs join a shard by themselves. Unset, all specs run.
+Test / testOptions ++= Def.taskDyn {
+  sys.env.get("TEST_SHARD").filter(_.nonEmpty) match {
+    case None => Def.task(Seq.empty[TestOption])
+    case Some(shard) =>
+      val Array(index, count) = shard.split("/").map(_.toInt)
+      require(1 <= index && index <= count, s"Bad TEST_SHARD: $shard")
+      Def.task {
+        val specs = (Test / definedTestNames).value.sorted.zipWithIndex.collect {
+          case (name, i) if i % count == index - 1 => name
+        }.toSet
+        Seq[TestOption](Tests.Filter(specs.contains))
+      }
+  }
+}.value
 // Pin the test configuration for every forked test JVM. Without this, a spec that boots a
 // Play app without extending BaseIntegrationSpec (which sets this property, but only once it
 // has been constructed) falls back to conf/application.conf and therefore to the DEV database.
