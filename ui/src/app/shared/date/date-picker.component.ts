@@ -154,7 +154,11 @@ export class DatePickerComponent {
         this.extraActionHappened.emit({ date: this.transform(this.dateForm.date().value()) });
     }
 
-    private isWithinRange(date: NgbDate): boolean {
+    // The input and the calendar give a plain struct, whatever the form's type says, and the raw text
+    // when it is not a date
+    private isWithinRange(value: NgbDateStruct): boolean {
+        const date = NgbDate.from(value);
+        if (!date || !Number.isInteger(date.year)) return false;
         const min = NgbDate.from(this.minDateStruct());
         const max = NgbDate.from(this.maxDateStruct());
         return (!min || !date.before(min)) && (!max || !date.after(max));
