@@ -20,21 +20,21 @@ SPDX-License-Identifier: EUPL-1.2
     <div [ngbCollapse]="!view()!.toggle" [hidden]="view()!.items.length === 0">
         <div class="overflow-x-scroll">
             <div class="category-tools">
-                <div class="input-group category-search">
+                <div class="xm-input-group category-search">
                     <input
                         [value]="view()!.filter"
                         (input)="onFreeSearchFilterInput($event)"
-                        class="form-control"
+                        class="xm-input"
                         placeholder="{{ 'i18n_search' | translate }}"
                     />
-                    <i class="input-group-text bi-search"></i>
+                    <i class="xm-input-group-text bi-search"></i>
                 </div>
             </div>
-            <table class="table table-striped xm-data-table">
+            <table class="xm-table xm-table-striped xm-data-table">
                 <thead>
                     <tr>
                         <th class="dropdown" ngbDropdown>
-                            <button class="btn btn-sm btn-outline-secondary" ngbDropdownToggle>
+                            <button class="xm-btn xm-btn-sm xm-btn-secondary" ngbDropdownToggle>
                                 <i class="bi-square"></i>
                             </button>
                             <ul ngbDropdownMenu role="menu">
@@ -215,7 +215,7 @@ SPDX-License-Identifier: EUPL-1.2
         <!-- Buttons -->
         @if (!collaborative()) {
             <div class="category-actions">
-                <button class="btn btn-sm btn-outline-primary" (click)="printSelected()">
+                <button class="xm-btn xm-btn-sm xm-btn-primary xm-btn-outline" (click)="printSelected()">
                     {{ 'i18n_print_selected_to_excel' | translate }}
                 </button>
             </div>

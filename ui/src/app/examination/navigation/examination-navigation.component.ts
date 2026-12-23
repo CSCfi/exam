@@ -12,7 +12,7 @@ import type { Examination, ExaminationSection, NavigationPage } from 'src/app/ex
         <div class="section-nav">
             <!-- PREVIOUS SECTION BUTTON -->
             @if (prev().valid) {
-                <button class="btn btn-outline-secondary" (click)="previousPage()">
+                <button class="xm-btn xm-btn-secondary" (click)="previousPage()">
                     <img
                         class="arrow_icon sitnet-black"
                         style="filter: invert()"
@@ -25,7 +25,7 @@ import type { Examination, ExaminationSection, NavigationPage } from 'src/app/ex
             }
             <!-- NEXT SECTION BUTTON -->
             @if (next().valid) {
-                <button class="btn btn-outline-secondary next" (click)="nextPage()">
+                <button class="xm-btn xm-btn-secondary next" (click)="nextPage()">
                     {{ next()?.index ? ('i18n_move_to_section' | translate) : ('i18n_open_it' | translate) }}
                     {{ next()?.index ? next().index + ':' : '' }} {{ next().text || '' | translate }}
                     <img class="arrow_icon" style="filter: invert()" alt="" src="/assets/images/icon_right_white.png" />

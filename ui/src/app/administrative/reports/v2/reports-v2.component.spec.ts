@@ -309,7 +309,7 @@ describe('ReportsV2Component', () => {
         expect(previousButton?.disabled).toBe(true);
         expect(nextButton?.disabled).toBe(false);
         expect(pagination?.textContent).toContain('Sivu 1 / 26');
-        expect(pagination?.querySelector('.badge')).toBeTruthy();
+        expect(pagination?.querySelector('.xm-badge')).toBeTruthy();
         expect(compiled.querySelectorAll('tbody tr')).toHaveLength(30);
 
         component.nextPage();

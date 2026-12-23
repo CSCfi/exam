@@ -33,18 +33,18 @@ SPDX-License-Identifier: EUPL-1.2
 
     <div [ngbCollapse]="!view()!.toggle" [hidden]="view()!.items.length === 0">
         <div class="category-tools">
-            <div class="input-group category-search">
+            <div class="xm-input-group category-search">
                 <input
                     [value]="view()!.filter"
                     (input)="onFreeSearchFilterInput($event)"
-                    class="form-control"
+                    class="xm-input"
                     placeholder="{{ 'i18n_search' | translate }}"
                 />
-                <i class="input-group-text bi-search"></i>
+                <i class="xm-input-group-text bi-search"></i>
             </div>
             <div class="xm-cluster">
                 <a
-                    class="btn btn-success"
+                    class="xm-btn xm-btn-primary"
                     [hidden]="exam().executionType.type === 'MATURITY' || collaborative()"
                     [routerLink]="['/staff/assessments', exam().id, 'speedreview']"
                 >
@@ -52,7 +52,7 @@ SPDX-License-Identifier: EUPL-1.2
                 </a>
                 @if (!collaborative()) {
                     <button
-                        class="btn btn-success"
+                        class="xm-btn xm-btn-primary"
                         ngbPopover="{{ 'i18n_exam_review_attachment_description' | translate }}"
                         popoverTitle="{{ 'i18n_instructions' | translate }}"
                         triggers="mouseenter:mouseleave"
@@ -65,7 +65,7 @@ SPDX-License-Identifier: EUPL-1.2
             </div>
         </div>
         <div class="overflow-x-scroll">
-            <table class="table table-striped xm-data-table">
+            <table class="xm-table xm-table-striped xm-data-table">
                 <thead>
                     <tr>
                         @if (showId()) {
@@ -196,10 +196,10 @@ SPDX-License-Identifier: EUPL-1.2
                                 @for (inspection of review.examParticipation.exam.examInspections; track inspection) {
                                     @if (inspection.user) {
                                         <span
-                                            [class.text-success]="inspection.ready"
-                                            [class.text-danger]="!inspection.ready"
+                                            [class.xm-text-success]="inspection.ready"
+                                            [class.xm-text-danger]="!inspection.ready"
                                         >
-                                            <span [class.fw-bold]="isOwner(inspection.user)">
+                                            <span [class.xm-text-bold]="isOwner(inspection.user)">
                                                 {{ inspection.user.firstName }} {{ inspection.user.lastName }}
                                             </span>
                                             <span>

@@ -18,22 +18,22 @@ import { ExceptionWorkingHours } from 'src/app/reservation/reservation.model';
                     {{ message() }}
                 </div>
                 @if (exception()?.outOfService) {
-                    <div class="text-danger">
+                    <div class="xm-text-danger">
                         {{ 'i18n_room_out_of_service' | translate }}
                     </div>
                 }
                 @if (!exception()?.outOfService) {
-                    <div class="text-info">
+                    <div class="xm-text-info">
                         {{ 'i18n_room_in_service' | translate }}
                     </div>
                 }
             </div>
         </div>
         <div class="modal-footer">
-            <button class="btn btn-outline-secondary" (click)="activeModal.dismiss()">
+            <button class="xm-btn xm-btn-secondary" (click)="activeModal.dismiss()">
                 {{ 'i18n_button_cancel' | translate }}
             </button>
-            <button class="btn btn-success" (click)="activeModal.close()" autofocus>
+            <button class="xm-btn xm-btn-primary" (click)="activeModal.close()" autofocus>
                 {{ 'i18n_confirm' | translate }}
             </button>
         </div>

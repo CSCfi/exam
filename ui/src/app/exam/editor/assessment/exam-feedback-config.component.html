@@ -38,7 +38,7 @@ SPDX-License-Identifier: EUPL-1.2
             <div>
                 @if (!examFeedbackConfig.enabled) {
                     <button
-                        class="btn btn-success"
+                        class="xm-btn xm-btn-primary"
                         [class.feature-not-in-use]="modifiable() !== 'everything'"
                         name="enableExamFeedbackConfig"
                         (click)="enable()"
@@ -48,7 +48,7 @@ SPDX-License-Identifier: EUPL-1.2
                 }
                 @if (examFeedbackConfig.enabled) {
                     <button
-                        class="btn btn-outline-danger"
+                        class="xm-btn xm-btn-danger xm-btn-outline"
                         [class.feature-not-in-use]="modifiable() !== 'everything'"
                         name="disableExamFeedbackConfig"
                         (click)="disable()"
@@ -65,7 +65,7 @@ SPDX-License-Identifier: EUPL-1.2
             {{ 'i18n_exam_feedback_release_type' | translate }}:
             <div ngbDropdown>
                 <button
-                    class="btn btn-outline-dark"
+                    class="xm-btn xm-btn-secondary"
                     [disabled]="true"
                     type="button"
                     ngbDropdownToggle

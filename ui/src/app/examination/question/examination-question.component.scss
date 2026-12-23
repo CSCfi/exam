@@ -5,7 +5,7 @@
  */
 
 .exam-question-container {
-    border-left: 1px solid #7ab3bc;
+    border-left: 1px solid color-mix(in srgb, var(--xm-blue-700) 50%, var(--xm-white));
     padding-left: 0.5em;
     padding-top: 0.5em;
 }
@@ -35,8 +35,8 @@
 }
 
 .section-box-title {
-    color: #2c2c2c;
-    font-size: 1rem;
+    color: var(--xm-color-text);
+    font-size: var(--xm-font-size-md);
     max-width: 100%;
 
     &.arrow {
@@ -59,8 +59,8 @@
     display: inline;
     margin: 0;
     line-height: 1.5em;
-    font-size: 1.375rem;
-    color: #2c2c2c;
+    font-size: var(--xm-font-size-2xl);
+    color: var(--xm-color-text);
 
     p {
         margin: 0;
@@ -68,13 +68,13 @@
     }
 }
 .attachment-name {
-    font-size: 0.75rem;
-    color: #555555;
+    font-size: var(--xm-font-size-xs);
+    color: var(--xm-color-text-muted);
 }
 .info-question-separator {
     width: 33%;
     margin-left: 0px;
-    color: #b1b1b1;
+    color: var(--xm-grey-300);
 }
 
 /* Download button with the file name under it, at the end of the card */

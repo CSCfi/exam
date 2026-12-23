@@ -22,8 +22,8 @@ import { TeacherListComponent } from 'src/app/shared/user/teacher-list.component
         <xm-page-header text="i18n_printout_exams" />
         <xm-page-content [content]="content" />
         <ng-template #content>
-            <div class="table-responsive">
-                <table class="table table-striped table-sm xm-data-table">
+            <div class="xm-table-scroll">
+                <table class="xm-table xm-table-striped xm-table-sm xm-data-table">
                     <thead>
                         <tr>
                             <th>

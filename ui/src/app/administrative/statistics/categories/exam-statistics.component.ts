@@ -15,7 +15,7 @@ import { StatisticsService } from 'src/app/administrative/statistics/statistics.
             <div class="xm-stack xm-gap-2">
                 <strong>{{ 'i18n_most_popular_exams' | translate }}</strong>
                 @if (exams().length > 0) {
-                    <table class="table table-striped table-sm">
+                    <table class="xm-table xm-table-striped xm-table-sm">
                         <thead>
                             <tr>
                                 <th>{{ 'i18n_rank' | translate }}</th>

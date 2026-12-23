@@ -29,7 +29,7 @@ import { CalendarService } from 'src/app/calendar/calendar.service';
                     <button
                         [disabled]="disabled()"
                         ngbDropdownToggle
-                        class="btn btn-outline-secondary"
+                        class="xm-btn xm-btn-secondary"
                         type="button"
                         id="dropDownMenu21"
                         aria-haspopup="true"
@@ -50,7 +50,7 @@ import { CalendarService } from 'src/app/calendar/calendar.service';
                         }
                     </ul>
                 </div>
-                <button class="btn btn-outline-secondary" (click)="makeInternalReservation()">
+                <button class="xm-btn xm-btn-secondary" (click)="makeInternalReservation()">
                     {{ 'i18n_internal_reservation' | translate }}&nbsp;
                 </button>
             </div>

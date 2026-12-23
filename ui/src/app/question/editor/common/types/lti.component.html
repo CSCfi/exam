@@ -4,15 +4,15 @@ SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
 SPDX-License-Identifier: EUPL-1.2
 -->
 
-<div [formGroup]="ltiForm">
+<div [formGroup]="ltiForm" class="xm-stack">
     @if (inactive()) {
-        <div class="row mt-3">
-            <div class="col-md-9 offset-md-3 text-muted">{{ 'i18n_lti_not_active_kept' | translate }}</div>
+        <div class="xm-form-row">
+            <div class="control-column xm-text-muted">{{ 'i18n_lti_not_active_kept' | translate }}</div>
         </div>
     }
     @if (showToolSelect()) {
-        <div class="row mt-3">
-            <div class="col-md-3">
+        <div class="xm-form-row">
+            <div>
                 {{ 'i18n_question_lti_tool' | translate }}
                 <sup
                     ngbPopover="{{ 'i18n_question_lti_description' | translate }}"
@@ -22,24 +22,24 @@ SPDX-License-Identifier: EUPL-1.2
                     <img src="/assets/images/icon_tooltip.svg" alt="" />
                 </sup>
             </div>
-            <div class="col-md-9 pe-0">
-                <select id="ltiTool" name="ltiTool" class="form-select w-75" formControlName="ltiTool">
+            <div>
+                <select id="ltiTool" name="ltiTool" class="xm-select w-75" formControlName="ltiTool">
                     <option [ngValue]="null" disabled>{{ 'i18n_question_lti_tool_select' | translate }}</option>
                     @for (tool of tools(); track tool.key) {
                         <option [ngValue]="tool.key">{{ tool.name }}</option>
                     }
                 </select>
                 @if (unknownTool()) {
-                    <div class="text-danger mt-1">{{ 'i18n_lti_tool_not_configured' | translate }}</div>
+                    <div class="xm-text-danger mt-1">{{ 'i18n_lti_tool_not_configured' | translate }}</div>
                 }
             </div>
         </div>
     }
     @if (selectedTool(); as tool) {
-        <div formGroupName="ltiCustom">
+        <div formGroupName="ltiCustom" class="xm-stack">
             @for (parameter of tool.parameters; track parameter.name; let first = $first) {
-                <div class="row mt-3">
-                    <div class="col-md-3">
+                <div class="xm-form-row">
+                    <div>
                         <label [for]="'ltiParameter-' + parameter.name">
                             {{ parameterLabel(parameter.name) }}
                             @if (parameter.required) {
@@ -56,10 +56,10 @@ SPDX-License-Identifier: EUPL-1.2
                             </sup>
                         }
                     </div>
-                    <div class="col-md-9 pe-0">
+                    <div>
                         <input
                             type="text"
-                            class="form-control"
+                            class="xm-input"
                             [id]="'ltiParameter-' + parameter.name"
                             [formControlName]="parameter.name"
                             [attr.aria-required]="parameter.required"
@@ -68,11 +68,11 @@ SPDX-License-Identifier: EUPL-1.2
                 </div>
             }
             @if (tool.deepLinking) {
-                <div class="row mt-3">
-                    <div class="col-md-9 offset-md-3">
+                <div class="xm-form-row">
+                    <div class="control-column">
                         <button
                             type="button"
-                            class="btn btn-outline-secondary"
+                            class="xm-btn xm-btn-secondary"
                             id="ltiChooseFromTool"
                             [disabled]="picking()"
                             (click)="chooseFromTool()"
@@ -86,27 +86,23 @@ SPDX-License-Identifier: EUPL-1.2
                 </div>
             }
             @if (customForm.errors?.['requires']) {
-                <div class="row">
-                    <div class="col-md-9 offset-md-3 text-danger mt-1">
+                <div class="xm-form-row">
+                    <div class="control-column xm-text-danger">
                         {{ 'i18n_lti_parameter_requires' | translate: { names: missingRequirements() } }}
                     </div>
                 </div>
             }
         </div>
     }
-    <div class="row mt-3">
-        <div class="col-md-3">
-            {{ 'i18n_evaluation_type' | translate }}
-        </div>
-        <div class="col-md-3">
-            <select
-                id="evaluationType"
-                name="evaluationType"
-                class="form-select w-75"
-                formControlName="defaultEvaluationType"
-            >
-                <option value="Points">{{ 'i18n_word_points' | translate }}</option>
-            </select>
-        </div>
+    <div class="xm-form-row">
+        <label for="evaluationType">{{ 'i18n_evaluation_type' | translate }}</label>
+        <select
+            id="evaluationType"
+            name="evaluationType"
+            class="xm-select evaluation-type"
+            formControlName="defaultEvaluationType"
+        >
+            <option value="Points">{{ 'i18n_word_points' | translate }}</option>
+        </select>
     </div>
 </div>

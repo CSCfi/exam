@@ -100,11 +100,11 @@ SPDX-License-Identifier: EUPL-1.2
                                 }
                                 @if (esq.evaluationType === 'Selection') {
                                     @if (esq.essayAnswer?.evaluatedScore === 1) {
-                                        <span class="badge bg-success">{{
+                                        <span class="xm-badge xm-badge-success">{{
                                             'i18n_approved' | translate | uppercase
                                         }}</span>
                                     } @else {
-                                        <span class="badge bg-danger">{{
+                                        <span class="xm-badge xm-badge-danger">{{
                                             'i18n_rejected' | translate | uppercase
                                         }}</span>
                                     }
@@ -173,7 +173,7 @@ SPDX-License-Identifier: EUPL-1.2
     </div>
 
     <div class="modal-footer">
-        <button class="btn btn-secondary" (click)="activeModal.close()">
+        <button class="xm-btn xm-btn-secondary" (click)="activeModal.close()">
             {{ 'i18n_button_ok' | translate }}
         </button>
     </div>

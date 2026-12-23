@@ -15,7 +15,7 @@ import type { User } from 'src/app/session/session.model';
         </div>
         <div class="modal-body">
             <div ngbDropdown>
-                <button ngbDropdownToggle class="btn btn-sm btn-light" type="button" id="dropDownMenu1">
+                <button ngbDropdownToggle class="xm-btn xm-btn-sm xm-btn-secondary" type="button" id="dropDownMenu1">
                     {{ 'i18n_choose' | translate }}
                 </button>
                 <div ngbDropdownMenu aria-labelledby="dropDownMenu1">
@@ -32,7 +32,7 @@ import type { User } from 'src/app/session/session.model';
             </div>
         </div>
         <div class="modal-footer">
-            <button class="btn btn-danger" (click)="activeModal.dismiss()">
+            <button class="xm-btn xm-btn-danger" (click)="activeModal.dismiss()">
                 {{ 'i18n_button_decline' | translate }}
             </button>
         </div>

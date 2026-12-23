@@ -46,26 +46,26 @@ SPDX-License-Identifier: EUPL-1.2
 
     <!-- Buttons -->
     <div class="editor-actions">
-        <button class="btn btn-success at-start" (click)="addNewSection()">
+        <button class="xm-btn xm-btn-primary at-start" (click)="addNewSection()">
             <i class="bi-plus"></i>&nbsp;{{ 'i18n_section_add' | translate }}
         </button>
-        <button class="btn btn-outline-secondary" (click)="previewExam(2)">
+        <button class="xm-btn xm-btn-secondary" (click)="previewExam(2)">
             {{ 'i18n_preview' | translate }}
         </button>
-        <button class="btn btn-success" (click)="updateExam(false)">
+        <button class="xm-btn xm-btn-primary" (click)="updateExam(false)">
             {{ 'i18n_save' | translate }}
         </button>
         @if (showDelete()) {
-            <button class="btn btn-outline-danger" (click)="removeExam()">
+            <button class="xm-btn xm-btn-danger xm-btn-outline" (click)="removeExam()">
                 {{ 'i18n_exam_remove' | translate }}
             </button>
         }
     </div>
     <div class="editor-footer">
-        <button class="btn btn-outline-secondary" (click)="previousTab()">
+        <button class="xm-btn xm-btn-secondary" (click)="previousTab()">
             &#171; {{ 'i18n_exam_basic_information_tab' | translate }}
         </button>
-        <button class="btn btn-outline-secondary next" (click)="nextTab()">
+        <button class="xm-btn xm-btn-secondary next" (click)="nextTab()">
             {{ 'i18n_exam_assessment_settings' | translate }} &#187;
         </button>
     </div>

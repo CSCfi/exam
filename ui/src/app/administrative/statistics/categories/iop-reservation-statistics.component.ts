@@ -16,8 +16,8 @@ import { groupBy } from 'src/app/shared/miscellaneous/helpers';
     template: `
         @if (queryParams()) {
             @if (grouped()) {
-                <table class="table table-striped table-sm">
-                    <thead class="table-light">
+                <table class="xm-table xm-table-striped xm-table-sm">
+                    <thead class="xm-table-muted">
                         <tr>
                             <th>{{ 'i18n_faculty_name' | translate }}</th>
                             <th>{{ 'i18n_outbound_reservations' | translate }}</th>
@@ -43,7 +43,7 @@ import { groupBy } from 'src/app/shared/miscellaneous/helpers';
                             </tr>
                         }
                     </tbody>
-                    <tfoot class="table-light">
+                    <tfoot class="xm-table-muted">
                         <tr>
                             <td>
                                 <strong>{{ 'i18n_total' | translate }}</strong>

@@ -15,17 +15,17 @@ import { ToastService } from 'src/app/shared/toast/toast.service';
     selector: 'xm-exam-pre-participant-selector',
     template: `
         <div class="xm-stack xm-gap-2">
-            <div class="input-group editor-field">
+            <div class="xm-input-group editor-field">
                 <input
                     type="email"
                     placeholder="{{ 'i18n_write_pre_participant_email' | translate }}"
-                    class="form-control"
+                    class="xm-input"
                     [formField]="participantForm.email"
                 />
                 <button
                     [disabled]="participantForm.email().invalid()"
                     (click)="addPreParticipant()"
-                    class="input-group-text btn btn-success"
+                    class="xm-btn xm-btn-primary"
                 >
                     {{ 'i18n_add' | translate }}
                 </button>
@@ -53,7 +53,7 @@ import { ToastService } from 'src/app/shared/toast/toast.service';
                             }
                         </small>
                         <button
-                            class="btn btn-outline-danger btn-sm"
+                            class="xm-btn xm-btn-danger xm-btn-outline xm-btn-sm"
                             (click)="removeParticipant(enrolment.id)"
                             [hidden]="exam().state === 'PUBLISHED'"
                             [ariaLabel]="renderParticipantLabel(enrolment)"

@@ -13,7 +13,7 @@ import { ToastService } from 'src/app/shared/toast/toast.service';
 @Component({
     selector: 'xm-language-picker',
     template: `<div ngbDropdown>
-        <button [disabled]="disabled()" ngbDropdownToggle class="btn btn-outline-dark" type="button" id="ddMenu">
+        <button [disabled]="disabled()" ngbDropdownToggle class="xm-btn xm-btn-secondary" type="button" id="ddMenu">
             {{ selectedLanguages() }}&nbsp;
             <span class="caret"></span>
         </button>

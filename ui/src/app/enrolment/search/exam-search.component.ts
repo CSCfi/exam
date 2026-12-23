@@ -33,19 +33,19 @@ interface LoadingState {
             </p>
             @if (permissionCheck().active === false) {
                 <div class="search-bar">
-                    <div class="input-group">
+                    <div class="xm-input-group">
                         <input
                             [value]="filterText"
                             (input)="onFilterTextInput($event)"
                             type="text"
-                            class="form-control"
+                            class="xm-input"
                             [ariaLabel]="'i18n_search' | translate"
                             placeholder="{{ 'i18n_search' | translate }}"
                         />
-                        <div class="input-group-append bi-search search-append"></div>
+                        <div class="bi-search search-append"></div>
                     </div>
                     <div ngbDropdown>
-                        <button class="btn btn-outline-secondary" type="button" ngbDropdownToggle aria-expanded="true">
+                        <button class="xm-btn xm-btn-secondary" type="button" ngbDropdownToggle aria-expanded="true">
                             {{ 'i18n_set_ordering' | translate }}:
                             @switch (filter().ordering) {
                                 @case ('name') {

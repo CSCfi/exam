@@ -13,7 +13,7 @@ import { TranslateModule } from '@ngx-translate/core';
         <div class="page-header" [class.append-wide]="appendWide()">
             <div class="title-row">
                 @if (back()) {
-                    <button type="button" class="btn btn-link back" (click)="location.back()">
+                    <button type="button" class="xm-btn xm-btn-link back" (click)="location.back()">
                         <img src="/assets/images/icon_history.png" [alt]="'i18n_go_back' | translate" />
                     </button>
                 }
@@ -77,9 +77,9 @@ import { TranslateModule } from '@ngx-translate/core';
                 border-inline: 0;
             }
             .xm-page-header-title {
-                font-size: 1.75rem;
-                color: #2c2c2c;
-                border-bottom: 2px solid #2c7639;
+                font-size: var(--xm-font-size-3xl);
+                color: var(--xm-color-text);
+                border-bottom: 2px solid var(--xm-color-brand);
                 padding-bottom: 7px;
                 width: fit-content;
             }

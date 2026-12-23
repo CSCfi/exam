@@ -34,27 +34,27 @@ SPDX-License-Identifier: EUPL-1.2
 
     <div [ngbCollapse]="!view()!.toggle" [hidden]="view()!.items.length === 0">
         <div class="category-tools">
-            <div class="input-group category-search">
+            <div class="xm-input-group category-search">
                 <input
                     [value]="view()!.filter"
                     (input)="onFreeSearchFilterInput($event)"
-                    class="form-control"
+                    class="xm-input"
                     placeholder="{{ 'i18n_search' | translate }}"
                 />
-                <i class="input-group-text bi-search"></i>
+                <i class="xm-input-group-text bi-search"></i>
             </div>
             @if (view()!.toggle && view()!.filtered.length > 0) {
-                <button class="btn btn-success" (click)="sendSelectedToRegistry()">
+                <button class="xm-btn xm-btn-primary" (click)="sendSelectedToRegistry()">
                     {{ 'i18n_send_results_to_registry' | translate }}
                 </button>
             }
         </div>
         <div class="overflow-x-scroll">
-            <table class="table table-striped xm-data-table">
+            <table class="xm-table xm-table-striped xm-data-table">
                 <thead>
                     <tr>
                         <th class="dropdown" ngbDropdown placement="bottom-start">
-                            <button class="btn btn-sm btn-outline-secondary" ngbDropdownToggle>
+                            <button class="xm-btn xm-btn-sm xm-btn-secondary" ngbDropdownToggle>
                                 <i class="bi-square"></i>
                             </button>
                             <ul ngbDropdownMenu role="menu" class="dropdown-menu-show">

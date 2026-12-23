@@ -19,10 +19,10 @@ import { ToastService } from 'src/app/shared/toast/toast.service';
             </h4>
         </div>
         <div class="modal-body">
-            <label for="removal-message" class="fw-bold">{{ 'i18n_message' | translate }}</label>
+            <label for="removal-message" class="xm-text-bold">{{ 'i18n_message' | translate }}</label>
             <textarea
                 id="removal-message"
-                class="form-control"
+                class="xm-input"
                 [value]="message().text"
                 (input)="onMessageTextInput($event)"
                 rows="3"
@@ -31,10 +31,10 @@ import { ToastService } from 'src/app/shared/toast/toast.service';
             </textarea>
         </div>
         <div class="xm-dialog-actions">
-            <button class="btn btn-outline-secondary" (click)="cancel()">
+            <button class="xm-btn xm-btn-secondary" (click)="cancel()">
                 {{ 'i18n_button_cancel' | translate }}
             </button>
-            <button class="btn btn-success" (click)="ok()">{{ 'i18n_send' | translate }}</button>
+            <button class="xm-btn xm-btn-primary" (click)="ok()">{{ 'i18n_send' | translate }}</button>
         </div>
     `,
 })

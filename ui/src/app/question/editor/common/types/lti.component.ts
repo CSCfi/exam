@@ -37,6 +37,16 @@ const requiresValidator =
 @Component({
     selector: 'xm-lti',
     templateUrl: './lti.component.html',
+    styles: `
+        // Text or a button without a label of its own, under the fields of the other rows
+        .control-column {
+            grid-column: -2 / -1;
+        }
+        .evaluation-type {
+            justify-self: start;
+            width: auto;
+        }
+    `,
     viewProviders: [{ provide: ControlContainer, useExisting: FormGroupDirective }],
     imports: [ReactiveFormsModule, TranslateModule, NgbPopover],
 })

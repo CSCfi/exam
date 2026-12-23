@@ -14,13 +14,13 @@ import { ToastService } from 'src/app/shared/toast/toast.service';
     template: `@if (inspection().user?.id !== user().id) {
             <span>
                 @if (inspection().ready) {
-                    <span class="text-success">
+                    <span class="xm-text-success">
                         {{ inspection().user.firstName }} {{ inspection().user.lastName }}
                         {{ 'i18n_ready' | translate }}</span
                     >
                 }
                 @if (!inspection().ready) {
-                    <span class="text-danger">
+                    <span class="xm-text-danger">
                         {{ inspection().user.firstName }} {{ inspection().user.lastName }}
                         {{ 'i18n_in_progress' | translate }}</span
                     >
@@ -28,10 +28,10 @@ import { ToastService } from 'src/app/shared/toast/toast.service';
             </span>
         }
         @if (inspection().user?.id === user().id) {
-            <div class="input-group-sm make-inline">
+            <div class="xm-input-group-sm make-inline">
                 <div class="make-inline">{{ inspection().user.firstName }} {{ inspection().user.lastName }}</div>
                 <div class="make-inline ps-2">
-                    <select class="form-select" [disabled]="disabled()" (change)="onReadyChangeEvent($event)">
+                    <select class="xm-select" [disabled]="disabled()" (change)="onReadyChangeEvent($event)">
                         @for (rs of reviewStatuses; track rs) {
                             <option [value]="rs.key" [selected]="rs.key === inspection().ready">
                                 {{ rs.label | translate }}

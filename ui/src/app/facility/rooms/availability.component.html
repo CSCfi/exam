@@ -19,7 +19,7 @@ SPDX-License-Identifier: EUPL-1.2
                 {{ 'i18n_exception_datetimes' | translate }}
                 <button
                     (click)="toggleOldExceptionsHidden()"
-                    class="btn btn-light"
+                    class="xm-btn xm-btn-secondary"
                     ngbPopover="{{ 'i18n_hide_over_year_old' | translate }} ({{
                         oldExceptionsHidden() ? ('i18n_on' | translate) : ('i18n_off' | translate)
                     }})"
@@ -31,7 +31,7 @@ SPDX-License-Identifier: EUPL-1.2
             </span>
             <div>
                 @for (eh of !oldExceptionsHidden() ? exceptionHours() : newExceptions(); track eh) {
-                    <div [class.text-danger]="eh.outOfService" [class.text-success]="!eh.outOfService">
+                    <div [class.xm-text-danger]="eh.outOfService" [class.xm-text-success]="!eh.outOfService">
                         {{ eh.start }} - {{ eh.end }} ({{ eh.description | translate }})
                         @if (isInFuture(eh.startDate)) {
                             <i

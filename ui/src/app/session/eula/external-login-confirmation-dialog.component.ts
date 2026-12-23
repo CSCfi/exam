@@ -19,10 +19,10 @@ import { User } from 'src/app/session/session.model';
             {{ 'i18n_external_organisation_login_description' | translate }}: {{ user()!.externalUserOrg }}?
         </div>
         <div class="xm-dialog-actions">
-            <button class="btn btn-outline-secondary" (click)="activeModal.dismiss()">
+            <button class="xm-btn xm-btn-secondary" (click)="activeModal.dismiss()">
                 {{ 'i18n_button_decline' | translate }}
             </button>
-            <button class="btn btn-success" (click)="activeModal.close()" autofocus>
+            <button class="xm-btn xm-btn-primary" (click)="activeModal.close()" autofocus>
                 {{ 'i18n_button_accept' | translate }}
             </button>
         </div>

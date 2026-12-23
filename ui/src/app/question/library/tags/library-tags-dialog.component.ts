@@ -18,21 +18,21 @@ import { ToastService } from 'src/app/shared/toast/toast.service';
             <h1 class="xm-modal-title">{{ 'i18n_tag_questions' | translate }}</h1>
         </div>
         <div class="modal-body">
-            <div class="input-group tag-input">
+            <div class="xm-input-group tag-input">
                 <input
-                    class="form-control"
+                    class="xm-input"
                     [ngbTypeahead]="listTags$"
                     (selectItem)="setQuestionTag($event)"
                     [inputFormatter]="nameFormatter"
                     [resultFormatter]="nameFormatter"
                 />
-                <button class="btn btn-success" (click)="addTagForSelected()">
+                <button class="xm-btn xm-btn-primary" (click)="addTagForSelected()">
                     {{ 'i18n_add' | translate }}
                 </button>
             </div>
         </div>
         <div class="modal-footer">
-            <button class="btn btn-secondary" (click)="close()" autofocus>
+            <button class="xm-btn xm-btn-secondary" (click)="close()" autofocus>
                 {{ 'i18n_close' | translate }}
             </button>
         </div>

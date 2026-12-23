@@ -16,11 +16,11 @@ import { SessionService } from 'src/app/session/session.service';
             <span>
                 <strong>{{ categoryTitle() | translate | uppercase }}</strong
                 >&nbsp;
-                <span class="badge bg-danger">{{ reviews().length }}</span>
+                <span class="xm-badge xm-badge-danger">{{ reviews().length }}</span>
             </span>
             <button
                 type="button"
-                class="btn btn-link p-0"
+                class="xm-btn xm-btn-link p-0"
                 [hidden]="reviews().length === 0"
                 (click)="toggleHideCategory()"
                 [ariaExpanded]="!hideCategory()"
@@ -46,7 +46,7 @@ import { SessionService } from 'src/app/session/session.service';
                         [id]="'flow-question-' + r.question.id"
                         [innerHtml]="r.question.question | slice: 0 : 50"
                     ></div>
-                    <div [class.text-success]="isFinalized(r)" [class.text-danger]="!isFinalized(r)">
+                    <div [class.xm-text-success]="isFinalized(r)" [class.xm-text-danger]="!isFinalized(r)">
                         {{ r.answers.length - getAssessedAnswerCount(r) }} / {{ r.answers.length }}
                     </div>
                 </div>

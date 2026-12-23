@@ -12,9 +12,9 @@ SPDX-License-Identifier: EUPL-1.2
         <!-- grade + toggle grouped on the right -->
         <div class="question-score">
             @if (sectionQuestion().evaluationType === 'Points') {
-                <span class="text-nowrap text-muted small">
+                <span class="text-nowrap xm-text-muted small">
                     @if (!!sectionQuestion().forcedScore) {
-                        <span class="text-danger">{{ sectionQuestion().forcedScore }}</span>
+                        <span class="xm-text-danger">{{ sectionQuestion().forcedScore }}</span>
                     }
                     @if (!sectionQuestion().forcedScore) {
                         {{ scoreControl.value || 0 }}
@@ -23,7 +23,7 @@ SPDX-License-Identifier: EUPL-1.2
                 </span>
             }
             @if (sectionQuestion().evaluationType === 'Selection') {
-                <span class="text-nowrap text-muted small">
+                <span class="text-nowrap xm-text-muted small">
                     {{ 'i18n_evaluation_select' | translate }}:
                     @if (scoreControl.value === 1) {
                         {{ 'i18n_approved' | translate }}
@@ -40,7 +40,7 @@ SPDX-License-Identifier: EUPL-1.2
             }
             <!--chevron -->
             <button
-                class="btn btn-link p-0"
+                class="xm-btn xm-btn-link p-0"
                 (click)="toggleReviewExpanded()"
                 [ariaLabel]="reviewExpanded() ? ('i18n_collapse' | translate) : ('i18n_expand' | translate)"
             >
@@ -61,7 +61,7 @@ SPDX-License-Identifier: EUPL-1.2
                 {{ 'i18n_question_attachment' | translate }}:
                 <button
                     type="button"
-                    class="btn btn-link"
+                    class="xm-btn xm-btn-link"
                     (click)="downloadQuestionAttachment()"
                     [ariaLabel]="'i18n_download_attachment' | translate"
                 >
@@ -87,7 +87,7 @@ SPDX-License-Identifier: EUPL-1.2
         @if (sectionQuestion().essayAnswer?.attachment) {
             <div class="question-note">
                 <button
-                    class="pointer btn btn-success left-floater-for-section"
+                    class="pointer xm-btn xm-btn-primary left-floater-for-section"
                     (click)="downloadQuestionAnswerAttachment()"
                 >
                     {{ 'i18n_download_answer_attachment' | translate }}
@@ -122,7 +122,7 @@ SPDX-License-Identifier: EUPL-1.2
                     <input
                         type="number"
                         lang="en"
-                        class="form-control"
+                        class="xm-input"
                         [formControl]="scoreControl"
                         xmFixedPrecision
                         onclick="this.focus()"
@@ -130,13 +130,13 @@ SPDX-License-Identifier: EUPL-1.2
                         [max]="sectionQuestion().maxScore"
                     />
                     @if (scoreControl.invalid && isScorable()) {
-                        <small class="alert-danger">
+                        <small class="xm-text-danger">
                             <i class="bi-exclamation-circle"></i>&nbsp;{{ 'i18n_error_score_input' | translate }}
                         </small>
                     }
                 }
                 @if (sectionQuestion().evaluationType === 'Selection') {
-                    <select class="form-select" [formControl]="scoreControl" (change)="insertEssayScore()">
+                    <select class="xm-select" [formControl]="scoreControl" (change)="insertEssayScore()">
                         <option [ngValue]="1">
                             {{ 'i18n_approved' | translate }}
                         </option>

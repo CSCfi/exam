@@ -7,13 +7,13 @@ SPDX-License-Identifier: EUPL-1.2
 <form novalidate autocomplete="off">
     <div class="course-fields">
         <div>
-            <label for="courseCode" class="exam-input-label-uppercase form-label">{{
+            <label for="courseCode" class="exam-input-label-uppercase xm-label">{{
                 'i18n_course_code' | translate
             }}</label>
-            <div class="input-group">
+            <div class="xm-input-group">
                 <input
                     id="courseCode"
-                    class="form-control"
+                    class="xm-input"
                     [formField]="courseFilterForm.code"
                     name="code"
                     [ngbTypeahead]="getCoursesByCode$"
@@ -26,7 +26,7 @@ SPDX-License-Identifier: EUPL-1.2
                     <ngb-highlight [result]="r.code" [term]="t"></ngb-highlight>
                     <p>{{ r.name }}</p>
                 </ng-template>
-                <span class="input-group-text">
+                <span class="xm-input-group-text">
                     @if (!loaderCode()) {
                         <i
                             class="bi-question-circle"
@@ -42,13 +42,13 @@ SPDX-License-Identifier: EUPL-1.2
             </div>
         </div>
         <div>
-            <label for="courseName" class="exam-input-label-uppercase form-label">{{
+            <label for="courseName" class="exam-input-label-uppercase xm-label">{{
                 'i18n_course_name' | translate
             }}</label>
-            <div class="input-group">
+            <div class="xm-input-group">
                 <input
                     id="courseName"
-                    class="form-control"
+                    class="xm-input"
                     [formField]="courseFilterForm.name"
                     name="name"
                     [ngbTypeahead]="getCoursesByName$"
@@ -61,7 +61,7 @@ SPDX-License-Identifier: EUPL-1.2
                     <ngb-highlight [result]="r.name" [term]="t"></ngb-highlight>
                     <p>{{ r.code }}</p>
                 </ng-template>
-                <span class="input-group-text">
+                <span class="xm-input-group-text">
                     @if (!loaderName()) {
                         <i
                             class="bi-question-circle"

@@ -18,10 +18,10 @@ import { PageHeaderComponent } from 'src/app/shared/components/page-header.compo
         <ng-template #content>
             <form class="xm-stack" (submit)="login($event, false)">
                 <div>
-                    <label class="form-label" for="uname">{{ 'i18n_username' | translate }}</label>
+                    <label class="xm-label" for="uname">{{ 'i18n_username' | translate }}</label>
                     <input
                         id="uname"
-                        class="form-control login-field"
+                        class="xm-input login-field"
                         type="text"
                         placeholder="{{ 'i18n_username' | translate }}"
                         [formField]="loginForm.username"
@@ -29,17 +29,17 @@ import { PageHeaderComponent } from 'src/app/shared/components/page-header.compo
                     />
                 </div>
                 <div>
-                    <label class="form-label" for="pwd">{{ 'i18n_password' | translate }}</label>
+                    <label class="xm-label" for="pwd">{{ 'i18n_password' | translate }}</label>
                     <input
                         id="pwd"
-                        class="form-control login-field"
+                        class="xm-input login-field"
                         type="password"
                         placeholder="{{ 'i18n_password' | translate }}"
                         [formField]="loginForm.password"
                         (keydown.enter)="login($event, true)"
                     />
                 </div>
-                <button type="submit" class="btn btn-success login-button" id="submit">
+                <button type="submit" class="xm-btn xm-btn-primary login-button" id="submit">
                     {{ 'i18n_login' | translate }}
                 </button>
             </form>

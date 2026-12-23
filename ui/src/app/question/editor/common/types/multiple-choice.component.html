@@ -9,15 +9,15 @@ SPDX-License-Identifier: EUPL-1.2
         <ul class="option-instructions">
             <li>{{ 'i18n_multiple_choice_shuffle_options_description' | translate }}</li>
         </ul>
-        <div class="form-check">
+        <div class="xm-check">
             <input
-                class="form-check-input"
+                class="xm-check-input"
                 name="shuffleOptions"
                 type="checkbox"
                 formControlName="defaultOptionShufflingOn"
                 id="shuffleOptions"
             />
-            <label class="form-check-label" for="shuffleOptions">{{ 'i18n_shuffle_options' | translate }}</label>
+            <label class="xm-check-label" for="shuffleOptions">{{ 'i18n_shuffle_options' | translate }}</label>
         </div>
     </div>
 
@@ -27,7 +27,7 @@ SPDX-License-Identifier: EUPL-1.2
                 <span class="question-option-title">{{ 'i18n_option' | translate }}</span>
                 @if (showWarning()) {
                     <div class="edit-warning-container">
-                        <i class="bi-exclamation-circle text-danger"></i>
+                        <i class="bi-exclamation-circle xm-text-danger"></i>
                         <small class="ps-2">{{ 'i18n_shared_question_property_info_multi_choice' | translate }}</small>
                     </div>
                 }
@@ -48,7 +48,7 @@ SPDX-License-Identifier: EUPL-1.2
                             type="text"
                             rows="1"
                             name="option-{{ i }}"
-                            class="make-inline question-option-input radiobut form-control"
+                            class="make-inline question-option-input radiobut xm-input"
                             formControlName="optionText"
                             required
                         ></textarea>
@@ -68,7 +68,7 @@ SPDX-License-Identifier: EUPL-1.2
 
                     <button
                         (click)="removeOption(i)"
-                        class="question-option-trash btn btn-link"
+                        class="question-option-trash xm-btn xm-btn-link"
                         [disabled]="!allowOptionRemoval()"
                         [title]="getRemoveTooltip(i)"
                     >
@@ -80,7 +80,7 @@ SPDX-License-Identifier: EUPL-1.2
     </div>
 
     <div>
-        <button type="button" (click)="addNewOption()" class="btn btn-link">
+        <button type="button" (click)="addNewOption()" class="xm-btn xm-btn-link">
             <i class="bi-plus" aria-hidden="true"></i>
             {{ 'i18n_question_add_new_option' | translate }}
         </button>

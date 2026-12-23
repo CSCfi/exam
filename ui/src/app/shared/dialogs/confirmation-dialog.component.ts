@@ -15,10 +15,10 @@ import { TranslateModule } from '@ngx-translate/core';
         </div>
         <div class="modal-body" [innerHTML]="description()"></div>
         <div class="xm-dialog-actions">
-            <button class="btn btn-secondary" (click)="activeModal.dismiss(false)">
+            <button class="xm-btn xm-btn-secondary" (click)="activeModal.dismiss(false)">
                 {{ cancelButtonText() | translate }}
             </button>
-            <button class="btn btn-success" (click)="activeModal.close(true)" autofocus>
+            <button class="xm-btn xm-btn-primary" (click)="activeModal.close(true)" autofocus>
                 {{ confirmButtonText() | translate }}
             </button>
         </div>

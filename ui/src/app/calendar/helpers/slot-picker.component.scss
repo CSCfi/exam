@@ -12,7 +12,7 @@
     flex-direction: column;
     gap: var(--xm-space-2);
 
-    .btn {
+    .xm-btn {
         width: 100%;
     }
 
@@ -20,7 +20,7 @@
         flex-direction: row;
         gap: var(--xm-space-4);
 
-        .btn {
+        .xm-btn {
             width: auto;
             max-width: 22rem;
         }

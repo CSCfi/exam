@@ -18,7 +18,7 @@ import { RichTextDirective } from 'src/app/shared/rich-text/rich-text.directive'
         </div>
         <div class="modal-body" [xmRichText]="instructions()"></div>
         <div class="modal-footer">
-            <button class="btn btn-secondary" (click)="ok()" autofocus>
+            <button class="xm-btn xm-btn-secondary" (click)="ok()" autofocus>
                 {{ 'i18n_button_ok' | translate }}
             </button>
         </div>

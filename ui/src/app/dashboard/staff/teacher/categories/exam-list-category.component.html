@@ -5,18 +5,18 @@ SPDX-License-Identifier: EUPL-1.2
 -->
 
 <div class="xm-stack">
-    <div class="input-group exam-search">
+    <div class="xm-input-group exam-search">
         <input
             [value]="filterText"
             (input)="onFilterInput($event)"
             type="text"
-            class="form-control"
+            class="xm-input"
             placeholder="{{ 'i18n_exam_search_description' | translate }}"
         />
-        <div class="input-group-append bi-search search-append"></div>
+        <div class="bi-search search-append"></div>
     </div>
-    <div class="table-responsive">
-        <table class="table table-striped xm-data-table">
+    <div class="xm-table-scroll">
+        <table class="xm-table xm-table-striped xm-data-table">
             <thead>
                 <tr>
                     <th class="with-top">
@@ -103,14 +103,14 @@ SPDX-License-Identifier: EUPL-1.2
                             <td>
                                 @if (isOwner(exam)) {
                                     <a
-                                        class="text-danger"
+                                        class="xm-text-danger"
                                         [routerLink]="['/staff/exams', exam.id, '1']"
                                         [state]="{ collaborative: false }"
                                         >{{ 'i18n_no_name' | translate }}</a
                                     >
                                 }
                                 @if (!isOwner(exam)) {
-                                    <span class="text-danger">{{ 'i18n_no_name' | translate }}</span>
+                                    <span class="xm-text-danger">{{ 'i18n_no_name' | translate }}</span>
                                 }
                             </td>
                         }
@@ -142,7 +142,7 @@ SPDX-License-Identifier: EUPL-1.2
                                 @if (
                                     !isOwner(exam) && column.checkOwnership && exam.executionType.type !== 'PRINTOUT'
                                 ) {
-                                    <span class="text-muted">{{ exam[column.property] }}</span>
+                                    <span class="xm-text-muted">{{ exam[column.property] }}</span>
                                 }
 
                                 @if (exam.executionType.type === 'PRINTOUT') {
@@ -157,20 +157,20 @@ SPDX-License-Identifier: EUPL-1.2
                             @if (isOwner(exam)) {
                                 <button
                                     (click)="deleteExam(exam)"
-                                    class="pointer btn btn-link"
+                                    class="pointer xm-btn xm-btn-link"
                                     [ariaLabel]="'i18n_exam_remove' | translate"
                                 >
-                                    <i class="bi-trash text-dark" aria-hidden="true"></i>
+                                    <i class="bi-trash xm-text-body" aria-hidden="true"></i>
                                 </button>
                             }
                         </td>
                         <td class="text-center">
                             <button
-                                class="pointer btn btn-link"
+                                class="pointer xm-btn xm-btn-link"
                                 (click)="copyExam(exam)"
                                 [ariaLabel]="'i18n_copy' | translate"
                             >
-                                <i class="bi-files text-dark" aria-hidden="true"></i>
+                                <i class="bi-files xm-text-body" aria-hidden="true"></i>
                             </button>
                         </td>
                     </tr>

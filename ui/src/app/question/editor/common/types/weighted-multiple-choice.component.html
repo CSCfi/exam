@@ -19,25 +19,25 @@ SPDX-License-Identifier: EUPL-1.2
                 <li>{{ 'i18n_weighted_multiple_choice_description_7' | translate }}</li>
             </ul>
         </div>
-        <div class="form-check">
+        <div class="xm-check">
             <input
-                class="form-check-input"
+                class="xm-check-input"
                 name="negativeScore"
                 type="checkbox"
                 formControlName="negativeScore"
                 id="negativeScore"
             />
-            <label class="form-check-label" for="negativeScore">{{ 'i18n_allow_negative_score' | translate }}</label>
+            <label class="xm-check-label" for="negativeScore">{{ 'i18n_allow_negative_score' | translate }}</label>
         </div>
-        <div class="form-check">
+        <div class="xm-check">
             <input
-                class="form-check-input"
+                class="xm-check-input"
                 name="shuffleOptions"
                 type="checkbox"
                 formControlName="optionShuffling"
                 id="shuffleOptions"
             />
-            <label class="form-check-label" for="shuffleOptions">{{ 'i18n_shuffle_options' | translate }}</label>
+            <label class="xm-check-label" for="shuffleOptions">{{ 'i18n_shuffle_options' | translate }}</label>
         </div>
     </div>
 
@@ -47,7 +47,7 @@ SPDX-License-Identifier: EUPL-1.2
                 <span class="question-option-title">{{ 'i18n_option' | translate }}</span>
                 @if (showWarning()) {
                     <div class="edit-warning-container">
-                        <i class="bi-exclamation-circle text-danger"></i>
+                        <i class="bi-exclamation-circle xm-text-danger"></i>
                         <small class="ps-2">{{ 'i18n_shared_question_property_info_multi_choice' | translate }}</small>
                     </div>
                 }
@@ -67,7 +67,7 @@ SPDX-License-Identifier: EUPL-1.2
                             name="optionText-{{ i }}"
                             type="text"
                             rows="1"
-                            class="question-option-input form-control"
+                            class="question-option-input xm-input"
                             formControlName="optionText"
                             required
                         ></textarea>
@@ -86,7 +86,7 @@ SPDX-License-Identifier: EUPL-1.2
                         />
                     </div>
                     <button
-                        class="question-option-trash pointer btn btn-link"
+                        class="question-option-trash pointer xm-btn xm-btn-link"
                         [disabled]="!allowOptionRemoval() || lotteryOn()"
                         (click)="removeOption(i)"
                         [title]="getRemoveTooltip(i)"
@@ -104,7 +104,7 @@ SPDX-License-Identifier: EUPL-1.2
     </div>
 
     <div>
-        <button type="button" (click)="addNewOption()" class="btn btn-link">
+        <button type="button" (click)="addNewOption()" class="xm-btn xm-btn-link">
             <i class="bi-plus" aria-hidden="true"></i>
             {{ 'i18n_question_add_new_option' | translate }}
         </button>

@@ -8,24 +8,24 @@
 
 .student-enrolment-date-box {
     // waitinroom, active-enrolment
-    border: 2px solid #ededed;
+    border: 2px solid var(--xm-grey-100);
     border-radius: 3px;
     text-align: center;
     vertical-align: top;
     padding: 3px;
     font-weight: bold;
-    font-size: 1.25rem;
+    font-size: var(--xm-font-size-xl);
     width: 2.875rem;
     line-height: 1rem;
     flex-shrink: 0;
 
     .month-name {
-        font-size: 0.875rem;
+        font-size: var(--xm-font-size-sm);
     }
 }
 
 .exam-title-link {
-    font-size: 1rem;
+    font-size: var(--xm-font-size-md);
     font-weight: 500;
     color: shared.$exam-blue;
     padding: 8px 0px;
@@ -48,7 +48,7 @@
     align-items: center;
     gap: var(--xm-space-2);
 
-    > .input-group {
+    > .xm-input-group {
         flex: 0 1 28rem;
     }
     /* Long sort labels wrap on phones instead of widening the page */
