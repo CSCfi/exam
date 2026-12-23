@@ -4,20 +4,64 @@
 
 .form-label {
     font-weight: bold;
-    margin-bottom: 0.25rem;
+    margin-bottom: 0.5rem;
+}
+
+xm-dropdown-select {
+    display: block;
+    width: 100%;
 }
 
 .table {
     white-space: nowrap;
     font-size: 0.875rem;
 
+    &.table-resizable {
+        table-layout: fixed;
+
+        .text-truncate {
+            max-width: none !important;
+        }
+
+        .column-search-row input {
+            min-width: 0;
+            width: 100%;
+        }
+    }
+
+    thead.sticky-top {
+        z-index: 1;
+    }
+
+    .column-search-row input {
+        min-width: 10rem;
+    }
+
     th {
         background-color: #f8f9fa;
         border-bottom: 2px solid #dee2e6;
-        position: sticky;
-        top: 0;
-        z-index: 1;
+        position: relative; // the whole thead sticks; this anchors the resize handle
         box-shadow: 0 2px 2px -1px rgba(0, 0, 0, 0.1);
+
+        &.sortable {
+            padding-right: 0.75rem;
+        }
+
+        &.sortable::after {
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 8px;
+            height: 100%;
+            border-right: 2px solid transparent;
+            content: '';
+            cursor: col-resize;
+            touch-action: none;
+        }
+
+        &.sortable:hover::after {
+            border-right-color: #6c757d;
+        }
 
         &.sortable {
             cursor: pointer;
@@ -39,6 +83,11 @@
         }
     }
 
+    &.column-resizing {
+        cursor: col-resize;
+        user-select: none;
+    }
+
     td {
         vertical-align: middle;
     }
@@ -46,6 +95,15 @@
 
 .overflow-auto {
     max-height: 70vh;
+}
+
+.reports-empty-message {
+    position: sticky;
+    left: 0;
+    display: block;
+    width: min(30rem, calc(100vw - 2rem));
+    white-space: normal;
+    text-align: center;
 }
 
 [ngbDropdownMenu] {
@@ -73,4 +131,12 @@
     justify-content: space-between;
     align-items: center;
     gap: var(--xm-space-2);
+}
+
+/* Previous and next page around the page number */
+.pagination-row {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: var(--xm-space-3);
 }
