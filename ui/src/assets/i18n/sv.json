@@ -194,7 +194,6 @@
     "i18n_previous_page": "Föregående sida",
     "i18n_next_page": "Nästa sida",
     "i18n_reports_page_size": "Resultat per sida",
-    "i18n_reports_partial": "Tabellen innehåller de första {{shown}} av {{total}} rader. Sortering och kolumnsökning gäller dessa rader. Begränsa sökningen eller exportera till Excel för att få alla rader.",
     "i18n_reports_result_count": "Sökresultat: {{count}} (visar {{visible}})",
     "i18n_registration_time": "Anmälningstid",
     "i18n_reservation_start": "Starttid för bokning",

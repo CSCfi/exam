@@ -6,7 +6,9 @@ package admin
 
 import base.BaseIntegrationSpec
 import database.EbeanQueryExtensions
+import features.admin.services.GenericReportQuery
 import io.ebean.DB
+import models.assessment.{ExamRecord, ExamScore}
 import models.enrolment.*
 import models.exam.*
 import models.facility.ExamRoom
@@ -124,7 +126,8 @@ class AdminReportsSpec extends BaseIntegrationSpec with EbeanQueryExtensions:
     copy
 
   private def roomZone(at: Instant): String =
-    ZoneOffset.ofTotalSeconds(zone.getRules.getOffset(at).getTotalSeconds + 2 * 3600).getId
+    // The sign is the other way round in these names
+    s"Etc/GMT-${zone.getRules.getOffset(at).getTotalSeconds / 3600 + 2}"
 
   /** An hour long examination event attended with one's own machine */
   private def attendingEvent(name: String, start: Instant): Exam =
@@ -151,7 +154,22 @@ class AdminReportsSpec extends BaseIntegrationSpec with EbeanQueryExtensions:
     copy
 
   private def report(session: Session, filters: (String, Json.JsValueWrapper)*): JsValue =
-    contentAsJsonOf(ok(call("POST", "/app/reports/generic", session, Some(Json.obj(filters*)))))
+    page(session, Json.obj("filter" -> Json.obj(filters*)))
+
+  /** The first page of a report, unless the query says otherwise */
+  private def page(session: Session, query: JsObject): JsValue =
+    val body = Json.obj("page" -> 0, "pageSize" -> 100, "counted" -> true) ++ query
+    contentAsJsonOf(ok(call("POST", "/app/reports/generic", session, Some(body))))
+
+  private def names(report: JsValue): Seq[String] =
+    (report \ "rows" \\ "examName").map(_.as[String]).toSeq
+
+  private val texts = Json.obj(
+    "i18n_examination_type_aquarium" -> "Tenttiakvaario",
+    "i18n_exam_status_graded"        -> "Arvioitu",
+    "i18n_exam_status_review"        -> "Palautettu",
+    "i18n_public_exam"               -> "Yleinen tentti"
+  )
 
   private def onlyRow(
       session: Session,
@@ -301,7 +319,7 @@ class AdminReportsSpec extends BaseIntegrationSpec with EbeanQueryExtensions:
         val event   = attendingEvent("Event", earlyToday.plus(3, HOURS))
 
         val body = report(session, "examId" -> first.parent.id.longValue)
-        (body \ "rows" \\ "examName").map(_.as[String]) must be(Seq("First", "Event", "Last"))
+        names(body) must be(Seq("First", "Event", "Last"))
 
         // An hour long, on the organisation's clock as it has no room
         val row = onlyRow(session, "email" -> student.email, "examMethod" -> "CLIENT_AUTH")
@@ -317,23 +335,143 @@ class AdminReportsSpec extends BaseIntegrationSpec with EbeanQueryExtensions:
         val copy    = booked(ExamState.DELETED)
         (report(session, "examId" -> copy.parent.id.longValue) \ "total").as[Int] must be(0)
 
-      "refuse filters it doesn't understand" in:
+      "refuse queries it doesn't understand" in:
         val session = asAdmin()
-        List("state" -> "NONSENSE", "examMethod" -> "NONSENSE", "start" -> "yesterday").foreach {
-          (filter, value) =>
-            statusOf(call(
-              "POST",
-              "/app/reports/generic",
-              session,
-              Some(Json.obj(filter -> value))
-            )) must be(Status.BAD_REQUEST)
+        val good =
+          Json.obj("filter" -> Json.obj(), "page" -> 0, "pageSize" -> 30, "counted" -> true)
+        def status(change: JsObject, url: String = "/app/reports/generic"): Int =
+          statusOf(call("POST", url, session, Some(good.deepMerge(change))))
+
+        status(Json.obj()) must be(Status.OK)
+        List(
+          Json.obj("filter"       -> Json.obj("state" -> "NONSENSE")),
+          Json.obj("filter"       -> Json.obj("examMethod" -> "NONSENSE")),
+          Json.obj("filter"       -> Json.obj("start" -> "yesterday")),
+          Json.obj("columnSearch" -> Json.obj("nonsense" -> "a")),
+          Json.obj("sort"         -> Json.obj("column" -> "id; drop table exam")),
+          Json.obj("page"         -> -1),
+          Json.obj("pageSize"     -> 100000)
+        ).foreach(change => (change, status(change)) must be((change, Status.BAD_REQUEST)))
+        status(Json.obj("column" -> "nonsense"), "/app/reports/generic/suggestions") must be(
+          Status.BAD_REQUEST
+        )
+
+      "give a page at a time, counting the rows only when asked" in:
+        val session = asAdmin()
+        val copies = (0 to 4).map(i =>
+          booked(ExamState.REVIEW, s"Exam $i", earlyToday.plus(i.toLong, HOURS))
+        )
+        val filter = Json.obj("examId" -> copies.head.parent.id.longValue)
+        def pageAt(n: Int, counted: Boolean): JsValue =
+          page(
+            session,
+            Json.obj("filter" -> filter, "page" -> n, "pageSize" -> 2, "counted" -> counted)
+          )
+
+        names(pageAt(0, counted = true)) must be(Seq("Exam 0", "Exam 1"))
+        (pageAt(0, counted = true) \ "total").as[Int] must be(5)
+        names(pageAt(2, counted = false)) must be(Seq("Exam 4"))
+        (pageAt(2, counted = false) \ "total").toOption must be(empty)
+        names(pageAt(3, counted = false)) must be(empty)
+
+      "sort and search by every column as the user sees them" in:
+        val session = asAdmin()
+        val copy    = booked(ExamState.GRADED, "Algebra")
+        booked(ExamState.REVIEW, "botany", earlyToday.plus(1, HOURS))
+        val filter = Json.obj("examId" -> copy.parent.id.longValue)
+        val query  = Json.obj("filter" -> filter, "texts" -> texts)
+
+        def sorted(column: String, descending: Boolean): Seq[String] =
+          val sort = Json.obj("column" -> column, "descending" -> descending)
+          names(page(session, query ++ Json.obj("sort" -> sort)))
+        def found(column: String, term: String): Seq[String] =
+          names(page(session, query ++ Json.obj("columnSearch" -> Json.obj(column -> term))))
+
+        val rows = (page(session, query) \ "rows").as[Seq[Map[String, String]]]
+        rows.map(_("assessmentStatus")) must be(Seq("Arvioitu", "Palautettu"))
+        rows.map(_("statusCode")) must be(Seq("GRADED", "REVIEW"))
+        GenericReportQuery.ColumnIds.foreach { column =>
+          sorted(column, descending = false) must have size 2
+          sorted(column, descending = true) must have size 2
+          // What a cell shows finds its row
+          found(column, rows.head(column).toUpperCase) must contain("Algebra")
+          found(column, "no such text%") must be(empty)
         }
 
-      "give the rows as a spreadsheet, searched and in the user's language" in:
+        List("examName", "assessmentStatus", "reservationStart", "examId").foreach { column =>
+          (column, sorted(column, descending = false)) must be((column, Seq("Algebra", "botany")))
+          (column, sorted(column, descending = true)) must be((column, Seq("botany", "Algebra")))
+        }
+        // On the clock of the room
+        found("reservationStart", s"$today 03:30") must be(Seq("botany"))
+        found("assessmentStatus", "arvioi") must be(Seq("Algebra"))
+        found("assessmentStatus", "graded") must be(empty)
+
+      "show grades and scores, and sort scores as numbers" in:
+        val session = asAdmin()
+        val latin   = DB.find(classOf[GradeScale]).where().eq("description", "LATIN").list.head
+        def graded(name: String, grade: String, score: String): Exam =
+          val copy = booked(ExamState.GRADED_LOGGED, name)
+          copy.gradeScale = latin
+          copy.grade =
+            DB.find(classOf[Grade]).where().eq("name", grade).eq("gradeScale", latin).list.head
+          copy.update()
+          val examScore = new ExamScore
+          examScore.examScore = score
+          examScore.save()
+          val record = new ExamRecord
+          record.exam = copy
+          record.examScore = examScore
+          record.timeStamp = earlyToday
+          record.save()
+          copy
+        val copy = graded("Nine", "L", "9.5")
+        graded("Ten", "I", "10")
+
+        val body = page(
+          session,
+          Json.obj(
+            "filter" -> Json.obj("examId" -> copy.parent.id.longValue),
+            "sort"   -> Json.obj("column" -> "score")
+          )
+        )
+        val rows = (body \ "rows").as[Seq[Map[String, String]]]
+        rows.map(row => (row("score"), row("grade"))) must be(
+          Seq("9.5" -> "Laudatur", "10" -> "Improbatur")
+        )
+        rows.map(_("gradeScale")).distinct must be(Seq("Improbatur-Laudatur"))
+        rows.map(_("assessmentDateLocked")).distinct must be(Seq(s"$today 00:30"))
+
+      "suggest what a column has" in:
         val session = asAdmin()
         val copy    = booked(ExamState.GRADED, "Algebra")
         booked(ExamState.REVIEW, "Algebra")
         booked(ExamState.GRADED, "Botany")
+        def suggested(column: String, search: JsObject): Seq[String] =
+          contentAsJsonOf(ok(call(
+            "POST",
+            "/app/reports/generic/suggestions",
+            session,
+            Some(Json.obj(
+              "filter"       -> Json.obj("examId" -> copy.parent.id.longValue),
+              "column"       -> column,
+              "columnSearch" -> search,
+              "texts"        -> texts
+            ))
+          ))).as[Seq[String]]
+
+        suggested("examName", Json.obj()) must be(Seq("Algebra", "Botany"))
+        suggested("examName", Json.obj("examName" -> "bot")) must be(Seq("Botany"))
+        suggested("examName", Json.obj("assessmentStatus" -> "palau")) must be(Seq("Algebra"))
+        suggested("assessmentStatus", Json.obj()) must be(Seq("Arvioitu", "Palautettu"))
+        suggested("score", Json.obj()) must be(empty)
+
+      "give the rows as a spreadsheet, searched, sorted and in the user's language" in:
+        val session = asAdmin()
+        val copy    = booked(ExamState.GRADED, "Algebra 1")
+        booked(ExamState.REVIEW, "Algebra 2")
+        booked(ExamState.GRADED, "Botany")
+        booked(ExamState.GRADED, "Algebra 3")
 
         cells(call(
           "POST",
@@ -347,12 +485,14 @@ class AdminReportsSpec extends BaseIntegrationSpec with EbeanQueryExtensions:
               Json.obj("id" -> "assessmentStatus", "label" -> "Tila")
             ),
             "columnSearch" -> Json.obj("examName" -> "ALGE", "assessmentStatus" -> "arvioi"),
-            "texts" -> Json.obj(
-              "i18n_examination_type_aquarium" -> "Tenttiakvaario",
-              "i18n_exam_status_graded"        -> "Arvioitu"
-            )
+            "sort"         -> Json.obj("column" -> "examName", "descending" -> true),
+            "texts"        -> texts
           ))
-        )) must be(Seq("Tapa", "Tentti", "Tila", "Tenttiakvaario", "Algebra", "Arvioitu"))
+        )) must be(
+          Seq("Tapa", "Tentti", "Tila") ++
+            Seq("Tenttiakvaario", "Algebra 3", "Arvioitu") ++
+            Seq("Tenttiakvaario", "Algebra 1", "Arvioitu")
+        )
 
     "a teacher asks" should:
       "be refused" in:

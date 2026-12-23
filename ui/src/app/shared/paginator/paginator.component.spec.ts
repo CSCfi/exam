@@ -88,6 +88,15 @@ describe('PaginatorComponent', () => {
         expect(labels()).toEqual(['Previous page', 'Page 1', 'Page 2', 'Page 3']);
     });
 
+    it('should go by the number of items when only one page of them is loaded', () => {
+        show(30, 0);
+        expect(labels()).toEqual(['Page 1']);
+
+        fixture.componentRef.setInput('itemCount', 61);
+        fixture.detectChanges();
+        expect(labels()).toEqual(['Page 1', 'Page 2', 'Page 3', 'Next page']);
+    });
+
     it('should emit the chosen page', () => {
         show(90, 1);
 

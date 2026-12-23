@@ -80,12 +80,16 @@ export const visiblePages = (current: number, last: number): PaginatorItem[] => 
 })
 export class PaginatorComponent {
     readonly items = input<unknown[]>([]);
+    /** The number of all items, for when only the ones on the current page have been loaded */
+    readonly itemCount = input<number>();
     readonly pageSize = input(1);
     readonly currentPage = input(0);
     readonly pageSelected = output<{ page: number }>();
 
     // Index of the last page, as pages are counted from zero
-    readonly lastPage = computed(() => Math.max(0, Math.ceil(this.items().length / this.pageSize()) - 1));
+    readonly lastPage = computed(() =>
+        Math.max(0, Math.ceil((this.itemCount() ?? this.items().length) / this.pageSize()) - 1),
+    );
     readonly visibleItems = computed(() => visiblePages(this.currentPage(), this.lastPage()));
     readonly previousPageDisabled = computed(() => this.currentPage() <= 0);
     readonly nextPageDisabled = computed(() => this.currentPage() >= this.lastPage());
