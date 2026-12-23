@@ -9,8 +9,12 @@ import base.BaseIntegrationSpec
 import database.EbeanQueryExtensions
 import io.ebean.DB
 import models.assessment.*
-import models.enrolment.ExamParticipation
+import models.attachment.Attachment
+import models.enrolment.{ExamEnrolment, ExamParticipation, Reservation}
 import models.exam.*
+import models.facility.ExamRoom
+import models.questions.{Question, QuestionType}
+import models.sections.{ExamSection, ExamSectionQuestion}
 import models.user.{Permission, PermissionType, User}
 import play.api.http.Status
 import play.api.libs.json.*
@@ -106,6 +110,18 @@ class ReviewControllerSpec extends BaseIntegrationSpec with EbeanQueryExtensions
         json.mustBe(a[JsArray])
         val participationArray = json.as[JsArray]
         participationArray.value must have size 1
+
+      "return the reviewers of the attempt with their status" in:
+        val (user, session) = loginAsAdminWithExamInspection()
+        val result          = runIO(get(s"/app/reviews/$examParentId", session = session))
+
+        statusOf(result) must be(Status.OK)
+        val inspections =
+          (contentAsJsonOf(result).as[JsArray].value.head \ "exam" \ "examInspections").as[JsArray]
+        val mine = inspections.value.find(i => (i \ "user" \ "id").asOpt[Long].contains(user.id))
+        mine must not be empty
+        (mine.get \ "user" \ "lastName").as[String] must be(user.lastName)
+        (mine.get \ "ready").as[Boolean] must be(false)
 
     "clearing a previously set grade" should:
       "remove the grade and put the exam back to review" in:
@@ -403,3 +419,60 @@ class ReviewControllerSpec extends BaseIntegrationSpec with EbeanQueryExtensions
           saveFeedback(session, Json.obj("id" -> other.id.longValue, "comment" -> "hijack"))
         statusOf(result) must be(Status.NOT_FOUND)
         DB.find(classOf[Comment], other.id).comment must be("someone else's")
+
+    "a teacher opens a review" should:
+      "show the room of the reservation without its passwords" in:
+        val (_, session) = loginAsTeacherWithExamInspection()
+        val student = DB.find(classOf[ExamParticipation]).where().eq("exam.id", exam.get.id)
+          .find.getOrElse(fail("No participation")).user
+        val room = DB.find(classOf[ExamRoom], 1L)
+        room.internalPassword = "internal-secret"
+        room.externalPassword = "external-secret"
+        room.update()
+        val reservation = new Reservation()
+        reservation.user = student
+        reservation.machine = room.examMachines.get(0)
+        reservation.startAt = java.time.Instant.now().minusSeconds(7200)
+        reservation.endAt = java.time.Instant.now().minusSeconds(3600)
+        reservation.save()
+        val enrolment = new ExamEnrolment()
+        enrolment.exam = exam.get
+        enrolment.user = student
+        enrolment.reservation = reservation
+        enrolment.save()
+
+        val result = runIO(get(s"/app/review/${exam.get.id}", session = session))
+        statusOf(result) must be(Status.OK)
+        val body  = contentAsStringOf(result)
+        val shown = (contentAsJsonOf(result) \\ "room").flatMap(r => (r \ "roomCode").asOpt[String])
+        shown must contain(room.roomCode)
+        body must not include "internal-secret"
+        body must not include "external-secret"
+
+      // The client only downloads a question attachment that has an id (CSCEXAM-1762)
+      "include the id of a question attachment" in:
+        val (_, session) = loginAsTeacherWithExamInspection()
+        val attachment   = new Attachment
+        attachment.fileName = "Doc1.pdf"
+        attachment.save()
+        val question = new Question
+        question.`type` = QuestionType.EssayQuestion
+        question.question = "Aihe1"
+        question.attachment = attachment
+        question.save()
+        val section = new ExamSection
+        section.exam = exam.get
+        section.name = "Essays"
+        section.sequenceNumber = 99
+        section.save()
+        val sectionQuestion = new ExamSectionQuestion
+        sectionQuestion.examSection = section
+        sectionQuestion.question = question
+        sectionQuestion.save()
+
+        val result = runIO(get(s"/app/review/${exam.get.id}", session = session))
+        statusOf(result) must be(Status.OK)
+        val shown = (contentAsJsonOf(result) \\ "attachment")
+          .filter(a => (a \ "fileName").asOpt[String].contains("Doc1.pdf"))
+        shown must not be empty
+        shown.flatMap(a => (a \ "id").asOpt[Long]).distinct must be(Seq(attachment.id))

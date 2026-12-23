@@ -123,6 +123,33 @@ describe('SectionComponent', () => {
             expect(emitted.at(-1)).toMatchObject({ lotteryOn: true, lotteryItemCount: 1 });
         });
 
+        it('should keep the count when switched off and back on', () => {
+            create(section({ lotteryOn: true, lotteryItemCount: 2 }));
+
+            component.sectionForm.lotteryOn().value.set(false);
+            component.toggleLottery();
+            const off = sectionPut();
+            expect(off.request.body).toMatchObject({ lotteryOn: false, lotteryItemCount: 2 });
+            off.flush({});
+            fixture.componentRef.setInput('section', emitted.at(-1));
+
+            component.sectionForm.lotteryOn().value.set(true);
+            component.toggleLottery();
+            const on = sectionPut();
+            expect(on.request.body).toMatchObject({ lotteryOn: true, lotteryItemCount: 2 });
+            on.flush({});
+            expect(emitted.at(-1)).toMatchObject({ lotteryOn: true, lotteryItemCount: 2 });
+        });
+
+        it('should not switch back on with more drawn than there are questions', () => {
+            create(section({ lotteryItemCount: 5 }));
+            component.sectionForm.lotteryOn().value.set(true);
+
+            component.toggleLottery();
+            expect(sectionPut().request.body).toMatchObject({ lotteryOn: true, lotteryItemCount: 3 });
+            expect(component.sectionForm.lotteryItemCount().value()).toBe(3);
+        });
+
         it('should not switch on when not possible', () => {
             create(section({ sectionQuestions: [sq(1)] }));
             component.sectionForm.lotteryOn().value.set(true);
@@ -131,6 +158,20 @@ describe('SectionComponent', () => {
 
             expect(component.sectionForm.lotteryOn().value()).toBe(false);
             expect(emitted.at(-1)?.lotteryOn).toBe(false);
+        });
+
+        it('should switch off even when the question points do not match', () => {
+            create(section({ lotteryOn: true, sectionQuestions: [sq(1, 2), sq(2, 3)] }));
+            expect(component.sectionForm.lotteryOn().disabled()).toBe(false);
+            component.sectionForm.lotteryOn().value.set(false);
+
+            component.toggleLottery();
+            const req = sectionPut();
+            expect(req.request.body).toMatchObject({ lotteryOn: false });
+            req.flush({});
+
+            fixture.componentRef.setInput('section', emitted.at(-1));
+            expect(component.sectionForm.lotteryOn().disabled()).toBe(true);
         });
 
         it('should keep the count between one and the question count', () => {
@@ -160,7 +201,7 @@ describe('SectionComponent', () => {
                 name: 'Advanced',
                 description: 'Intro',
                 lotteryOn: false,
-                lotteryItemCount: 0,
+                lotteryItemCount: 1,
                 expanded: true,
                 optional: true,
             });
@@ -207,9 +248,10 @@ describe('SectionComponent', () => {
             component.clearAllQuestions();
             http.expectOne('/app/exams/7/sections/2/questions').flush(null);
             expect(emitted.at(-1)).toMatchObject({ sectionQuestions: [], lotteryOn: false });
+            fixture.componentRef.setInput('section', emitted.at(-1));
 
             component.renameSection();
-            expect(sectionPut().request.body).toMatchObject({ lotteryOn: false, lotteryItemCount: 0 });
+            expect(sectionPut().request.body).toMatchObject({ lotteryOn: false, lotteryItemCount: 1 });
         });
 
         it('should turn the lottery off when fewer than two questions remain', () => {
@@ -219,7 +261,7 @@ describe('SectionComponent', () => {
             http.expectOne('/app/exams/7/sections/2/questions/10').flush({ lotteryItemCount: 1 });
 
             expect(emitted.at(-1)).toMatchObject({ lotteryOn: false, lotteryItemCount: 1 });
-            expect(sectionPut().request.body).toMatchObject({ lotteryOn: false, lotteryItemCount: 0 });
+            expect(sectionPut().request.body).toMatchObject({ lotteryOn: false, lotteryItemCount: 1 });
         });
 
         it('should keep the lowered lottery count after a question is removed', () => {
@@ -258,16 +300,18 @@ describe('SectionComponent', () => {
             expect(emitted).toEqual([]);
         });
 
-        it('should copy a question through the backend and add it', () => {
+        it('should copy a question through the backend and add it below the original', () => {
             create();
 
             component.copyQuestion(sq(1));
             http.expectOne('/app/question/10').flush({ id: 99 });
             const insert = http.expectOne('/app/exams/7/sections/2/questions/99');
-            expect(insert.request.body).toEqual({ sequenceNumber: 0, question: undefined });
-            insert.flush({ sectionQuestions: [{ id: 50, question: { id: 99 } }] });
+            expect(insert.request.body).toEqual({ sequenceNumber: 1, question: undefined });
+            insert.flush({ sectionQuestions: [{ id: 50, sequenceNumber: 1, question: { id: 99 } }] });
 
-            expect(emitted.at(-1)?.sectionQuestions.map((q) => q.id)).toEqual([1, 2, 3, 50]);
+            const questions = emitted.at(-1)?.sectionQuestions;
+            expect(questions?.map((q) => q.id)).toEqual([1, 50, 2, 3]);
+            expect(questions?.map((q) => q.sequenceNumber)).toEqual([0, 1, 2, 3]);
             expect(toast.info).toHaveBeenCalledWith('i18n_question_copied');
         });
 
@@ -282,9 +326,10 @@ describe('SectionComponent', () => {
                 question: '<p>**COPY**</p><p>Q1</p>',
                 attachment: undefined,
             });
-            insert.flush({ id: 51, question: { id: 51 } });
+            expect(insert.request.body.sequenceNumber).toBe(1);
+            insert.flush({ id: 51, sequenceNumber: 1, question: { id: 51 } });
 
-            expect(emitted.at(-1)?.sectionQuestions.map((q) => q.id)).toEqual([1, 2, 3, 51]);
+            expect(emitted.at(-1)?.sectionQuestions.map((q) => q.id)).toEqual([1, 51, 2, 3]);
             expect(files.upload$).not.toHaveBeenCalled();
         });
 

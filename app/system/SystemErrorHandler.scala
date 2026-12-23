@@ -22,8 +22,12 @@ class SystemErrorHandler extends HttpErrorHandler with Logging:
 
   override def onServerError(request: RequestHeader, exception: Throwable): Future[Result] =
     logger.error(s"onServerError: ${request.method} ${request.uri}", exception)
-    val cause        = exception.getCause
-    val errorMessage = Option(cause).map(_.getMessage).getOrElse(exception.getMessage)
+    val cause = exception.getCause
+    // Play cannot write a null body, so exceptions without a message need a fallback
+    val errorMessage = Option(cause)
+      .flatMap(c => Option(c.getMessage))
+      .orElse(Option(exception.getMessage))
+      .getOrElse("Internal server error")
     val result = Failure(cause) match
       case Failure(e: IllegalArgumentException) => Results.BadRequest(errorMessage)
       case Failure(e: OptimisticLockException)  => Results.BadRequest("i18n_error_data_has_changed")

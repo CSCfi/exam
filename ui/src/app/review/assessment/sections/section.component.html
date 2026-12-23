@@ -69,6 +69,16 @@ SPDX-License-Identifier: EUPL-1.2
                     (scored)="scoreSet($event)"
                 />
             }
+            @if (sq.question.type === 'LtiQuestion') {
+                <xm-r-lti-question
+                    [sectionQuestion]="sq"
+                    [participation]="participation()"
+                    [exam]="exam()"
+                    [isScorable]="isScorable()"
+                    [collaborative]="collaborative()"
+                    (scored)="scoreSet($event)"
+                />
+            }
         </div>
     }
 

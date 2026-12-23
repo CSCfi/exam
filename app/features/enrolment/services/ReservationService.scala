@@ -11,12 +11,14 @@ import features.enrolment.services.ReservationError.*
 import features.iop.collaboration.services.CollaborativeExamLoaderService
 import features.iop.transfer.services.ExternalReservationHandlerService
 import io.ebean.text.PathProperties
-import io.ebean.{DB, FetchConfig}
+import io.ebean.{DB, ExpressionList, FetchConfig}
 import models.enrolment.{ExamEnrolment, ExamParticipation, Reservation}
 import models.exam.Exam
 import models.exam.ExamState
 import models.facility.{ExamMachine, ExamRoom}
 import models.user.{Role, User}
+import org.apache.pekko.NotUsed
+import org.apache.pekko.stream.scaladsl.Source
 import play.api.Logging
 import play.api.libs.json.{JsArray, Json}
 import security.BlockingIOExecutionContext
@@ -33,6 +35,11 @@ import scala.concurrent.Future
 import scala.jdk.CollectionConverters.*
 import scala.util.control.NonFatal
 
+object ReservationService:
+  private val PageSize = 1000
+  // States of the reservation search that are not exam states
+  private val SpecialStates = Set("NO_SHOW", "EXTERNAL_UNFINISHED", "EXTERNAL_FINISHED")
+
 class ReservationService @Inject() (
     private val emailComposer: EmailComposer,
     private val collaborativeExamLoader: CollaborativeExamLoaderService,
@@ -45,6 +52,7 @@ class ReservationService @Inject() (
 ) extends EbeanQueryExtensions
     with EbeanJsonExtensions
     with Logging:
+  import ReservationService.{PageSize, SpecialStates}
 
   def getExams(filter: Option[String], user: User): List[Exam] =
     val pp = props[Exam]("(id, name)")
@@ -232,6 +240,8 @@ class ReservationService @Inject() (
         .eq(path[ExamMachine]("room.id"), roomId)
         .ne(path[ExamMachine]("outOfService"), true)
         .ne(path[ExamMachine]("archived"), true)
+        .isNotNull(path[ExamMachine]("ipAddress"))
+        .isNotNull(path[ExamMachine]("name"))
         .ne(path[ExamMachine]("id"), reservation.machine.id)
         .list
     yield
@@ -358,14 +368,15 @@ class ReservationService @Inject() (
   ): List[ExamEnrolment] =
     val baseQuery = DB
       .find(classOf[ExamEnrolment])
-      .fetch(path[ExamEnrolment]("user"), "id, firstName, lastName, email, userIdentifier")
+      .fetch(path[ExamEnrolment]("user"), "id, firstName, lastName, email, userIdentifier, eppn")
       // duration is what the UI adds to the event start to show when the examination ends.
       // Ebean keeps only the last fetch per path, so all exam props must be listed here.
       .fetch(
         path[ExamEnrolment]("exam"),
-        "id, name, state, trialCount, implementation, duration, gradeScale"
+        "id, name, state, trialCount, implementation, duration, gradeScale, grade, gradedTime, assessmentInfo, anonymous"
       )
       .fetch(path[ExamEnrolment]("exam.examLanguages"), "name")
+      .fetch(path[ExamEnrolment]("exam.grade"), "name")
       .fetch(path[ExamEnrolment]("exam.gradeScale"), "description, displayName")
       .fetch(path[ExamEnrolment]("exam.parent"), "gradeScale")
       .fetch(path[ExamEnrolment]("exam.parent.gradeScale"), "description, displayName")
@@ -373,16 +384,18 @@ class ReservationService @Inject() (
       .fetch(path[ExamEnrolment]("exam.course.gradeScale"), "description, displayName")
       .fetch(
         path[ExamEnrolment]("exam.examOwners"),
-        "id, firstName, lastName",
+        "id, firstName, lastName, email",
         FetchConfig.ofQuery()
       )
       .fetch(
         path[ExamEnrolment]("exam.parent.examOwners"),
-        "id, firstName, lastName",
+        "id, firstName, lastName, email",
         FetchConfig.ofQuery()
       )
       .fetch(path[ExamEnrolment]("exam.examInspections.user"), "id, firstName, lastName")
       .fetch(path[ExamEnrolment]("exam.executionType"), "type")
+      .fetch(path[ExamEnrolment]("exam.examRecord"), "timeStamp")
+      .fetch(path[ExamEnrolment]("exam.examRecord.examScore"), "examScore")
       .fetch(path[ExamEnrolment]("examinationEventConfiguration.examinationEvent"))
       .fetch(path[ExamEnrolment]("reservation"))
       .fetch(path[ExamEnrolment]("reservation.participation"), "started, ended, duration")
@@ -461,7 +474,28 @@ class ReservationService @Inject() (
           eventEnd.isBefore(endDate)
         }
       }
+      .map(hideAnonymousStudent(user))
 
+  /** Anonymous exams hide who the student is from everyone but admins and support, as 6.x did for
+    * these lists. They are serialized straight from the loaded rows (the reservations as a stream),
+    * so the identity is cleared on the rows themselves; nothing here is saved.
+    */
+  private def hideAnonymousStudent(user: User)(enrolment: ExamEnrolment): ExamEnrolment =
+    if !user.isAdminOrSupport && Option(enrolment.exam).exists(_.anonymous) then
+      enrolment.user = null
+    enrolment
+
+  private def hideAnonymousStudent(user: User)(reservation: Reservation): Reservation =
+    val anonymous = Option(reservation.enrolment).flatMap(e => Option(e.exam)).exists(_.anonymous)
+    if !user.isAdminOrSupport && anonymous then
+      reservation.user = null
+      reservation.externalUserRef = null
+    reservation
+
+  /** Reservations matching the filters, ordered by start time and streamed in keyset pages so that
+    * an unfiltered search does not load the whole history. Dates and state are parsed up front so
+    * that invalid input fails before the response starts.
+    */
   def listReservations(
       state: Option[String],
       ownerId: Option[Long],
@@ -473,7 +507,42 @@ class ReservationService @Inject() (
       end: Option[String],
       externalRef: Option[String],
       user: User
-  ): List[Reservation] =
+  ): Source[List[Reservation], NotUsed] =
+    val startDate = start.map(TimeUtils.parseInstant)
+    val endDate   = end.map(TimeUtils.parseInstant)
+    state.filterNot(SpecialStates.contains).foreach(ExamState.valueOf)
+
+    keysetPages(PageSize, (r: Reservation) => (r.startAt, r.id.longValue)) { after =>
+      reservationQuery(
+        state,
+        ownerId,
+        studentId,
+        roomId,
+        machineId,
+        examId,
+        startDate,
+        endDate,
+        externalRef,
+        user
+      ).after(path[Reservation]("startAt"), after)
+        .orderBy(s"${path[Reservation]("startAt")}, ${path[Reservation]("id")}")
+        .setMaxRows(PageSize)
+        .list
+    }(_.distinctBy(_.id)) // Joins through exam owners can repeat a reservation
+      .map(_.map(hideAnonymousStudent(user)))
+
+  private def reservationQuery(
+      state: Option[String],
+      ownerId: Option[Long],
+      studentId: Option[Long],
+      roomId: Option[Long],
+      machineId: Option[Long],
+      examId: Option[Long],
+      startDate: Option[Instant],
+      endDate: Option[Instant],
+      externalRef: Option[String],
+      user: User
+  ): ExpressionList[Reservation] =
     val baseQuery = DB
       .find(classOf[Reservation])
       .fetch(path[Reservation]("enrolment"), "noShow, retrialPermitted, enrolledOn")
@@ -481,10 +550,11 @@ class ReservationService @Inject() (
       .fetch(path[Reservation]("participation"), "started, ended, duration")
       .fetch(
         path[Reservation]("enrolment.exam"),
-        "id, name, state, trialCount, implementation, gradeScale, grade, gradedTime, totalScore, maxScore, examLanguages"
+        "id, name, state, trialCount, implementation, gradeScale, grade, gradedTime, totalScore, maxScore, examLanguages, assessmentInfo, anonymous"
       )
       .fetch(path[Reservation]("enrolment.exam.examLanguages"), "name")
       .fetch(path[Reservation]("enrolment.exam.examRecord"), "timeStamp")
+      .fetch(path[Reservation]("enrolment.exam.examRecord.examScore"), "examScore")
       .fetch(path[Reservation]("enrolment.exam.grade"), "name")
       .fetch(path[Reservation]("enrolment.exam.gradeScale"), "description, displayName")
       .fetch(path[Reservation]("enrolment.exam.parent"), "gradeScale")
@@ -493,12 +563,12 @@ class ReservationService @Inject() (
       .fetch(path[Reservation]("enrolment.exam.course.gradeScale"), "description, displayName")
       .fetch(
         path[Reservation]("enrolment.exam.examOwners"),
-        "id, firstName, lastName",
+        "id, firstName, lastName, email",
         FetchConfig.ofQuery()
       )
       .fetch(
         path[Reservation]("enrolment.exam.parent.examOwners"),
-        "id, firstName, lastName",
+        "id, firstName, lastName, email",
         FetchConfig.ofQuery()
       )
       .fetch(path[Reservation]("enrolment.exam.examInspections.user"), "id, firstName, lastName")
@@ -525,13 +595,10 @@ class ReservationService @Inject() (
           .endOr()
       else baseQuery
 
-    val withStartFilter = start.fold(withTeacherFilter) { s =>
-      withTeacherFilter.ge(path[Reservation]("startAt"), TimeUtils.parseInstant(s))
-    }
-
-    val withEndFilter = end.fold(withStartFilter) { e =>
-      withStartFilter.lt(path[Reservation]("endAt"), TimeUtils.parseInstant(e))
-    }
+    val withStartFilter =
+      startDate.fold(withTeacherFilter)(withTeacherFilter.ge(path[Reservation]("startAt"), _))
+    val withEndFilter =
+      endDate.fold(withStartFilter)(withStartFilter.lt(path[Reservation]("endAt"), _))
 
     val withStateFilter = state.fold(withEndFilter) {
       case "NO_SHOW" => withEndFilter.eq(path[Reservation]("enrolment.noShow"), true)
@@ -584,7 +651,7 @@ class ReservationService @Inject() (
       else withExamFilter
     }
 
-    val query = if ownerId.isDefined && user.isAdminOrSupport then
+    if ownerId.isDefined && user.isAdminOrSupport then
       val userId = ownerId.get
       withExternalRefFilter
         .disjunction()
@@ -592,5 +659,3 @@ class ReservationService @Inject() (
         .eq(path[Reservation]("enrolment.exam.parent.examOwners.id"), userId)
         .endJunction()
     else withExternalRefFilter
-
-    query.orderBy(path[Reservation]("startAt")).distinct.toList

@@ -34,6 +34,7 @@ libraryDependencies ++= Seq(
   "org.typelevel"           %% "cats-effect"        % "3.7.0",
   "org.jsoup"                % "jsoup"              % "1.23.2",
   "org.postgresql"           % "postgresql"         % "42.7.14",
+  "com.nimbusds"             % "nimbus-jose-jwt"    % "10.5",
   "com.icegreen"             % "greenmail"          % "2.1.8"  % Test,
   "com.icegreen"             % "greenmail-junit4"   % "2.1.8"  % Test,
   "org.eclipse.jetty"        % "jetty-server"       % "12.1.7" % Test,

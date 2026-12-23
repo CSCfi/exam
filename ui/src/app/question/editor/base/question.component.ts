@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: EUPL-1.2
 
 import { Component, computed, inject, input, OnDestroy, OnInit, output, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
@@ -73,19 +74,25 @@ export class QuestionComponent implements CanComponentDeactivate, OnInit, OnDest
     readonly currentOwners = signal<User[]>([]);
     readonly currentTags = signal<Tag[]>([]);
 
-    readonly questionTypes = [
-        { type: 'EssayQuestion', name: 'i18n_toolbar_essay_question' },
-        { type: 'ClozeTestQuestion', name: 'i18n_toolbar_cloze_test_question' },
-        { type: 'MultipleChoiceQuestion', name: 'i18n_toolbar_multiplechoice_question' },
-        { type: 'WeightedMultipleChoiceQuestion', name: 'i18n_toolbar_weighted_multiplechoice_question' },
-        { type: 'ClaimChoiceQuestion', name: 'i18n_toolbar_claim_choice_question' },
-    ];
+    // LTI questions are offered only where LTI, an optional integration, is in use, and never in a
+    // collaborative exam: other installations cannot launch this installation's tools.
+    readonly questionTypes = computed(() =>
+        [
+            { type: 'EssayQuestion', name: 'i18n_toolbar_essay_question' },
+            { type: 'ClozeTestQuestion', name: 'i18n_toolbar_cloze_test_question' },
+            { type: 'MultipleChoiceQuestion', name: 'i18n_toolbar_multiplechoice_question' },
+            { type: 'WeightedMultipleChoiceQuestion', name: 'i18n_toolbar_weighted_multiplechoice_question' },
+            { type: 'ClaimChoiceQuestion', name: 'i18n_toolbar_claim_choice_question' },
+            { type: 'LtiQuestion', name: 'i18n_toolbar_lti' },
+        ].filter((t) => t.type !== 'LtiQuestion' || (this.ltiActive() && !this.collaborative())),
+    );
 
     private readonly router = inject(Router);
     private readonly route = inject(ActivatedRoute);
     private readonly toast = inject(ToastService);
     private readonly Question = inject(QuestionService);
     private readonly Session = inject(SessionService);
+    private readonly ltiActive = toSignal(this.Question.isLtiActive$(), { initialValue: false });
 
     ngOnInit() {
         this.loadQuestion();
@@ -150,6 +157,11 @@ export class QuestionComponent implements CanComponentDeactivate, OnInit, OnDest
                     defaultExpectedWordCount?: number | null;
                     defaultEvaluationType?: string;
                 };
+                lti?: {
+                    ltiTool?: string | null;
+                    ltiCustom?: Record<string, string | null>;
+                    defaultEvaluationType?: string;
+                };
                 multipleChoice?: {
                     defaultNegativeScoreAllowed?: boolean;
                     defaultOptionShufflingOn?: boolean;
@@ -169,6 +181,11 @@ export class QuestionComponent implements CanComponentDeactivate, OnInit, OnDest
 
         // For claimChoice, use getRawValue() to include disabled controls (skip option text)
         const questionBodyControl = this.questionForm.get('questionBody');
+        // Option groups too: scores locked by the lottery are disabled but must still be saved
+        const rawGroup = <T>(name: string): T | undefined => {
+            const control = questionBodyControl instanceof FormGroup ? questionBodyControl.get(name) : null;
+            return control instanceof FormGroup ? (control.getRawValue() as T) : undefined;
+        };
         const claimChoiceControl =
             questionBodyControl instanceof FormGroup ? questionBodyControl.get('claimChoice') : null;
         const claimChoice =
@@ -183,8 +200,9 @@ export class QuestionComponent implements CanComponentDeactivate, OnInit, OnDest
             baseInformation: questionBody.baseInformation || {},
             additionalInfo: questionBody.additionalInfo || {},
             essay: questionBody.essay || {},
-            multipleChoice: questionBody.multipleChoice || {},
-            weightedMc: questionBody.weightedMc || {},
+            lti: questionBody.lti || {},
+            multipleChoice: rawGroup<typeof questionBody.multipleChoice>('multipleChoice') || {},
+            weightedMc: rawGroup<typeof questionBody.weightedMc>('weightedMc') || {},
             claimChoice,
         };
     }
@@ -270,7 +288,7 @@ export class QuestionComponent implements CanComponentDeactivate, OnInit, OnDest
         formData: ReturnType<typeof this.readFormData>,
         updatedOptions: MultipleChoiceOption[],
     ): Question | QuestionDraft {
-        const { questionBody, baseInformation, additionalInfo, essay, multipleChoice, weightedMc } = formData;
+        const { questionBody, baseInformation, additionalInfo, essay, lti, multipleChoice, weightedMc } = formData;
         const questionType = baseInformation.questionType || currentQuestion.type;
 
         return {
@@ -295,8 +313,20 @@ export class QuestionComponent implements CanComponentDeactivate, OnInit, OnDest
                 weightedMc.optionShuffling ??
                 currentQuestion.defaultOptionShufflingOn,
             defaultExpectedWordCount: essay.defaultExpectedWordCount ?? currentQuestion.defaultExpectedWordCount,
-            defaultEvaluationType: essay.defaultEvaluationType ?? currentQuestion.defaultEvaluationType,
+            defaultEvaluationType:
+                essay.defaultEvaluationType ?? lti.defaultEvaluationType ?? currentQuestion.defaultEvaluationType,
+            ltiTool: lti.ltiTool ?? currentQuestion.ltiTool,
+            ltiCustom: lti.ltiCustom ? this.ltiParameters(lti.ltiCustom) : currentQuestion.ltiCustom,
         };
+    }
+
+    /** The parameters the teacher filled in; blank inputs are left out rather than sent empty. */
+    private ltiParameters(values: Record<string, string | null>): Record<string, string> {
+        return Object.fromEntries(
+            Object.entries(values)
+                .map(([name, value]): [string, string] => [name, value?.trim() ?? ''])
+                .filter(([, value]) => value.length > 0),
+        );
     }
 
     private saveToServer(updatedQuestion: Question | QuestionDraft) {

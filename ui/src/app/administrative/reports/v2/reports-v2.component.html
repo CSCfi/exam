@@ -12,11 +12,17 @@ SPDX-License-Identifier: EUPL-1.2
         <div class="xm-fields">
             <div>
                 <label for="start-date-picker" class="xm-label">{{ 'i18n_begin' | translate }}</label>
-                <xm-date-picker inputId="start-date-picker" (updated)="startDateChanged($event)"></xm-date-picker>
+                <xm-date-picker
+                    inputId="start-date-picker"
+                    [initiallyEmpty]="true"
+                    (updated)="startDateChanged($event)"
+                >
+                </xm-date-picker>
             </div>
             <div>
                 <label for="end-date-picker" class="xm-label">{{ 'i18n_end' | translate }}</label>
-                <xm-date-picker inputId="end-date-picker" (updated)="endDateChanged($event)"></xm-date-picker>
+                <xm-date-picker inputId="end-date-picker" [initiallyEmpty]="true" (updated)="endDateChanged($event)">
+                </xm-date-picker>
             </div>
             <div>
                 <label for="student-search" class="xm-label">{{ 'i18n_student' | translate }}</label>
@@ -89,14 +95,26 @@ SPDX-License-Identifier: EUPL-1.2
                 />
             </div>
             <div>
-                <label for="implementation" class="xm-label">{{ 'i18n_exam_implementation' | translate }}</label>
-                <input
-                    id="implementation"
-                    type="text"
-                    class="xm-input"
-                    [value]="implementation()"
-                    (input)="implementation.set($any($event.target).value)"
-                />
+                <label for="course-search" class="xm-label">{{
+                    'i18n_exam_reports_v2_implementation' | translate
+                }}</label>
+                <div class="xm-input-group">
+                    <input
+                        #courseInput
+                        id="course-search"
+                        type="text"
+                        class="xm-input"
+                        [ngbTypeahead]="searchCourses$"
+                        [resultFormatter]="courseFormatter"
+                        [inputFormatter]="courseFormatter"
+                        (selectItem)="courseSelected($event)"
+                        [disabled]="course()"
+                        placeholder="{{ 'i18n_search' | translate }}"
+                    />
+                    <button class="xm-btn xm-btn-secondary" type="reset" (click)="clearCourse()">
+                        {{ 'i18n_remove' | translate }}
+                    </button>
+                </div>
             </div>
             <div>
                 <label for="stage-search" class="xm-label">{{ 'i18n_exam_stage' | translate }}</label>
@@ -131,14 +149,28 @@ SPDX-License-Identifier: EUPL-1.2
                 </div>
             </div>
             <div>
-                <label for="exam-type" class="xm-label">{{ 'i18n_exam_type' | translate }}</label>
-                <input
-                    id="exam-type"
-                    type="text"
-                    class="xm-input"
-                    [value]="examType()"
-                    (input)="examType.set($any($event.target).value)"
-                />
+                <label for="exam-type-search" class="xm-label">{{ 'i18n_exam_type' | translate }}</label>
+                <xm-dropdown-select
+                    triggerId="exam-type-search"
+                    [options]="examTypeOptions()"
+                    [fullWidth]="true"
+                    [noSearch]="true"
+                    (optionSelected)="examTypeChanged($event)"
+                    placeholder="{{ 'i18n_select' | translate }}"
+                >
+                </xm-dropdown-select>
+            </div>
+            <div>
+                <label for="exam-method-search" class="xm-label">{{ 'i18n_exam_method' | translate }}</label>
+                <xm-dropdown-select
+                    triggerId="exam-method-search"
+                    [options]="examMethodOptions()"
+                    [fullWidth]="true"
+                    [noSearch]="true"
+                    (optionSelected)="examMethodChanged($event)"
+                    placeholder="{{ 'i18n_select' | translate }}"
+                >
+                </xm-dropdown-select>
             </div>
             <div>
                 <label class="xm-label">{{ 'i18n_visible_columns' | translate }}</label>
@@ -179,586 +211,605 @@ SPDX-License-Identifier: EUPL-1.2
             </button>
         </div>
 
-        @if (sortedReportData().length > 0) {
-            <div class="overflow-auto">
-                <table class="xm-table xm-table-striped xm-table-hover xm-table-bordered xm-table-sm">
-                    <thead class="sticky-top">
+        <div class="xm-split">
+            <div class="xm-cluster">
+                <label for="reports-page-size" class="xm-label mb-0">{{ 'i18n_reports_page_size' | translate }}</label>
+                <select
+                    id="reports-page-size"
+                    class="xm-select xm-select-sm w-auto"
+                    [value]="pageSize()"
+                    (change)="pageSizeChanged($event)"
+                >
+                    @for (size of pageSizes; track size) {
+                        <option [value]="size">{{ size }}</option>
+                    }
+                </select>
+            </div>
+            <button
+                class="xm-btn xm-btn-secondary xm-btn-sm"
+                type="button"
+                [disabled]="!isAnyFilterActive()"
+                (click)="refreshReport()"
+            >
+                {{ 'i18n_refresh_report' | translate }}
+            </button>
+            <span class="reports-result-count xm-badge xm-badge-neutral xm-text-md" aria-live="polite">
+                {{
+                    'i18n_reports_result_count'
+                        | translate: { count: sortedReportData().length, visible: paginatedReportData().length }
+                }}
+            </span>
+        </div>
+
+        <div class="overflow-auto">
+            <table
+                class="xm-table xm-table-striped xm-table-hover xm-table-bordered xm-table-sm"
+                [class.table-resizable]="resizedTableWidth() !== null"
+                [class.column-resizing]="resizingColumn()"
+                [style.width.px]="resizedTableWidth()"
+            >
+                <colgroup>
+                    @for (columnId of displayedColumns(); track columnId) {
+                        <col [style.width.px]="columnWidths()[columnId] ?? null" />
+                    }
+                </colgroup>
+                <thead class="sticky-top">
+                    <tr
+                        class="column-header-row"
+                        (click)="sortHeader($event)"
+                        (pointerdown)="startColumnResize($event)"
+                    >
+                        @if (visibleColumns().includes('firstName')) {
+                            <th class="sortable" [class.sorted]="sortColumn() === 'firstName'">
+                                {{ 'i18n_firstname' | translate }}
+                                @if (sortColumn() === 'firstName') {
+                                    <i
+                                        class="bi"
+                                        [class.bi-caret-up-fill]="sortDirection() === 'asc'"
+                                        [class.bi-caret-down-fill]="sortDirection() === 'desc'"
+                                    ></i>
+                                } @else {
+                                    <i class="bi bi-arrow-down-up xm-text-muted"></i>
+                                }
+                            </th>
+                        }
+                        @if (visibleColumns().includes('lastName')) {
+                            <th class="sortable" [class.sorted]="sortColumn() === 'lastName'">
+                                {{ 'i18n_lastname' | translate }}
+                                @if (sortColumn() === 'lastName') {
+                                    <i
+                                        class="bi"
+                                        [class.bi-caret-up-fill]="sortDirection() === 'asc'"
+                                        [class.bi-caret-down-fill]="sortDirection() === 'desc'"
+                                    ></i>
+                                } @else {
+                                    <i class="bi bi-arrow-down-up xm-text-muted"></i>
+                                }
+                            </th>
+                        }
+                        @if (visibleColumns().includes('studentEmail')) {
+                            <th class="sortable" [class.sorted]="sortColumn() === 'studentEmail'">
+                                {{ 'i18n_email' | translate }}
+                                @if (sortColumn() === 'studentEmail') {
+                                    <i
+                                        class="bi"
+                                        [class.bi-caret-up-fill]="sortDirection() === 'asc'"
+                                        [class.bi-caret-down-fill]="sortDirection() === 'desc'"
+                                    ></i>
+                                } @else {
+                                    <i class="bi bi-arrow-down-up xm-text-muted"></i>
+                                }
+                            </th>
+                        }
+                        @if (visibleColumns().includes('eppn')) {
+                            <th class="sortable" [class.sorted]="sortColumn() === 'eppn'">
+                                {{ 'i18n_eppn' | translate }}
+                                @if (sortColumn() === 'eppn') {
+                                    <i
+                                        class="bi"
+                                        [class.bi-caret-up-fill]="sortDirection() === 'asc'"
+                                        [class.bi-caret-down-fill]="sortDirection() === 'desc'"
+                                    ></i>
+                                } @else {
+                                    <i class="bi bi-arrow-down-up xm-text-muted"></i>
+                                }
+                            </th>
+                        }
+                        @if (visibleColumns().includes('studentNumber')) {
+                            <th class="sortable" [class.sorted]="sortColumn() === 'studentNumber'">
+                                {{ 'i18n_student_number' | translate }}
+                                @if (sortColumn() === 'studentNumber') {
+                                    <i
+                                        class="bi"
+                                        [class.bi-caret-up-fill]="sortDirection() === 'asc'"
+                                        [class.bi-caret-down-fill]="sortDirection() === 'desc'"
+                                    ></i>
+                                } @else {
+                                    <i class="bi bi-arrow-down-up xm-text-muted"></i>
+                                }
+                            </th>
+                        }
+                        @if (visibleColumns().includes('courseCode')) {
+                            <th class="sortable" [class.sorted]="sortColumn() === 'courseCode'">
+                                {{ 'i18n_course_code' | translate }}
+                                @if (sortColumn() === 'courseCode') {
+                                    <i
+                                        class="bi"
+                                        [class.bi-caret-up-fill]="sortDirection() === 'asc'"
+                                        [class.bi-caret-down-fill]="sortDirection() === 'desc'"
+                                    ></i>
+                                } @else {
+                                    <i class="bi bi-arrow-down-up xm-text-muted"></i>
+                                }
+                            </th>
+                        }
+                        @if (visibleColumns().includes('courseName')) {
+                            <th class="sortable" [class.sorted]="sortColumn() === 'courseName'">
+                                {{ 'i18n_course_name' | translate }}
+                                @if (sortColumn() === 'courseName') {
+                                    <i
+                                        class="bi"
+                                        [class.bi-caret-up-fill]="sortDirection() === 'asc'"
+                                        [class.bi-caret-down-fill]="sortDirection() === 'desc'"
+                                    ></i>
+                                } @else {
+                                    <i class="bi bi-arrow-down-up xm-text-muted"></i>
+                                }
+                            </th>
+                        }
+                        @if (visibleColumns().includes('examName')) {
+                            <th class="sortable" [class.sorted]="sortColumn() === 'examName'">
+                                {{ 'i18n_exam_name' | translate }}
+                                @if (sortColumn() === 'examName') {
+                                    <i
+                                        class="bi"
+                                        [class.bi-caret-up-fill]="sortDirection() === 'asc'"
+                                        [class.bi-caret-down-fill]="sortDirection() === 'desc'"
+                                    ></i>
+                                } @else {
+                                    <i class="bi bi-arrow-down-up xm-text-muted"></i>
+                                }
+                            </th>
+                        }
+                        @if (visibleColumns().includes('teachers')) {
+                            <th class="sortable" [class.sorted]="sortColumn() === 'teachers'">
+                                {{ 'i18n_exam_owners' | translate }}
+                                @if (sortColumn() === 'teachers') {
+                                    <i
+                                        class="bi"
+                                        [class.bi-caret-up-fill]="sortDirection() === 'asc'"
+                                        [class.bi-caret-down-fill]="sortDirection() === 'desc'"
+                                    ></i>
+                                } @else {
+                                    <i class="bi bi-arrow-down-up xm-text-muted"></i>
+                                }
+                            </th>
+                        }
+                        @if (visibleColumns().includes('registrationTime')) {
+                            <th class="sortable" [class.sorted]="sortColumn() === 'registrationTime'">
+                                {{ 'i18n_registration_time' | translate }}
+                                @if (sortColumn() === 'registrationTime') {
+                                    <i
+                                        class="bi"
+                                        [class.bi-caret-up-fill]="sortDirection() === 'asc'"
+                                        [class.bi-caret-down-fill]="sortDirection() === 'desc'"
+                                    ></i>
+                                } @else {
+                                    <i class="bi bi-arrow-down-up xm-text-muted"></i>
+                                }
+                            </th>
+                        }
+                        @if (visibleColumns().includes('reservationStart')) {
+                            <th class="sortable" [class.sorted]="sortColumn() === 'reservationStart'">
+                                {{ 'i18n_reservation_start' | translate }}
+                                @if (sortColumn() === 'reservationStart') {
+                                    <i
+                                        class="bi"
+                                        [class.bi-caret-up-fill]="sortDirection() === 'asc'"
+                                        [class.bi-caret-down-fill]="sortDirection() === 'desc'"
+                                    ></i>
+                                } @else {
+                                    <i class="bi bi-arrow-down-up xm-text-muted"></i>
+                                }
+                            </th>
+                        }
+                        @if (visibleColumns().includes('reservationEnd')) {
+                            <th class="sortable" [class.sorted]="sortColumn() === 'reservationEnd'">
+                                {{ 'i18n_reservation_end' | translate }}
+                                @if (sortColumn() === 'reservationEnd') {
+                                    <i
+                                        class="bi"
+                                        [class.bi-caret-up-fill]="sortDirection() === 'asc'"
+                                        [class.bi-caret-down-fill]="sortDirection() === 'desc'"
+                                    ></i>
+                                } @else {
+                                    <i class="bi bi-arrow-down-up xm-text-muted"></i>
+                                }
+                            </th>
+                        }
+                        @if (visibleColumns().includes('participationStart')) {
+                            <th class="sortable" [class.sorted]="sortColumn() === 'participationStart'">
+                                {{ 'i18n_participation_start' | translate }}
+                                @if (sortColumn() === 'participationStart') {
+                                    <i
+                                        class="bi"
+                                        [class.bi-caret-up-fill]="sortDirection() === 'asc'"
+                                        [class.bi-caret-down-fill]="sortDirection() === 'desc'"
+                                    ></i>
+                                } @else {
+                                    <i class="bi bi-arrow-down-up xm-text-muted"></i>
+                                }
+                            </th>
+                        }
+                        @if (visibleColumns().includes('participationEnd')) {
+                            <th class="sortable" [class.sorted]="sortColumn() === 'participationEnd'">
+                                {{ 'i18n_participation_end' | translate }}
+                                @if (sortColumn() === 'participationEnd') {
+                                    <i
+                                        class="bi"
+                                        [class.bi-caret-up-fill]="sortDirection() === 'asc'"
+                                        [class.bi-caret-down-fill]="sortDirection() === 'desc'"
+                                    ></i>
+                                } @else {
+                                    <i class="bi bi-arrow-down-up xm-text-muted"></i>
+                                }
+                            </th>
+                        }
+                        @if (visibleColumns().includes('participationDuration')) {
+                            <th class="sortable" [class.sorted]="sortColumn() === 'participationDuration'">
+                                {{ 'i18n_participation_duration' | translate }}
+                                @if (sortColumn() === 'participationDuration') {
+                                    <i
+                                        class="bi"
+                                        [class.bi-caret-up-fill]="sortDirection() === 'asc'"
+                                        [class.bi-caret-down-fill]="sortDirection() === 'desc'"
+                                    ></i>
+                                } @else {
+                                    <i class="bi bi-arrow-down-up xm-text-muted"></i>
+                                }
+                            </th>
+                        }
+                        @if (visibleColumns().includes('assessmentStatus')) {
+                            <th class="sortable" [class.sorted]="sortColumn() === 'assessmentStatus'">
+                                {{ 'i18n_exam_state' | translate }}
+                                @if (sortColumn() === 'assessmentStatus') {
+                                    <i
+                                        class="bi"
+                                        [class.bi-caret-up-fill]="sortDirection() === 'asc'"
+                                        [class.bi-caret-down-fill]="sortDirection() === 'desc'"
+                                    ></i>
+                                } @else {
+                                    <i class="bi bi-arrow-down-up xm-text-muted"></i>
+                                }
+                            </th>
+                        }
+                        @if (visibleColumns().includes('gradeScale')) {
+                            <th class="sortable" [class.sorted]="sortColumn() === 'gradeScale'">
+                                {{ 'i18n_grade_scale' | translate }}
+                                @if (sortColumn() === 'gradeScale') {
+                                    <i
+                                        class="bi"
+                                        [class.bi-caret-up-fill]="sortDirection() === 'asc'"
+                                        [class.bi-caret-down-fill]="sortDirection() === 'desc'"
+                                    ></i>
+                                } @else {
+                                    <i class="bi bi-arrow-down-up xm-text-muted"></i>
+                                }
+                            </th>
+                        }
+                        @if (visibleColumns().includes('grade')) {
+                            <th class="sortable" [class.sorted]="sortColumn() === 'grade'">
+                                {{ 'i18n_grade' | translate }}
+                                @if (sortColumn() === 'grade') {
+                                    <i
+                                        class="bi"
+                                        [class.bi-caret-up-fill]="sortDirection() === 'asc'"
+                                        [class.bi-caret-down-fill]="sortDirection() === 'desc'"
+                                    ></i>
+                                } @else {
+                                    <i class="bi bi-arrow-down-up xm-text-muted"></i>
+                                }
+                            </th>
+                        }
+                        @if (visibleColumns().includes('assessmentDate')) {
+                            <th class="sortable" [class.sorted]="sortColumn() === 'assessmentDate'">
+                                {{ 'i18n_assessment_date' | translate }}
+                                @if (sortColumn() === 'assessmentDate') {
+                                    <i
+                                        class="bi"
+                                        [class.bi-caret-up-fill]="sortDirection() === 'asc'"
+                                        [class.bi-caret-down-fill]="sortDirection() === 'desc'"
+                                    ></i>
+                                } @else {
+                                    <i class="bi bi-arrow-down-up xm-text-muted"></i>
+                                }
+                            </th>
+                        }
+                        @if (visibleColumns().includes('assessmentDateLocked')) {
+                            <th class="sortable" [class.sorted]="sortColumn() === 'assessmentDateLocked'">
+                                {{ 'i18n_assessment_date_locked' | translate }}
+                                @if (sortColumn() === 'assessmentDateLocked') {
+                                    <i
+                                        class="bi"
+                                        [class.bi-caret-up-fill]="sortDirection() === 'asc'"
+                                        [class.bi-caret-down-fill]="sortDirection() === 'desc'"
+                                    ></i>
+                                } @else {
+                                    <i class="bi bi-arrow-down-up xm-text-muted"></i>
+                                }
+                            </th>
+                        }
+                        @if (visibleColumns().includes('examId')) {
+                            <th class="sortable" [class.sorted]="sortColumn() === 'examId'">
+                                {{ 'i18n_exam_id' | translate }}
+                                @if (sortColumn() === 'examId') {
+                                    <i
+                                        class="bi"
+                                        [class.bi-caret-up-fill]="sortDirection() === 'asc'"
+                                        [class.bi-caret-down-fill]="sortDirection() === 'desc'"
+                                    ></i>
+                                } @else {
+                                    <i class="bi bi-arrow-down-up xm-text-muted"></i>
+                                }
+                            </th>
+                        }
+                        @if (visibleColumns().includes('score')) {
+                            <th class="sortable" [class.sorted]="sortColumn() === 'score'">
+                                {{ 'i18n_total_score' | translate }}
+                                @if (sortColumn() === 'score') {
+                                    <i
+                                        class="bi"
+                                        [class.bi-caret-up-fill]="sortDirection() === 'asc'"
+                                        [class.bi-caret-down-fill]="sortDirection() === 'desc'"
+                                    ></i>
+                                } @else {
+                                    <i class="bi bi-arrow-down-up xm-text-muted"></i>
+                                }
+                            </th>
+                        }
+                        @if (visibleColumns().includes('language')) {
+                            <th class="sortable" [class.sorted]="sortColumn() === 'language'">
+                                {{ 'i18n_language' | translate }}
+                                @if (sortColumn() === 'language') {
+                                    <i
+                                        class="bi"
+                                        [class.bi-caret-up-fill]="sortDirection() === 'asc'"
+                                        [class.bi-caret-down-fill]="sortDirection() === 'desc'"
+                                    ></i>
+                                } @else {
+                                    <i class="bi bi-arrow-down-up xm-text-muted"></i>
+                                }
+                            </th>
+                        }
+                        @if (visibleColumns().includes('organisation')) {
+                            <th class="sortable" [class.sorted]="sortColumn() === 'organisation'">
+                                {{ 'i18n_faculty_name' | translate }}
+                                @if (sortColumn() === 'organisation') {
+                                    <i
+                                        class="bi"
+                                        [class.bi-caret-up-fill]="sortDirection() === 'asc'"
+                                        [class.bi-caret-down-fill]="sortDirection() === 'desc'"
+                                    ></i>
+                                } @else {
+                                    <i class="bi bi-arrow-down-up xm-text-muted"></i>
+                                }
+                            </th>
+                        }
+                        @if (visibleColumns().includes('additionalInfo')) {
+                            <th class="sortable" [class.sorted]="sortColumn() === 'additionalInfo'">
+                                {{ 'i18n_locked_assessment_additional_info' | translate }}
+                                @if (sortColumn() === 'additionalInfo') {
+                                    <i
+                                        class="bi"
+                                        [class.bi-caret-up-fill]="sortDirection() === 'asc'"
+                                        [class.bi-caret-down-fill]="sortDirection() === 'desc'"
+                                    ></i>
+                                } @else {
+                                    <i class="bi bi-arrow-down-up xm-text-muted"></i>
+                                }
+                            </th>
+                        }
+                        @if (visibleColumns().includes('examType')) {
+                            <th class="sortable" [class.sorted]="sortColumn() === 'examType'">
+                                {{ 'i18n_exam_type' | translate }}
+                                @if (sortColumn() === 'examType') {
+                                    <i
+                                        class="bi"
+                                        [class.bi-caret-up-fill]="sortDirection() === 'asc'"
+                                        [class.bi-caret-down-fill]="sortDirection() === 'desc'"
+                                    ></i>
+                                } @else {
+                                    <i class="bi bi-arrow-down-up xm-text-muted"></i>
+                                }
+                            </th>
+                        }
+                        @if (visibleColumns().includes('examMethod')) {
+                            <th class="sortable" [class.sorted]="sortColumn() === 'examMethod'">
+                                {{ 'i18n_exam_method' | translate }}
+                                @if (sortColumn() === 'examMethod') {
+                                    <i
+                                        class="bi"
+                                        [class.bi-caret-up-fill]="sortDirection() === 'asc'"
+                                        [class.bi-caret-down-fill]="sortDirection() === 'desc'"
+                                    ></i>
+                                } @else {
+                                    <i class="bi bi-arrow-down-up xm-text-muted"></i>
+                                }
+                            </th>
+                        }
+                    </tr>
+                    <tr class="column-search-row">
+                        @for (opt of columnOptions(); track opt.id) {
+                            @if (opt.id && visibleColumns().includes(opt.id)) {
+                                <th scope="col">
+                                    <label class="visually-hidden" [for]="'column-search-' + opt.id">
+                                        {{ opt.label || '' | translate }} {{ 'i18n_search' | translate }}
+                                    </label>
+                                    <input
+                                        [id]="'column-search-' + opt.id"
+                                        type="search"
+                                        class="xm-input xm-input-sm"
+                                        [ngbTypeahead]="columnSearchTypeahead(opt.id)"
+                                        [minLength]="0"
+                                        [focusFirst]="false"
+                                        container="body"
+                                        [value]="columnSearchTerms()[opt.id] || ''"
+                                        (input)="setColumnSearch(opt.id, $any($event.target).value)"
+                                        (focus)="showColumnSearchSuggestions(opt.id, $any($event.target).value)"
+                                        (blur)="columnSearchBlurred()"
+                                        (selectItem)="selectColumnSearch(opt.id, $event)"
+                                        placeholder="{{ 'i18n_search' | translate }}"
+                                    />
+                                </th>
+                            }
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (row of paginatedReportData(); track $index) {
                         <tr>
                             @if (visibleColumns().includes('firstName')) {
-                                <th
-                                    class="sortable"
-                                    (click)="sort('firstName')"
-                                    [class.sorted]="sortColumn() === 'firstName'"
-                                >
-                                    {{ 'i18n_firstname' | translate }}
-                                    @if (sortColumn() === 'firstName') {
-                                        <i
-                                            class="bi"
-                                            [class.bi-caret-up-fill]="sortDirection() === 'asc'"
-                                            [class.bi-caret-down-fill]="sortDirection() === 'desc'"
-                                        ></i>
-                                    }
-                                </th>
+                                <td class="text-truncate" style="max-width: 150px" [title]="row.firstName">
+                                    {{ row.firstName }}
+                                </td>
                             }
                             @if (visibleColumns().includes('lastName')) {
-                                <th
-                                    class="sortable"
-                                    (click)="sort('lastName')"
-                                    [class.sorted]="sortColumn() === 'lastName'"
-                                >
-                                    {{ 'i18n_lastname' | translate }}
-                                    @if (sortColumn() === 'lastName') {
-                                        <i
-                                            class="bi"
-                                            [class.bi-caret-up-fill]="sortDirection() === 'asc'"
-                                            [class.bi-caret-down-fill]="sortDirection() === 'desc'"
-                                        ></i>
-                                    }
-                                </th>
+                                <td class="text-truncate" style="max-width: 150px" [title]="row.lastName">
+                                    {{ row.lastName }}
+                                </td>
                             }
                             @if (visibleColumns().includes('studentEmail')) {
-                                <th
-                                    class="sortable"
-                                    (click)="sort('studentEmail')"
-                                    [class.sorted]="sortColumn() === 'studentEmail'"
-                                >
-                                    {{ 'i18n_email' | translate }}
-                                    @if (sortColumn() === 'studentEmail') {
-                                        <i
-                                            class="bi"
-                                            [class.bi-caret-up-fill]="sortDirection() === 'asc'"
-                                            [class.bi-caret-down-fill]="sortDirection() === 'desc'"
-                                        ></i>
-                                    }
-                                </th>
+                                <td class="text-truncate" style="max-width: 200px" [title]="row.studentEmail">
+                                    {{ row.studentEmail }}
+                                </td>
                             }
                             @if (visibleColumns().includes('eppn')) {
-                                <th class="sortable" (click)="sort('eppn')" [class.sorted]="sortColumn() === 'eppn'">
-                                    {{ 'i18n_eppn' | translate }}
-                                    @if (sortColumn() === 'eppn') {
-                                        <i
-                                            class="bi"
-                                            [class.bi-caret-up-fill]="sortDirection() === 'asc'"
-                                            [class.bi-caret-down-fill]="sortDirection() === 'desc'"
-                                        ></i>
-                                    }
-                                </th>
+                                <td class="text-truncate" style="max-width: 200px" [title]="row.eppn">
+                                    {{ row.eppn }}
+                                </td>
                             }
                             @if (visibleColumns().includes('studentNumber')) {
-                                <th
-                                    class="sortable"
-                                    (click)="sort('studentNumber')"
-                                    [class.sorted]="sortColumn() === 'studentNumber'"
-                                >
-                                    {{ 'i18n_student_number' | translate }}
-                                    @if (sortColumn() === 'studentNumber') {
-                                        <i
-                                            class="bi"
-                                            [class.bi-caret-up-fill]="sortDirection() === 'asc'"
-                                            [class.bi-caret-down-fill]="sortDirection() === 'desc'"
-                                        ></i>
-                                    }
-                                </th>
+                                <td class="text-truncate" style="max-width: 120px" [title]="row.studentNumber">
+                                    {{ row.studentNumber }}
+                                </td>
                             }
                             @if (visibleColumns().includes('courseCode')) {
-                                <th
-                                    class="sortable"
-                                    (click)="sort('courseCode')"
-                                    [class.sorted]="sortColumn() === 'courseCode'"
-                                >
-                                    {{ 'i18n_course_code' | translate }}
-                                    @if (sortColumn() === 'courseCode') {
-                                        <i
-                                            class="bi"
-                                            [class.bi-caret-up-fill]="sortDirection() === 'asc'"
-                                            [class.bi-caret-down-fill]="sortDirection() === 'desc'"
-                                        ></i>
-                                    }
-                                </th>
+                                <td>{{ row.courseCode }}</td>
                             }
                             @if (visibleColumns().includes('courseName')) {
-                                <th
-                                    class="sortable"
-                                    (click)="sort('courseName')"
-                                    [class.sorted]="sortColumn() === 'courseName'"
-                                >
-                                    {{ 'i18n_course_name' | translate }}
-                                    @if (sortColumn() === 'courseName') {
-                                        <i
-                                            class="bi"
-                                            [class.bi-caret-up-fill]="sortDirection() === 'asc'"
-                                            [class.bi-caret-down-fill]="sortDirection() === 'desc'"
-                                        ></i>
-                                    }
-                                </th>
+                                <td>
+                                    <span [title]="row.courseName.length > 50 ? row.courseName : ''">
+                                        {{
+                                            row.courseName.length > 50
+                                                ? (row.courseName | slice: 0 : 50) + '...'
+                                                : row.courseName
+                                        }}
+                                    </span>
+                                </td>
                             }
                             @if (visibleColumns().includes('examName')) {
-                                <th
-                                    class="sortable"
-                                    (click)="sort('examName')"
-                                    [class.sorted]="sortColumn() === 'examName'"
-                                >
-                                    {{ 'i18n_exam_name' | translate }}
-                                    @if (sortColumn() === 'examName') {
-                                        <i
-                                            class="bi"
-                                            [class.bi-caret-up-fill]="sortDirection() === 'asc'"
-                                            [class.bi-caret-down-fill]="sortDirection() === 'desc'"
-                                        ></i>
-                                    }
-                                </th>
+                                <td class="text-truncate" style="max-width: 250px" [title]="row.examName">
+                                    {{ row.examName }}
+                                </td>
                             }
                             @if (visibleColumns().includes('teachers')) {
-                                <th
-                                    class="sortable"
-                                    (click)="sort('teachers')"
-                                    [class.sorted]="sortColumn() === 'teachers'"
-                                >
-                                    {{ 'i18n_exam_owners' | translate }}
-                                    @if (sortColumn() === 'teachers') {
-                                        <i
-                                            class="bi"
-                                            [class.bi-caret-up-fill]="sortDirection() === 'asc'"
-                                            [class.bi-caret-down-fill]="sortDirection() === 'desc'"
-                                        ></i>
-                                    }
-                                </th>
+                                <td class="text-truncate" style="max-width: 250px" [title]="row.teachers">
+                                    {{ row.teachers }}
+                                </td>
+                            }
+                            @if (visibleColumns().includes('registrationTime')) {
+                                <td>{{ row.registrationTime }}</td>
                             }
                             @if (visibleColumns().includes('reservationStart')) {
-                                <th
-                                    class="sortable"
-                                    (click)="sort('reservationStart')"
-                                    [class.sorted]="sortColumn() === 'reservationStart'"
-                                >
-                                    {{ 'i18n_reservation_start' | translate }}
-                                    @if (sortColumn() === 'reservationStart') {
-                                        <i
-                                            class="bi"
-                                            [class.bi-caret-up-fill]="sortDirection() === 'asc'"
-                                            [class.bi-caret-down-fill]="sortDirection() === 'desc'"
-                                        ></i>
-                                    }
-                                </th>
+                                <td>{{ row.reservationStart }}</td>
                             }
                             @if (visibleColumns().includes('reservationEnd')) {
-                                <th
-                                    class="sortable"
-                                    (click)="sort('reservationEnd')"
-                                    [class.sorted]="sortColumn() === 'reservationEnd'"
-                                >
-                                    {{ 'i18n_reservation_end' | translate }}
-                                    @if (sortColumn() === 'reservationEnd') {
-                                        <i
-                                            class="bi"
-                                            [class.bi-caret-up-fill]="sortDirection() === 'asc'"
-                                            [class.bi-caret-down-fill]="sortDirection() === 'desc'"
-                                        ></i>
-                                    }
-                                </th>
+                                <td>{{ row.reservationEnd }}</td>
                             }
                             @if (visibleColumns().includes('participationStart')) {
-                                <th
-                                    class="sortable"
-                                    (click)="sort('participationStart')"
-                                    [class.sorted]="sortColumn() === 'participationStart'"
-                                >
-                                    {{ 'i18n_participation_start' | translate }}
-                                    @if (sortColumn() === 'participationStart') {
-                                        <i
-                                            class="bi"
-                                            [class.bi-caret-up-fill]="sortDirection() === 'asc'"
-                                            [class.bi-caret-down-fill]="sortDirection() === 'desc'"
-                                        ></i>
-                                    }
-                                </th>
+                                <td>{{ row.participationStart }}</td>
                             }
                             @if (visibleColumns().includes('participationEnd')) {
-                                <th
-                                    class="sortable"
-                                    (click)="sort('participationEnd')"
-                                    [class.sorted]="sortColumn() === 'participationEnd'"
-                                >
-                                    {{ 'i18n_participation_end' | translate }}
-                                    @if (sortColumn() === 'participationEnd') {
-                                        <i
-                                            class="bi"
-                                            [class.bi-caret-up-fill]="sortDirection() === 'asc'"
-                                            [class.bi-caret-down-fill]="sortDirection() === 'desc'"
-                                        ></i>
-                                    }
-                                </th>
+                                <td>{{ row.participationEnd }}</td>
                             }
                             @if (visibleColumns().includes('participationDuration')) {
-                                <th
-                                    class="sortable"
-                                    (click)="sort('participationDuration')"
-                                    [class.sorted]="sortColumn() === 'participationDuration'"
-                                >
-                                    {{ 'i18n_participation_duration' | translate }}
-                                    @if (sortColumn() === 'participationDuration') {
-                                        <i
-                                            class="bi"
-                                            [class.bi-caret-up-fill]="sortDirection() === 'asc'"
-                                            [class.bi-caret-down-fill]="sortDirection() === 'desc'"
-                                        ></i>
-                                    }
-                                </th>
+                                <td>{{ row.participationDuration }}</td>
                             }
                             @if (visibleColumns().includes('assessmentStatus')) {
-                                <th
-                                    class="sortable"
-                                    (click)="sort('assessmentStatus')"
-                                    [class.sorted]="sortColumn() === 'assessmentStatus'"
-                                >
-                                    {{ 'i18n_exam_state' | translate }}
-                                    @if (sortColumn() === 'assessmentStatus') {
-                                        <i
-                                            class="bi"
-                                            [class.bi-caret-up-fill]="sortDirection() === 'asc'"
-                                            [class.bi-caret-down-fill]="sortDirection() === 'desc'"
-                                        ></i>
-                                    }
-                                </th>
+                                <td>
+                                    {{ 'i18n_exam_status_' + row.assessmentStatus.toLowerCase() | translate }}
+                                </td>
                             }
                             @if (visibleColumns().includes('gradeScale')) {
-                                <th
-                                    class="sortable"
-                                    (click)="sort('gradeScale')"
-                                    [class.sorted]="sortColumn() === 'gradeScale'"
-                                >
-                                    {{ 'i18n_grade_scale' | translate }}
-                                    @if (sortColumn() === 'gradeScale') {
-                                        <i
-                                            class="bi"
-                                            [class.bi-caret-up-fill]="sortDirection() === 'asc'"
-                                            [class.bi-caret-down-fill]="sortDirection() === 'desc'"
-                                        ></i>
-                                    }
-                                </th>
+                                <td>{{ row.gradeScale }}</td>
                             }
                             @if (visibleColumns().includes('grade')) {
-                                <th class="sortable" (click)="sort('grade')" [class.sorted]="sortColumn() === 'grade'">
-                                    {{ 'i18n_grade' | translate }}
-                                    @if (sortColumn() === 'grade') {
-                                        <i
-                                            class="bi"
-                                            [class.bi-caret-up-fill]="sortDirection() === 'asc'"
-                                            [class.bi-caret-down-fill]="sortDirection() === 'desc'"
-                                        ></i>
-                                    }
-                                </th>
+                                <td>{{ row.grade }}</td>
                             }
                             @if (visibleColumns().includes('assessmentDate')) {
-                                <th
-                                    class="sortable"
-                                    (click)="sort('assessmentDate')"
-                                    [class.sorted]="sortColumn() === 'assessmentDate'"
-                                >
-                                    {{ 'i18n_assessment_date' | translate }}
-                                    @if (sortColumn() === 'assessmentDate') {
-                                        <i
-                                            class="bi"
-                                            [class.bi-caret-up-fill]="sortDirection() === 'asc'"
-                                            [class.bi-caret-down-fill]="sortDirection() === 'desc'"
-                                        ></i>
-                                    }
-                                </th>
+                                <td>{{ row.assessmentDate }}</td>
                             }
                             @if (visibleColumns().includes('assessmentDateLocked')) {
-                                <th
-                                    class="sortable"
-                                    (click)="sort('assessmentDateLocked')"
-                                    [class.sorted]="sortColumn() === 'assessmentDateLocked'"
-                                >
-                                    {{ 'i18n_assessment_date_locked' | translate }}
-                                    @if (sortColumn() === 'assessmentDateLocked') {
-                                        <i
-                                            class="bi"
-                                            [class.bi-caret-up-fill]="sortDirection() === 'asc'"
-                                            [class.bi-caret-down-fill]="sortDirection() === 'desc'"
-                                        ></i>
-                                    }
-                                </th>
+                                <td>{{ row.assessmentDateLocked }}</td>
                             }
                             @if (visibleColumns().includes('examId')) {
-                                <th
-                                    class="sortable"
-                                    (click)="sort('examId')"
-                                    [class.sorted]="sortColumn() === 'examId'"
-                                >
-                                    {{ 'i18n_exam_id' | translate }}
-                                    @if (sortColumn() === 'examId') {
-                                        <i
-                                            class="bi"
-                                            [class.bi-caret-up-fill]="sortDirection() === 'asc'"
-                                            [class.bi-caret-down-fill]="sortDirection() === 'desc'"
-                                        ></i>
-                                    }
-                                </th>
+                                <td>{{ row.examId }}</td>
                             }
                             @if (visibleColumns().includes('score')) {
-                                <th class="sortable" (click)="sort('score')" [class.sorted]="sortColumn() === 'score'">
-                                    {{ 'i18n_total_score' | translate }}
-                                    @if (sortColumn() === 'score') {
-                                        <i
-                                            class="bi"
-                                            [class.bi-caret-up-fill]="sortDirection() === 'asc'"
-                                            [class.bi-caret-down-fill]="sortDirection() === 'desc'"
-                                        ></i>
-                                    }
-                                </th>
-                            }
-                            @if (visibleColumns().includes('maxScore')) {
-                                <th
-                                    class="sortable"
-                                    (click)="sort('maxScore')"
-                                    [class.sorted]="sortColumn() === 'maxScore'"
-                                >
-                                    {{ 'i18n_max_score' | translate }}
-                                    @if (sortColumn() === 'maxScore') {
-                                        <i
-                                            class="bi"
-                                            [class.bi-caret-up-fill]="sortDirection() === 'asc'"
-                                            [class.bi-caret-down-fill]="sortDirection() === 'desc'"
-                                        ></i>
-                                    }
-                                </th>
+                                <td>{{ row.score }}</td>
                             }
                             @if (visibleColumns().includes('language')) {
-                                <th
-                                    class="sortable"
-                                    (click)="sort('language')"
-                                    [class.sorted]="sortColumn() === 'language'"
-                                >
-                                    {{ 'i18n_language' | translate }}
-                                    @if (sortColumn() === 'language') {
-                                        <i
-                                            class="bi"
-                                            [class.bi-caret-up-fill]="sortDirection() === 'asc'"
-                                            [class.bi-caret-down-fill]="sortDirection() === 'desc'"
-                                        ></i>
-                                    }
-                                </th>
+                                <td>{{ row.language }}</td>
                             }
                             @if (visibleColumns().includes('organisation')) {
-                                <th
-                                    class="sortable"
-                                    (click)="sort('organisation')"
-                                    [class.sorted]="sortColumn() === 'organisation'"
-                                >
-                                    {{ 'i18n_faculty_name' | translate }}
-                                    @if (sortColumn() === 'organisation') {
-                                        <i
-                                            class="bi"
-                                            [class.bi-caret-up-fill]="sortDirection() === 'asc'"
-                                            [class.bi-caret-down-fill]="sortDirection() === 'desc'"
-                                        ></i>
-                                    }
-                                </th>
+                                <td>{{ row.organisation }}</td>
                             }
                             @if (visibleColumns().includes('additionalInfo')) {
-                                <th
-                                    class="sortable"
-                                    (click)="sort('additionalInfo')"
-                                    [class.sorted]="sortColumn() === 'additionalInfo'"
-                                >
-                                    {{ 'i18n_additional_info' | translate }}
-                                    @if (sortColumn() === 'additionalInfo') {
-                                        <i
-                                            class="bi"
-                                            [class.bi-caret-up-fill]="sortDirection() === 'asc'"
-                                            [class.bi-caret-down-fill]="sortDirection() === 'desc'"
-                                        ></i>
-                                    }
-                                </th>
+                                <td>{{ row.additionalInfo }}</td>
                             }
                             @if (visibleColumns().includes('examType')) {
-                                <th
-                                    class="sortable"
-                                    (click)="sort('examType')"
-                                    [class.sorted]="sortColumn() === 'examType'"
-                                >
-                                    {{ 'i18n_exam_type' | translate }}
-                                    @if (sortColumn() === 'examType') {
-                                        <i
-                                            class="bi"
-                                            [class.bi-caret-up-fill]="sortDirection() === 'asc'"
-                                            [class.bi-caret-down-fill]="sortDirection() === 'desc'"
-                                        ></i>
-                                    }
-                                </th>
+                                <td>{{ row.examType }}</td>
                             }
                             @if (visibleColumns().includes('examMethod')) {
-                                <th
-                                    class="sortable"
-                                    (click)="sort('examMethod')"
-                                    [class.sorted]="sortColumn() === 'examMethod'"
-                                >
-                                    {{ 'i18n_exam_method' | translate }}
-                                    @if (sortColumn() === 'examMethod') {
-                                        <i
-                                            class="bi"
-                                            [class.bi-caret-up-fill]="sortDirection() === 'asc'"
-                                            [class.bi-caret-down-fill]="sortDirection() === 'desc'"
-                                        ></i>
-                                    }
-                                </th>
-                            }
-                            @if (visibleColumns().includes('noShow')) {
-                                <th
-                                    class="sortable"
-                                    (click)="sort('noShow')"
-                                    [class.sorted]="sortColumn() === 'noShow'"
-                                >
-                                    {{ 'i18n_report_no_show' | translate }}
-                                    @if (sortColumn() === 'noShow') {
-                                        <i
-                                            class="bi"
-                                            [class.bi-caret-up-fill]="sortDirection() === 'asc'"
-                                            [class.bi-caret-down-fill]="sortDirection() === 'desc'"
-                                        ></i>
-                                    }
-                                </th>
-                            }
-                            @if (visibleColumns().includes('aborted')) {
-                                <th
-                                    class="sortable"
-                                    (click)="sort('aborted')"
-                                    [class.sorted]="sortColumn() === 'aborted'"
-                                >
-                                    {{ 'i18n_aborted' | translate }}
-                                    @if (sortColumn() === 'aborted') {
-                                        <i
-                                            class="bi"
-                                            [class.bi-caret-up-fill]="sortDirection() === 'asc'"
-                                            [class.bi-caret-down-fill]="sortDirection() === 'desc'"
-                                        ></i>
-                                    }
-                                </th>
+                                <td>{{ row.examMethod }}</td>
                             }
                         </tr>
-                    </thead>
-                    <tbody>
-                        @for (row of sortedReportData(); track $index) {
-                            <tr>
-                                @if (visibleColumns().includes('firstName')) {
-                                    <td class="text-truncate" style="max-width: 150px" [title]="row.firstName">
-                                        {{ row.firstName }}
-                                    </td>
-                                }
-                                @if (visibleColumns().includes('lastName')) {
-                                    <td class="text-truncate" style="max-width: 150px" [title]="row.lastName">
-                                        {{ row.lastName }}
-                                    </td>
-                                }
-                                @if (visibleColumns().includes('studentEmail')) {
-                                    <td class="text-truncate" style="max-width: 200px" [title]="row.studentEmail">
-                                        {{ row.studentEmail }}
-                                    </td>
-                                }
-                                @if (visibleColumns().includes('eppn')) {
-                                    <td class="text-truncate" style="max-width: 200px" [title]="row.eppn">
-                                        {{ row.eppn }}
-                                    </td>
-                                }
-                                @if (visibleColumns().includes('studentNumber')) {
-                                    <td class="text-truncate" style="max-width: 120px" [title]="row.studentNumber">
-                                        {{ row.studentNumber }}
-                                    </td>
-                                }
-                                @if (visibleColumns().includes('courseCode')) {
-                                    <td>{{ row.courseCode }}</td>
-                                }
-                                @if (visibleColumns().includes('courseName')) {
-                                    <td>
-                                        <span [title]="row.courseName.length > 50 ? row.courseName : ''">
-                                            {{
-                                                row.courseName.length > 50
-                                                    ? (row.courseName | slice: 0 : 50) + '...'
-                                                    : row.courseName
-                                            }}
-                                        </span>
-                                    </td>
-                                }
-                                @if (visibleColumns().includes('examName')) {
-                                    <td class="text-truncate" style="max-width: 250px" [title]="row.examName">
-                                        {{ row.examName }}
-                                    </td>
-                                }
-                                @if (visibleColumns().includes('teachers')) {
-                                    <td class="text-truncate" style="max-width: 250px" [title]="row.teachers">
-                                        {{ row.teachers }}
-                                    </td>
-                                }
-                                @if (visibleColumns().includes('reservationStart')) {
-                                    <td>{{ row.reservationStart }}</td>
-                                }
-                                @if (visibleColumns().includes('reservationEnd')) {
-                                    <td>{{ row.reservationEnd }}</td>
-                                }
-                                @if (visibleColumns().includes('participationStart')) {
-                                    <td>{{ row.participationStart }}</td>
-                                }
-                                @if (visibleColumns().includes('participationEnd')) {
-                                    <td>{{ row.participationEnd }}</td>
-                                }
-                                @if (visibleColumns().includes('participationDuration')) {
-                                    <td>{{ row.participationDuration }}</td>
-                                }
-                                @if (visibleColumns().includes('assessmentStatus')) {
-                                    <td>
-                                        {{ 'i18n_exam_status_' + row.assessmentStatus.toLowerCase() | translate }}
-                                    </td>
-                                }
-                                @if (visibleColumns().includes('gradeScale')) {
-                                    <td>{{ row.gradeScale }}</td>
-                                }
-                                @if (visibleColumns().includes('grade')) {
-                                    <td>{{ row.grade }}</td>
-                                }
-                                @if (visibleColumns().includes('assessmentDate')) {
-                                    <td>{{ row.assessmentDate }}</td>
-                                }
-                                @if (visibleColumns().includes('assessmentDateLocked')) {
-                                    <td>{{ row.assessmentDateLocked }}</td>
-                                }
-                                @if (visibleColumns().includes('examId')) {
-                                    <td>{{ row.examId }}</td>
-                                }
-                                @if (visibleColumns().includes('score')) {
-                                    <td>{{ row.score }}</td>
-                                }
-                                @if (visibleColumns().includes('maxScore')) {
-                                    <td>{{ row.maxScore }}</td>
-                                }
-                                @if (visibleColumns().includes('language')) {
-                                    <td>{{ row.language }}</td>
-                                }
-                                @if (visibleColumns().includes('organisation')) {
-                                    <td>{{ row.organisation }}</td>
-                                }
-                                @if (visibleColumns().includes('additionalInfo')) {
-                                    <td>{{ row.additionalInfo }}</td>
-                                }
-                                @if (visibleColumns().includes('examType')) {
-                                    <td>{{ row.examType }}</td>
-                                }
-                                @if (visibleColumns().includes('examMethod')) {
-                                    <td>{{ row.examMethod }}</td>
-                                }
-                                @if (visibleColumns().includes('noShow')) {
-                                    <td>{{ row.noShow }}</td>
-                                }
-                                @if (visibleColumns().includes('aborted')) {
-                                    <td>{{ row.aborted }}</td>
-                                }
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        } @else {
-            <p>{{ 'i18n_reports_no_data' | translate }}</p>
+                    } @empty {
+                        <tr>
+                            <td [attr.colspan]="visibleColumns().length || 1">
+                                <span class="reports-empty-message">
+                                    {{
+                                        (loadFailed() ? 'i18n_reports_load_failed' : 'i18n_reports_no_data') | translate
+                                    }}
+                                </span>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (sortedReportData().length > 0) {
+            <nav class="pagination-row" [attr.aria-label]="'i18n_reports_pagination' | translate">
+                <button
+                    class="xm-btn xm-btn-secondary"
+                    type="button"
+                    [disabled]="currentPage() <= 1"
+                    (click)="previousPage()"
+                >
+                    {{ 'i18n_reports_previous_page' | translate }}
+                </button>
+                <span class="xm-badge xm-bg-info xm-text-md px-3 py-2" aria-live="polite">
+                    {{ 'i18n_reports_page_indicator' | translate: { current: currentPage(), total: totalPages() } }}
+                </span>
+                <button
+                    class="xm-btn xm-btn-secondary"
+                    type="button"
+                    [disabled]="currentPage() >= totalPages()"
+                    (click)="nextPage()"
+                >
+                    {{ 'i18n_reports_next_page' | translate }}
+                </button>
+            </nav>
         }
     </div>
 </ng-template>

@@ -28,7 +28,18 @@ class AttachmentServlet(private var testFile: File) extends BaseServlet:
     BaseServlet.calledMethod = req.getMethod
     super.service(req, resp)
 
+  /** Status of downloads, to simulate XM failing to serve a file */
+  var downloadStatus: Int = HttpServletResponse.SC_OK
+
   override protected def doGet(request: HttpServletRequest, response: HttpServletResponse): Unit =
+    if downloadStatus != HttpServletResponse.SC_OK then
+      response.setStatus(downloadStatus)
+      response.getWriter.write("""{"message": "not found"}""")
+      response.getWriter.flush()
+      waiter.release()
+    else serveFile(response)
+
+  private def serveFile(response: HttpServletResponse): Unit =
     response.setContentType("image/png")
     response.setHeader("Content-Disposition", "attachment; filename=\"test_image.png\"")
     response.setStatus(HttpServletResponse.SC_OK)

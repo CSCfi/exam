@@ -22,6 +22,7 @@ import { OwnersComponent } from './owners.component';
 import { TagsComponent } from './tags.component';
 import { ClaimChoiceComponent } from './types/claim-choice.component';
 import { EssayComponent } from './types/essay.component';
+import { LtiComponent } from './types/lti.component';
 import { MultipleChoiceComponent } from './types/multiple-choice.component';
 import { WeightedMultipleChoiceComponent } from './types/weighted-multiple-choice.component';
 import { UsageComponent } from './usage.component';
@@ -43,6 +44,7 @@ import { UsageComponent } from './usage.component';
         TranslateModule,
         ClaimChoiceComponent,
         EssayComponent,
+        LtiComponent,
         MultipleChoiceComponent,
         AdditionalInfoComponent,
         BasicInfoComponent,
@@ -102,6 +104,11 @@ export class QuestionBodyComponent implements OnInit {
         const initialType = questionValue.type || null;
         this.questionType.set(initialType);
         this.updateDefaultMaxScoreValidators(initialType);
+        // The lottery needs equal max points, so they are locked while it is on. Saving keeps the stored
+        // value, as a disabled control is left out of the form value.
+        if (this.lotteryOn()) {
+            this.questionBodyForm.get('defaultMaxScore')?.disable({ emitEvent: false });
+        }
     }
 
     onFormReady(form: FormGroup) {

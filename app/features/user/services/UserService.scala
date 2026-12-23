@@ -85,9 +85,16 @@ class UserService @Inject() (userHandler: UserHandler) extends EbeanQueryExtensi
 
     (results, pp)
 
-  def addRole(uid: Long, roleName: String): Either[UserError, Unit] =
+  /** Support is a restricted administrator (CSCEXAM-1403): it manages only these roles. */
+  private val SupportManagedRoles = Set(Role.Name.STUDENT.toString, Role.Name.TEACHER.toString)
+
+  private def mayManage(actor: User, roleName: String): Boolean =
+    actor.hasRole(Role.Name.ADMIN) || SupportManagedRoles.contains(roleName)
+
+  def addRole(uid: Long, roleName: String, actor: User): Either[UserError, Unit] =
     Option(DB.find(classOf[User], uid)) match
-      case None => Left(UserNotFound)
+      case None                                   => Left(UserNotFound)
+      case Some(_) if !mayManage(actor, roleName) => Left(RoleNotAllowed)
       case Some(user) =>
         if !user.roles.asScala.exists(_.name == roleName) then
           DB.find(classOf[Role]).where().eq(path[Role]("name"), roleName).find match
@@ -98,9 +105,10 @@ class UserService @Inject() (userHandler: UserHandler) extends EbeanQueryExtensi
               Right(())
         else Right(())
 
-  def removeRole(uid: Long, roleName: String): Either[UserError, Unit] =
+  def removeRole(uid: Long, roleName: String, actor: User): Either[UserError, Unit] =
     Option(DB.find(classOf[User], uid)) match
-      case None => Left(UserNotFound)
+      case None                                   => Left(UserNotFound)
+      case Some(_) if !mayManage(actor, roleName) => Left(RoleNotAllowed)
       case Some(user) =>
         if user.roles.asScala.exists(_.name == roleName) then
           DB.find(classOf[Role]).where().eq(path[Role]("name"), roleName).find match

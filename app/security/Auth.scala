@@ -32,6 +32,8 @@ object Auth:
       val userId = attrs.get("id").flatMap(_.toLongOption)
       val role   = attrs.get("role").flatMap(r => Role.Name.values.find(_.toString == r))
       (userId, role) match
+        // SystemFilter already drops expired sessions; this covers any path it does not see
+        case _ if SessionTimeout.isExpired(request.session) => failure
         case (Some(id), Some(loginRole)) =>
           Future {
             Option(DB.find(classOf[User], id))
@@ -71,10 +73,15 @@ object Auth:
       }
     }
 
+  /** Rejects requests made by a logged-in user, for machine-to-machine endpoints. Used without
+    * AuthenticatedAction, so the user attribute is usually absent: the session decides.
+    */
   def subjectNotPresent(implicit ec: ExecutionContext): ActionFilter[Request] =
     new ActionFilter[Request] {
       override def executionContext: ExecutionContext = ec
       override def filter[A](input: Request[A]): Future[Option[Result]] = Future.successful(
-        input.attrs.get(ATTR_USER).map(_ => Forbidden("User session exists"))
+        Option.when(input.attrs.contains(ATTR_USER) || input.session.get("id").isDefined)(
+          Forbidden("User session exists")
+        )
       )
     }

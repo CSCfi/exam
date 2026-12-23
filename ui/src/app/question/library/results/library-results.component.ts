@@ -227,6 +227,8 @@ export class LibraryResultsComponent {
                 return 'i18n_toolbar_cloze_test_question';
             case 'ClaimChoiceQuestion':
                 return 'i18n_toolbar_claim_choice_question';
+            case 'LtiQuestion':
+                return 'i18n_toolbar_lti';
         }
         return '';
     };

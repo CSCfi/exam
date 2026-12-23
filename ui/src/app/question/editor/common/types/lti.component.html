@@ -1,0 +1,108 @@
+<!--
+SPDX-FileCopyrightText: 2024 The members of the EXAM Consortium
+
+SPDX-License-Identifier: EUPL-1.2
+-->
+
+<div [formGroup]="ltiForm" class="xm-stack">
+    @if (inactive()) {
+        <div class="xm-form-row">
+            <div class="control-column xm-text-muted">{{ 'i18n_lti_not_active_kept' | translate }}</div>
+        </div>
+    }
+    @if (showToolSelect()) {
+        <div class="xm-form-row">
+            <div>
+                {{ 'i18n_question_lti_tool' | translate }}
+                <sup
+                    ngbPopover="{{ 'i18n_question_lti_description' | translate }}"
+                    popoverTitle="{{ 'i18n_instructions' | translate }}"
+                    triggers="mouseenter:mouseleave"
+                >
+                    <img src="/assets/images/icon_tooltip.svg" alt="" />
+                </sup>
+            </div>
+            <div>
+                <select id="ltiTool" name="ltiTool" class="xm-select w-75" formControlName="ltiTool">
+                    <option [ngValue]="null" disabled>{{ 'i18n_question_lti_tool_select' | translate }}</option>
+                    @for (tool of tools(); track tool.key) {
+                        <option [ngValue]="tool.key">{{ tool.name }}</option>
+                    }
+                </select>
+                @if (unknownTool()) {
+                    <div class="xm-text-danger mt-1">{{ 'i18n_lti_tool_not_configured' | translate }}</div>
+                }
+            </div>
+        </div>
+    }
+    @if (selectedTool(); as tool) {
+        <div formGroupName="ltiCustom" class="xm-stack">
+            @for (parameter of tool.parameters; track parameter.name; let first = $first) {
+                <div class="xm-form-row">
+                    <div>
+                        <label [for]="'ltiParameter-' + parameter.name">
+                            {{ parameterLabel(parameter.name) }}
+                            @if (parameter.required) {
+                                <span aria-hidden="true"> *</span>
+                            }
+                        </label>
+                        @if (first && !showToolSelect()) {
+                            <sup
+                                ngbPopover="{{ 'i18n_question_lti_description' | translate }}"
+                                popoverTitle="{{ 'i18n_instructions' | translate }}"
+                                triggers="mouseenter:mouseleave"
+                            >
+                                <img src="/assets/images/icon_tooltip.svg" alt="" />
+                            </sup>
+                        }
+                    </div>
+                    <div>
+                        <input
+                            type="text"
+                            class="xm-input"
+                            [id]="'ltiParameter-' + parameter.name"
+                            [formControlName]="parameter.name"
+                            [attr.aria-required]="parameter.required"
+                        />
+                    </div>
+                </div>
+            }
+            @if (tool.deepLinking) {
+                <div class="xm-form-row">
+                    <div class="control-column">
+                        <button
+                            type="button"
+                            class="xm-btn xm-btn-secondary"
+                            id="ltiChooseFromTool"
+                            [disabled]="picking()"
+                            (click)="chooseFromTool()"
+                        >
+                            {{ 'i18n_lti_choose_from_tool' | translate }}
+                        </button>
+                        @if (pickedTitle(); as title) {
+                            <span class="ms-2">{{ 'i18n_lti_chosen' | translate: { title } }}</span>
+                        }
+                    </div>
+                </div>
+            }
+            @if (customForm.errors?.['requires']) {
+                <div class="xm-form-row">
+                    <div class="control-column xm-text-danger">
+                        {{ 'i18n_lti_parameter_requires' | translate: { names: missingRequirements() } }}
+                    </div>
+                </div>
+            }
+        </div>
+    }
+    <div class="xm-form-row">
+        <label for="evaluationType">{{ 'i18n_evaluation_type' | translate }}</label>
+        <select
+            id="evaluationType"
+            name="evaluationType"
+            class="xm-select evaluation-type"
+            formControlName="defaultEvaluationType"
+        >
+            <option value="Points">{{ 'i18n_word_points' | translate }}</option>
+        </select>
+    </div>
+</div>

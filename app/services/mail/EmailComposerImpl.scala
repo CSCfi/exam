@@ -481,7 +481,9 @@ class EmailComposerImpl @Inject() (
           DB.find(classOf[Exam]).where.eq(path[Exam]("parent.id"), exam.id).eq(
             path[Exam]("state"),
             ExamState.REVIEW
-          ).list
+          ).orderBy().asc(path[Exam]("creator.lastName"))
+            .orderBy().asc(path[Exam]("creator.firstName"))
+            .list
         val values = Map(
           "new_reviewer" -> messaging("email.template.inspector.new", teacherName)(using lang),
           "exam_info"    -> examInfo,

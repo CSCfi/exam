@@ -11,8 +11,8 @@ import org.apache.pekko.stream.scaladsl.StreamConverters
 import play.api.Logging
 import play.api.libs.json.Json
 import play.api.mvc.*
-import security.Auth.authorized
-import security.BlockingIOExecutionContext
+import security.Auth.{AuthenticatedAction, authorized}
+import security.{Auth, BlockingIOExecutionContext, ExamAccess}
 import system.AuditedAction
 import validation.CommaJoinedListValidator
 import validation.core.{ScalaAttrs, Validators}
@@ -27,6 +27,7 @@ class StatisticsController @Inject() (
     private val statisticsService: StatisticsService,
     validators: Validators,
     audited: AuditedAction,
+    authenticated: AuthenticatedAction,
     implicit val ec: BlockingIOExecutionContext
 ) extends BaseController
     with EbeanJsonExtensions
@@ -67,7 +68,7 @@ class StatisticsController @Inject() (
   ): Action[AnyContent] =
     Action.andThen(authorized(Seq(Role.Name.ADMIN))) { _ =>
       val reservations = statisticsService.listIopReservations(dept, start, end)
-      Ok(reservations.asJson)
+      Ok(reservations.asJsonText).as(JSON)
     }
 
   def listPublishedExams(
@@ -91,7 +92,7 @@ class StatisticsController @Inject() (
     }
 
   def exportExamQuestionScoresAsExcel(examId: Long): Action[AnyContent] =
-    Action
+    authenticated
       .andThen(authorized(Seq(Role.Name.ADMIN, Role.Name.TEACHER)))
       .andThen(validators.validated(CommaJoinedListValidator))
       .andThen(audited)
@@ -99,6 +100,8 @@ class StatisticsController @Inject() (
         val childIds = request.attrs(ScalaAttrs.ID_LIST)
         statisticsService.findExamForQuestionScores(examId) match
           case None => Future.successful(NotFound)
+          case Some(_) if !ExamAccess.mayReadResults(examId, request.attrs(Auth.ATTR_USER)) =>
+            Future.successful(Forbidden)
           case Some(parentExam) =>
             val pos = new PipedOutputStream()
             val pis = new PipedInputStream(pos)

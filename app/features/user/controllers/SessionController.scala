@@ -62,9 +62,13 @@ class SessionController @Inject() (
       }
   }
 
+  // Credentials are left out: echoed back, the HttpOnly session cookie would be readable by script
+  private val UnechoedHeaders = Set("cookie", "authorization", "proxy-authorization")
+
   def getAttributes: Action[AnyContent] = Action { request =>
-    val node = request.headers.toMap.foldLeft(Json.obj()) { case (acc, (key, values)) =>
-      acc + (key -> Json.toJson(values.mkString(", ")))
+    val node = request.headers.toMap.foldLeft(Json.obj()) {
+      case (acc, (key, _)) if UnechoedHeaders.contains(key.toLowerCase) => acc
+      case (acc, (key, values)) => acc + (key -> Json.toJson(values.mkString(", ")))
     }
     Ok(node)
   }

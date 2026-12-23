@@ -245,6 +245,16 @@ textarea.xm-input {
     background-position: right 0.75rem center;
     background-size: 16px 12px;
 }
+.xm-input-sm,
+.xm-select-sm {
+    padding-block: 0.25rem;
+    padding-left: 0.5rem;
+    font-size: var(--xm-font-size-sm);
+    border-radius: 0.25rem;
+}
+.xm-input-sm {
+    padding-right: 0.5rem;
+}
 .xm-label {
     margin-bottom: 0.5rem;
 }
@@ -295,7 +305,8 @@ textarea.xm-input {
     background-repeat: no-repeat;
     background-position: center;
     background-size: contain;
-    border: 1px solid var(--xm-color-border-strong);
+    // Darker than the text fields' border: WCAG 1.4.11 asks 3:1 against the background
+    border: 1px solid var(--xm-grey-500);
     print-color-adjust: exact;
 
     &[type='checkbox'] {

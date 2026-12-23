@@ -68,6 +68,12 @@ class IopPayloadFixturesSpec extends BaseIntegrationSpec with Matchers:
         case (k, v) if Volatile(k) && v != JsNull => k -> JsString(s"<$k>")
         case (k, v)                               => k -> normalise(v)
       })
+    // Section questions are an unordered set loaded in row order, which earlier specs can change
+    case JsArray(items) if items.nonEmpty && items.forall(i => (i \ "sequenceNumber").isDefined) =>
+      JsArray(items.sortBy(i => (i \ "sequenceNumber").asOpt[Int]).map(normalise))
+    // Other collections of objects (e.g. grades) are sets too, compared regardless of order
+    case JsArray(items) if items.nonEmpty && items.forall(_.isInstanceOf[JsObject]) =>
+      JsArray(items.map(normalise).sortBy(Json.stringify))
     case JsArray(items) => JsArray(items.map(normalise))
     case other          => other
 
@@ -92,7 +98,8 @@ class IopPayloadFixturesSpec extends BaseIntegrationSpec with Matchers:
           "fixtures with IOP_FIXTURES_UPDATE=1, push, then run `pnpm run sync-fixtures <branch>` " +
           "in XM and add the matching translation step there. See the class comment.\n"
       ) {
-        actual mustBe expected
+        // The released fixtures are compared, never rewritten, so they get the same normalising
+        actual mustBe normalise(expected)
       }
 
   // The richest exam in the test data: most section questions
@@ -151,6 +158,30 @@ class IopPayloadFixturesSpec extends BaseIntegrationSpec with Matchers:
           s"Fixtures written to $fixtureDir; review and commit them, then rerun. Once pushed, " +
             "copy them to XM with `pnpm run sync-fixtures <branch>` in the XM repository."
         )
+
+    // An LTI question's tool and parameters belong to this installation's LTI setup and are
+    // never sent; the fixtures above only see questions without them.
+    "leave out the LTI tool and parameters of questions" in:
+      ensureTestDataLoaded()
+      val exam     = richExam
+      val question = exam.examSections.asScala.flatMap(_.sectionQuestions.asScala).head.question
+      question.ltiTool = "moodle"
+      question.ltiCustom = new java.util.HashMap[String, Object](Map("id" -> "42").asJava)
+      question.update()
+      val sent = Seq(
+        "enrolment"          -> IopPayloads.enrolment(exam),
+        "collaborativeExam"  -> IopPayloads.collaborativeExam(exam, "1-abc"),
+        "assessmentTransfer" -> Json.parse(IopPayloads.assessmentTransfer(externalExam(exam)))
+      )
+      sent.foreach { (name, json) =>
+        withClue(s"$name: ") {
+          val text = Json.stringify(json)
+          text must not include "ltiTool"
+          text must not include "ltiCustom"
+          // The question itself still goes, only these fields stay behind
+          text must include(question.question.take(20))
+        }
+      }
 
     "still be readable from every protocol version's fixtures" in:
       val versions = Files.list(fixtureRoot).iterator.asScala.filter(Files.isDirectory(_)).toSeq

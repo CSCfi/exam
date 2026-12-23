@@ -187,6 +187,10 @@ jobs:
     runs-on: ubuntu-latest
     needs: build
     timeout-minutes: 20
+    env:
+      # The tests use only port 80, and 443 is sometimes taken on the runner. 0 = any free port.
+      # Set for the whole job so that every compose command sees the same configuration.
+      NGINX_HTTPS_PORT: 0
 
     steps:
       - name: Checkout

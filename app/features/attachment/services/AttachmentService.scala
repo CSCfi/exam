@@ -293,11 +293,12 @@ class AttachmentService @Inject() (
 
   def serveAttachment(attachment: Attachment)
       : Future[Either[String, Source[ByteString, Future[IOResult]]]] =
-    val file = new File(attachment.filePath)
-    if !file.exists() then Future.successful(Left("i18n_file_not_found_but_referred_in_database"))
-    else
-      val source: Source[ByteString, Future[IOResult]] = FileIO.fromPath(file.toPath)
-      Future.successful(Right(source))
+    // The path is null when fetching a visit exam attachment from XM failed
+    Option(attachment.filePath).filter(_.nonEmpty).map(File(_)).filter(_.exists()) match
+      case None => Future.successful(Left("i18n_file_not_found_but_referred_in_database"))
+      case Some(file) =>
+        val source: Source[ByteString, Future[IOResult]] = FileIO.fromPath(file.toPath)
+        Future.successful(Right(source))
 
   /** Same rule as editing the question itself (QuestionService.updateQuestion). */
   private def canModifyQuestion(questionId: Long, user: User): Boolean =
