@@ -187,7 +187,7 @@ jobs:
     # Branch protection requires a check called "build": keep the name. It has to run and fail when
     # a part did not succeed, as GitHub counts a skipped required check as passed.
     runs-on: ubuntu-latest
-    needs: [ui, backend, sbom]
+    needs: [ui, backend, sbom, docker-build]
     if: always()
     timeout-minutes: 5
 
@@ -196,8 +196,8 @@ jobs:
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
-          echo "ui, backend, sbom: $RESULTS"
-          [ "$RESULTS" = "success success success" ]
+          echo "ui, backend, sbom, docker-build: $RESULTS"
+          [ "$RESULTS" = "success success success success" ]
 
   release:
     # Only job with write access; runs no project or dependency code
@@ -255,6 +255,7 @@ jobs:
           configs-ignore: test scala-tool scala-doc-tool
 
   docker-build:
+    # The only job that applies the database evolutions: the specs run on a schema made by Ebean
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
