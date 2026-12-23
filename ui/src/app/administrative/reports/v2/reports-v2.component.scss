@@ -7,6 +7,19 @@
     margin-bottom: 0.5rem;
 }
 
+legend {
+    margin-bottom: var(--xm-space-1);
+    font-size: var(--xm-font-size-md);
+    font-weight: bold;
+    color: var(--xm-color-brand);
+}
+
+// The groups have headings, so the field labels are lighter
+fieldset .xm-label {
+    font-weight: normal;
+    margin-bottom: var(--xm-space-1);
+}
+
 xm-dropdown-select {
     display: block;
     width: 100%;
@@ -90,6 +103,34 @@ xm-dropdown-select {
 
     td {
         vertical-align: middle;
+    }
+}
+
+// Rows of the previous result while a refresh is loading
+.report-loading tbody {
+    opacity: 0.5;
+}
+
+// Exam state: dark text on a light tint of the state's colour
+.state-badge {
+    --state-accent: var(--xm-grey-500);
+
+    font-weight: normal;
+    color: var(--xm-color-text);
+    background-color: color-mix(in srgb, var(--state-accent) 15%, var(--xm-color-surface));
+    border: 1px solid color-mix(in srgb, var(--state-accent) 50%, var(--xm-color-surface));
+
+    &.state-info {
+        --state-accent: var(--xm-color-info);
+    }
+    &.state-success {
+        --state-accent: var(--xm-color-success);
+    }
+    &.state-warning {
+        --state-accent: var(--xm-color-warning);
+    }
+    &.state-danger {
+        --state-accent: var(--xm-color-danger);
     }
 }
 

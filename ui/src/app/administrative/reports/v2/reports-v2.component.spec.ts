@@ -7,11 +7,12 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { NgbDate } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { DateTime } from 'luxon';
 import { of, Subject, throwError } from 'rxjs';
 import { CoursePickerService } from 'src/app/exam/editor/common/course-picker.service';
-import type { Exam, ExamExecutionType, Implementation } from 'src/app/exam/exam.model';
+import type { Course, Exam, ExamExecutionType, Implementation } from 'src/app/exam/exam.model';
 import { ExamService } from 'src/app/exam/exam.service';
 import { ReservationService } from 'src/app/reservation/reservation.service';
 import type { User } from 'src/app/session/session.model';
@@ -253,9 +254,7 @@ describe('ReportsV2Component', () => {
         expect((compiled.querySelector('#reports-page-size') as HTMLSelectElement).value).toBe('30');
         expect(compiled.querySelector('table')).toBeTruthy();
         expect(compiled.querySelectorAll('thead th').length).toBeGreaterThan(0);
-        expect(compiled.querySelector('.reports-empty-message')?.textContent).toContain(
-            'Valituilla hakuehdoilla ei löytynyt tietoja.',
-        );
+        expect(compiled.querySelector('.reports-empty-message')?.textContent).toContain('i18n_reports_select_filter');
         expect(compiled.querySelector('nav[aria-label="i18n_reports_pagination"]')).toBeNull();
         expect(listReservationsMock).not.toHaveBeenCalled();
     });
@@ -565,9 +564,7 @@ describe('ReportsV2Component', () => {
 
         expect(component.startDate()).toBeNull();
         expect(component.reportData()).toEqual([]);
-        expect(compiled.querySelector('.reports-empty-message')?.textContent).toContain(
-            'Valituilla hakuehdoilla ei löytynyt tietoja.',
-        );
+        expect(compiled.querySelector('.reports-empty-message')?.textContent).toContain('i18n_reports_select_filter');
         expect(listReservationsMock).toHaveBeenCalledTimes(1);
 
         datePickers[1].updated.emit({ date: endDate });
@@ -588,9 +585,7 @@ describe('ReportsV2Component', () => {
 
         expect(component.endDate()).toBeNull();
         expect(component.reportData()).toEqual([]);
-        expect(compiled.querySelector('.reports-empty-message')?.textContent).toContain(
-            'Valituilla hakuehdoilla ei löytynyt tietoja.',
-        );
+        expect(compiled.querySelector('.reports-empty-message')?.textContent).toContain('i18n_reports_select_filter');
         expect(compiled.querySelector('nav[aria-label="i18n_reports_pagination"]')).toBeNull();
         expect(listReservationsMock).toHaveBeenCalledTimes(2);
     });
@@ -1107,6 +1102,7 @@ describe('ReportsV2Component', () => {
     it('should keep column search controls available when no rows match', () => {
         const columns = component.columnOptions();
         const row = Object.fromEntries(columns.map(({ id }) => [id, `value-${id}`])) as unknown as ReportDataRow;
+        component.searched.set(true);
         component.reportData.set([row]);
         component.setColumnSearch('firstName', 'no match');
         fixture.detectChanges();
@@ -1358,6 +1354,91 @@ describe('ReportsV2Component', () => {
         component.student.set({ id: 3 } as User);
         component.clearStudent();
         expect(component.student()).toBeUndefined();
+    });
+
+    it('should clear every filter and the report with one button', () => {
+        const root = fixture.nativeElement as HTMLElement;
+        component.startPicker().setDate(new NgbDate(2026, 3, 1));
+        component.endPicker().setDate(new NgbDate(2026, 3, 2));
+        component.stageSelect().selectOption(component.statusOptions()[0]);
+        component.examTypeSelect().selectOption(component.examTypeOptions()[0]);
+        component.examMethodSelect().selectOption(component.examMethodOptions()[0]);
+        component.student.set({ id: 1 } as User);
+        component.exam.set({ id: 2 } as Exam);
+        component.teacher.set({ id: 3 } as User);
+        component.course.set({ id: 1 } as Course);
+        component.studentNumber.set('123');
+        component.eppn.set('alice');
+        component.email.set('alice');
+        TestBed.flushEffects();
+        vi.advanceTimersByTime(350);
+        expect(component.reportData()).toHaveLength(1);
+        // Typed but not chosen from the list
+        const teacherInput = root.querySelector('#teacher-search') as HTMLInputElement;
+        teacherInput.value = 'Olli';
+
+        Array.from(root.querySelectorAll('button'))
+            .find((button) => button.textContent?.includes('i18n_reports_clear_filters'))
+            ?.click();
+        TestBed.flushEffects();
+        vi.advanceTimersByTime(350);
+        fixture.detectChanges();
+
+        expect(component.startDate()).toBeNull();
+        expect(component.endDate()).toBeNull();
+        for (const value of [component.student(), component.exam(), component.teacher(), component.course()]) {
+            expect(value).toBeUndefined();
+        }
+        for (const select of [component.stageSelect(), component.examTypeSelect(), component.examMethodSelect()]) {
+            expect(select.selected()).toBeUndefined();
+        }
+        expect(component['isAnyFilterActive']()).toBe(false);
+        expect(teacherInput.value).toBe('');
+        expect(component.reportData()).toEqual([]);
+        expect(listReservationsMock).toHaveBeenCalledTimes(1);
+        expect(root.querySelector('.reports-empty-message')?.textContent).toContain('i18n_reports_select_filter');
+    });
+
+    it('should tell that a report is loading, also when it is refreshed or its filters are cleared', () => {
+        const root = fixture.nativeElement as HTMLElement;
+        const responses = [new Subject(), new Subject(), new Subject()];
+        responses.forEach((response) => listReservationsMock.mockReturnValueOnce(response));
+        const message = () => root.querySelector('.reports-empty-message')?.textContent;
+
+        component.status.set('GRADED');
+        TestBed.flushEffects();
+        vi.advanceTimersByTime(350);
+        fixture.detectChanges();
+        expect(component.loading()).toBe(true);
+        expect(message()).toContain('i18n_loading');
+        expect(root.querySelector('.reports-result-count .spinner-border')).toBeTruthy();
+
+        responses[0].next([]);
+        fixture.detectChanges();
+        expect(component.loading()).toBe(false);
+        expect(message()).toContain('Valituilla hakuehdoilla ei löytynyt tietoja.');
+
+        component.refreshReport();
+        expect(component.loading()).toBe(true);
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        responses[1].error(new Error('request failed'));
+        expect(component.loading()).toBe(false);
+        consoleError.mockRestore();
+
+        component.refreshReport();
+        expect(component.loading()).toBe(true);
+        component.clearFilters();
+        TestBed.flushEffects();
+        vi.advanceTimersByTime(350);
+        fixture.detectChanges();
+        expect(component.loading()).toBe(false);
+        expect(message()).toContain('i18n_reports_select_filter');
+    });
+
+    it('should colour the exam states', () => {
+        expect(component['stateClass']('GRADED_LOGGED')).toBe('state-success');
+        expect(component['stateClass']('NO_SHOW')).toBe('state-danger');
+        expect(component['stateClass']('ARCHIVED')).toBe('');
     });
 
     it('should tell a failed load from an empty one and retry it with the refresh button', () => {
