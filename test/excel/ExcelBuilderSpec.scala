@@ -455,7 +455,7 @@ class ExcelBuilderSpec extends BaseIntegrationSpec:
     "exporting a generic report" should:
       "write the given headers and rows" in:
         val sheet = workbook(
-          builder.streamGenericReport(List("a", "b"), List(List("1", "2"), List("3", "4")))
+          builder.streamGenericReport(List("a", "b"), Iterator(List("1", "2"), List("3", "4")))
         ).getSheetAt(0)
 
         rows(sheet) must be(List(List("a", "b"), List("1", "2"), List("3", "4")))

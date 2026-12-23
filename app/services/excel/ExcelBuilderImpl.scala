@@ -14,6 +14,7 @@ import models.questions.QuestionType
 import models.sections.{ExamSection, ExamSectionQuestion}
 import models.user.User
 import org.apache.poi.common.usermodel.HyperlinkType
+import org.apache.poi.ss.SpreadsheetVersion.EXCEL2007 as excel
 import org.apache.poi.ss.usermodel.*
 import org.apache.poi.ss.util.WorkbookUtil
 import org.apache.poi.xssf.streaming.{SXSSFSheet, SXSSFWorkbook}
@@ -36,6 +37,9 @@ class ExcelBuilderImpl @Inject() (configReader: ConfigReader) extends ExcelBuild
 
   // Limit the number of concurrent workbook builds to prevent memory exhaustion
   private val buildSemaphore = new Semaphore(3)
+
+  // How many rows of a long report decide the column widths
+  private val RowsToMeasure = 100
 
   private val ScoreReportDefaultHeaders = Array(
     "studentInternalId",
@@ -349,17 +353,23 @@ class ExcelBuilderImpl @Inject() (configReader: ConfigReader) extends ExcelBuild
   ): Unit =
     streamTo(os)(wb => buildStudentActivitySheets(wb, student, participations))
 
-  override def streamGenericReport(headers: List[String], rows: List[List[String]])(
+  override def streamGenericReport(headers: List[String], rows: Iterator[List[String]])(
       os: OutputStream
   ): Unit =
     streamTo(os) { wb =>
       val sheet = wb.createSheet("Report").asInstanceOf[SXSSFSheet]
+      def fitColumns(): Unit =
+        headers.indices.foreach(i => sheet.autoSizeColumn(i, true))
+        sheet.untrackAllColumnsForAutoSizing()
+
       sheet.trackAllColumnsForAutoSizing()
       addSheetHeader(sheet, headers.toArray)
-      rows.zipWithIndex.foreach { case (row, idx) =>
-        addSheetRow(sheet, row.toArray, idx + 1)
+      rows.zipWithIndex.foreach { (row, i) =>
+        addSheetRow(sheet, row.map(_.take(excel.getMaxTextLength)).toArray, i + 1)
+        // Measuring every row would take longer than writing them
+        if i + 1 == RowsToMeasure then fitColumns()
       }
-      headers.indices.foreach(i => sheet.autoSizeColumn(i, true))
+      if sheet.getLastRowNum < RowsToMeasure then fitColumns()
     }
 
   private def buildExamSheet(wb: Workbook, exam: Exam): Unit =

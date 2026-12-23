@@ -11,136 +11,117 @@ import { NgbDate } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { DateTime } from 'luxon';
 import { of, Subject, throwError } from 'rxjs';
+import { ReportsService, type ReportFilter, type ReportRow } from 'src/app/administrative/reports/reports.service';
 import { CoursePickerService } from 'src/app/exam/editor/common/course-picker.service';
 import type { Course, Exam, ExamExecutionType, Implementation } from 'src/app/exam/exam.model';
 import { ExamService } from 'src/app/exam/exam.service';
 import { ReservationService } from 'src/app/reservation/reservation.service';
 import type { User } from 'src/app/session/session.model';
 import { DatePickerComponent } from 'src/app/shared/date/date-picker.component';
-import { FileService } from 'src/app/shared/file/file.service';
 import { CommonExamService } from 'src/app/shared/miscellaneous/common-exam.service';
 import { vi } from 'vitest';
 import { ReportsV2Component } from './reports-v2.component';
 
-type ReportDataRow = ReturnType<ReportsV2Component['reportData']>[number];
+const emptyRow: ReportRow = {
+    firstName: '',
+    lastName: '',
+    studentEmail: '',
+    eppn: '',
+    studentNumber: '',
+    courseCode: '',
+    courseName: '',
+    examName: '',
+    teachers: '',
+    registrationTime: '',
+    reservationStart: '',
+    reservationEnd: '',
+    participationStart: '',
+    participationEnd: '',
+    participationDuration: '',
+    assessmentStatus: 'PUBLISHED',
+    gradeScale: '',
+    grade: '',
+    assessmentDate: '',
+    assessmentDateLocked: '',
+    additionalInfo: '',
+    examId: '',
+    score: '',
+    language: '',
+    organisation: '',
+    examType: '',
+    examMethod: '',
+};
 
 describe('ReportsV2Component', () => {
     let component: ReportsV2Component;
     let fixture: ComponentFixture<ReportsV2Component>;
-    let listReservationsMock: ReturnType<typeof vi.fn>;
+    let rowsMock: ReturnType<typeof vi.fn>;
     let downloadMock: ReturnType<typeof vi.fn>;
 
-    const mockReservations = [
-        {
-            id: 1,
-            user: {
-                firstName: 'Alice',
-                lastName: 'Smith',
-                email: 'alice@example.com',
-                eppn: 'alice@uni.fi',
-                userIdentifier: '123',
-            },
-            enrolment: {
-                exam: {
-                    id: 101,
-                    name: 'Public Exam 1',
-                    course: { id: 1, code: 'CS101', name: 'Intro CS' },
-                    executionType: { type: 'PUBLIC' } as ExamExecutionType,
-                    implementation: 'AQUARIUM' as Implementation,
-                    assessmentInfo: 'Locked review feedback details',
-                    examRecord: {
-                        timeStamp: '2026-03-01T10:00:00Z',
-                        examScore: { examScore: '28.5' },
-                    },
-                },
-            },
-        },
-        {
-            id: 2,
-            user: {
-                firstName: 'Bob',
-                lastName: 'Jones',
-                email: 'bob@example.com',
-                eppn: 'bob@uni.fi',
-                userIdentifier: '456',
-            },
-            enrolment: {
-                exam: {
-                    id: 102,
-                    name: 'Private Exam 1',
-                    course: { id: 2, code: 'MATH101', name: 'Calculus' },
-                    executionType: { type: 'PRIVATE' } as ExamExecutionType,
-                    implementation: 'CLIENT_AUTH' as Implementation,
-                    totalScore: 50,
-                },
-            },
-        },
-        {
-            id: 3,
-            user: {
-                firstName: 'Charlie',
-                lastName: 'Brown',
-                email: 'charlie@example.com',
-                eppn: 'charlie@uni.fi',
-                userIdentifier: '789',
-            },
-            enrolment: {
-                exam: {
-                    id: 103,
-                    name: 'Maturity Exam 1',
-                    course: { id: 3, code: 'FIN101', name: 'Finnish' },
-                    executionType: { type: 'MATURITY' } as ExamExecutionType,
-                    implementation: 'WHATEVER' as Implementation,
-                },
-            },
-        },
-        {
-            id: 4,
-            user: {
-                firstName: 'David',
-                lastName: 'Deleted',
-                email: 'david@example.com',
-                eppn: 'david@uni.fi',
-                userIdentifier: '999',
-            },
-            enrolment: {
-                exam: {
-                    id: 104,
-                    name: 'Deleted Exam',
-                    course: { id: 4, code: 'DEL101', name: 'Deleted' },
-                    executionType: { type: 'PUBLIC' } as ExamExecutionType,
-                    implementation: 'AQUARIUM' as Implementation,
-                    state: 'DELETED',
-                },
-            },
-        },
+    const reportRow = (values: Partial<ReportRow>): ReportRow => ({ ...emptyRow, ...values });
+
+    const mockRows = [
+        reportRow({
+            firstName: 'Alice',
+            lastName: 'Smith',
+            studentEmail: 'alice@example.com',
+            eppn: 'alice@uni.fi',
+            studentNumber: '123',
+            examType: 'i18n_public_exam',
+            examMethod: 'i18n_examination_type_aquarium',
+            additionalInfo: 'Locked review feedback details',
+        }),
+        reportRow({
+            firstName: 'Bob',
+            lastName: 'Jones',
+            studentEmail: 'bob@example.com',
+            eppn: 'bob@uni.fi',
+            studentNumber: '456',
+            examType: 'i18n_private_exam',
+            examMethod: 'i18n_examination_type_seb',
+        }),
+        reportRow({
+            firstName: 'Charlie',
+            lastName: 'Brown',
+            studentEmail: 'charlie@example.com',
+            eppn: 'charlie@uni.fi',
+            studentNumber: '789',
+            examType: 'i18n_maturity',
+            examMethod: 'i18n_examination_type_home_exam',
+        }),
     ];
 
-    const createLargeResult = (count: number) =>
-        Array.from({ length: count }, (_, index) => {
-            const source = mockReservations[index % mockReservations.length];
-            return {
-                ...source,
-                id: index + 1,
-                externalUserRef: index % 2 === 0 ? `external-${index}` : undefined,
-                participation: index % 3 === 0 ? { started: '2026-03-01T10:00:00Z' } : undefined,
-                user: {
-                    ...source.user,
-                    firstName: `Student${index}`,
-                    email: `student${index}@example.com`,
-                    eppn: `student${index}@uni.fi`,
-                    userIdentifier: `${index}`,
-                },
-                enrolment: {
-                    ...source.enrolment,
-                    exam: { ...source.enrolment.exam, id: index + 101 },
-                },
-            };
-        });
+    const result = (rows: ReportRow[], total = rows.length) => ({ rows, total });
+
+    const manyRows = (count: number) =>
+        Array.from({ length: count }, (_, index) => reportRow({ firstName: `Student${index}` }));
+
+    const typeKeys: Record<string, string> = {
+        PUBLIC: 'i18n_public_exam',
+        PRIVATE: 'i18n_private_exam',
+        MATURITY: 'i18n_maturity',
+        AQUARIUM: 'i18n_examination_type_aquarium',
+        CLIENT_AUTH: 'i18n_examination_type_seb',
+    };
+
+    // Filters the way the server does
+    const respond = (filter: ReportFilter) =>
+        of(
+            result(
+                mockRows.filter(
+                    (row) =>
+                        row.studentEmail.includes(filter.email ?? '') &&
+                        row.eppn.includes(filter.eppn ?? '') &&
+                        row.studentNumber.includes(filter.studentNumber ?? '') &&
+                        (!filter.examType || row.examType === typeKeys[filter.examType]) &&
+                        (!filter.examMethod || row.examMethod === typeKeys[filter.examMethod]),
+                ),
+            ),
+        );
 
     beforeEach(async () => {
         vi.useFakeTimers();
-        listReservationsMock = vi.fn().mockReturnValue(of(mockReservations));
+        rowsMock = vi.fn(respond);
         downloadMock = vi.fn();
 
         await TestBed.configureTestingModule({
@@ -152,8 +133,6 @@ describe('ReportsV2Component', () => {
                 {
                     provide: ReservationService,
                     useValue: {
-                        listReservations$: listReservationsMock,
-                        printExamState: vi.fn().mockReturnValue('Published'),
                         searchStudents$: vi.fn().mockReturnValue(of([])),
                         searchExams$: vi.fn().mockReturnValue(of([])),
                         searchOwners$: vi.fn().mockReturnValue(of([])),
@@ -204,12 +183,7 @@ describe('ReportsV2Component', () => {
                         getCourses$: vi.fn().mockReturnValue(of([])),
                     },
                 },
-                {
-                    provide: FileService,
-                    useValue: {
-                        download: downloadMock,
-                    },
-                },
+                { provide: ReportsService, useValue: { rows$: rowsMock, downloadSpreadsheet: downloadMock } },
             ],
         }).compileComponents();
 
@@ -256,30 +230,11 @@ describe('ReportsV2Component', () => {
         expect(compiled.querySelectorAll('thead th').length).toBeGreaterThan(0);
         expect(compiled.querySelector('.reports-empty-message')?.textContent).toContain('i18n_reports_select_filter');
         expect(compiled.querySelector('xm-paginator')).toBeNull();
-        expect(listReservationsMock).not.toHaveBeenCalled();
-    });
-
-    it('should reuse the large reservation and event result when local filters change', () => {
-        const largeResult = createLargeResult(1000);
-        listReservationsMock.mockReturnValue(of(largeResult));
-
-        component.email.set('example.com');
-        TestBed.flushEffects();
-        vi.advanceTimersByTime(350);
-        expect(listReservationsMock).toHaveBeenCalledTimes(1);
-        expect(component.reportData()).toHaveLength(750);
-
-        component.email.set('student1@example.com');
-        component.studentNumber.set('1');
-        TestBed.flushEffects();
-        vi.advanceTimersByTime(350);
-
-        expect(component.reportData().map((row) => row.firstName)).toEqual(['Student1']);
-        expect(listReservationsMock).toHaveBeenCalledTimes(1);
+        expect(rowsMock).not.toHaveBeenCalled();
     });
 
     it('should render 30 globally sorted rows per page and reset pagination after changes', () => {
-        listReservationsMock.mockReturnValueOnce(of(createLargeResult(1003)));
+        rowsMock.mockReturnValueOnce(of(result(manyRows(753))));
         component.email.set('example.com');
         TestBed.flushEffects();
         vi.advanceTimersByTime(350);
@@ -339,13 +294,13 @@ describe('ReportsV2Component', () => {
         expect(pageButton('i18n_next_page')).toBeNull();
         expect(compiled.querySelectorAll('tbody tr')).toHaveLength(3);
 
-        component.setColumnSearch('firstName', 'Student100');
+        component.setColumnSearch('firstName', 'Student75');
         expect(component.currentPage()).toBe(0);
         expect(component.sortedReportData().map((row) => row.firstName)).toEqual([
-            'Student100',
-            'Student1000',
-            'Student1001',
-            'Student1002',
+            'Student75',
+            'Student750',
+            'Student751',
+            'Student752',
         ]);
         expect(component.paginatedReportData()).toHaveLength(4);
         fixture.detectChanges();
@@ -436,72 +391,21 @@ describe('ReportsV2Component', () => {
         expect((compiled.querySelector('colgroup col') as HTMLElement).style.width).toBe('120px');
     });
 
-    it('should report large-fixture processing metrics without timing thresholds', () => {
-        listReservationsMock.mockReturnValueOnce(of(createLargeResult(1003)));
-        component.email.set('example.com');
-        TestBed.flushEffects();
-        vi.advanceTimersByTime(350);
-        vi.useRealTimers();
-
-        const filterStart = performance.now();
-        component.setColumnSearch('firstName', 'Student');
-        component.sort('firstName');
-        const filteredRows = component.sortedReportData();
-        const filterAndSortMs = performance.now() - filterStart;
-
-        const suggestionComponent = component as unknown as {
-            columnSearchSuggestions: (columnId: string, term: string) => string[];
-        };
-        const suggestionStart = performance.now();
-        for (let scan = 0; scan < 5; scan++) {
-            suggestionComponent.columnSearchSuggestions('assessmentStatus', 'published');
-        }
-        const fiveSuggestionScansMs = performance.now() - suggestionStart;
-
-        fixture.detectChanges();
-        const renderedRowCount = (fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr').length;
-        const exportButton = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).find(
-            (button) => button.textContent?.includes('i18n_export_excel'),
-        );
-        const exportStart = performance.now();
-        exportButton?.click();
-        const exportPreparationMs = performance.now() - exportStart;
-        const exportedRows = downloadMock.mock.calls[0][2].body.rows as string[][];
-
-        console.info(
-            'reports-v2 large-fixture metrics',
-            JSON.stringify({
-                fixtureRows: 1003,
-                matchingRows: filteredRows.length,
-                endpointCalls: listReservationsMock.mock.calls.length,
-                renderedRows: renderedRowCount,
-                filterAndSortMs,
-                fiveSuggestionScansMs,
-                exportPreparationMs,
-                exportedRows: exportedRows.length,
-            }),
-        );
-        expect(filteredRows).toHaveLength(753);
-        expect(listReservationsMock).toHaveBeenCalledTimes(1);
-        expect(renderedRowCount).toBe(30);
-        expect(exportedRows).toHaveLength(753);
-    });
-
     it('should refetch when server filters change and when the report is refreshed', () => {
         component.email.set('example.com');
         TestBed.flushEffects();
         vi.advanceTimersByTime(350);
-        expect(listReservationsMock).toHaveBeenCalledTimes(1);
+        expect(rowsMock).toHaveBeenCalledTimes(1);
 
         component.status.set('PUBLISHED');
         TestBed.flushEffects();
         vi.advanceTimersByTime(350);
-        expect(listReservationsMock).toHaveBeenCalledTimes(2);
-        expect(listReservationsMock).toHaveBeenLastCalledWith({ state: 'PUBLISHED' });
+        expect(rowsMock).toHaveBeenCalledTimes(2);
+        expect(rowsMock).toHaveBeenLastCalledWith({ email: 'example.com', state: 'PUBLISHED' });
 
         component.refreshReport();
-        expect(listReservationsMock).toHaveBeenCalledTimes(3);
-        expect(listReservationsMock).toHaveBeenLastCalledWith({ state: 'PUBLISHED' });
+        expect(rowsMock).toHaveBeenCalledTimes(3);
+        expect(rowsMock).toHaveBeenLastCalledWith({ email: 'example.com', state: 'PUBLISHED' });
     });
 
     it('should apply the visible date controls to the report query and enable export', () => {
@@ -523,8 +427,8 @@ describe('ReportsV2Component', () => {
         vi.advanceTimersByTime(350);
         fixture.detectChanges();
 
-        expect(listReservationsMock).toHaveBeenCalledTimes(1);
-        expect(listReservationsMock).toHaveBeenLastCalledWith({
+        expect(rowsMock).toHaveBeenCalledTimes(1);
+        expect(rowsMock).toHaveBeenLastCalledWith({
             start: DateTime.fromJSDate(startDate).startOf('day').toISO(),
             end: DateTime.fromJSDate(endDate).endOf('day').toISO(),
         });
@@ -544,7 +448,7 @@ describe('ReportsV2Component', () => {
         vi.advanceTimersByTime(350);
         fixture.detectChanges();
 
-        expect(listReservationsMock).toHaveBeenCalledTimes(1);
+        expect(rowsMock).toHaveBeenCalledTimes(1);
         expect(component.reportData()).toHaveLength(3);
 
         datePickers[0].updated.emit({ date: null });
@@ -555,15 +459,15 @@ describe('ReportsV2Component', () => {
         expect(component.startDate()).toBeNull();
         expect(component.reportData()).toEqual([]);
         expect(compiled.querySelector('.reports-empty-message')?.textContent).toContain('i18n_reports_select_filter');
-        expect(listReservationsMock).toHaveBeenCalledTimes(1);
+        expect(rowsMock).toHaveBeenCalledTimes(1);
 
         datePickers[1].updated.emit({ date: endDate });
         TestBed.flushEffects();
         vi.advanceTimersByTime(350);
         fixture.detectChanges();
 
-        expect(listReservationsMock).toHaveBeenCalledTimes(2);
-        expect(listReservationsMock).toHaveBeenLastCalledWith({
+        expect(rowsMock).toHaveBeenCalledTimes(2);
+        expect(rowsMock).toHaveBeenLastCalledWith({
             end: DateTime.fromJSDate(endDate).endOf('day').toISO(),
         });
         expect(component.reportData()).toHaveLength(3);
@@ -577,11 +481,11 @@ describe('ReportsV2Component', () => {
         expect(component.reportData()).toEqual([]);
         expect(compiled.querySelector('.reports-empty-message')?.textContent).toContain('i18n_reports_select_filter');
         expect(compiled.querySelector('xm-paginator')).toBeNull();
-        expect(listReservationsMock).toHaveBeenCalledTimes(2);
+        expect(rowsMock).toHaveBeenCalledTimes(2);
     });
 
     it('should keep the table visible when a selected date returns no reports', () => {
-        listReservationsMock.mockReturnValueOnce(of([]));
+        rowsMock.mockReturnValueOnce(of(result([])));
         const datePicker = fixture.debugElement.query(By.directive(DatePickerComponent))
             .componentInstance as DatePickerComponent;
 
@@ -591,7 +495,7 @@ describe('ReportsV2Component', () => {
         fixture.detectChanges();
 
         const compiled = fixture.nativeElement as HTMLElement;
-        expect(listReservationsMock).toHaveBeenCalledTimes(1);
+        expect(rowsMock).toHaveBeenCalledTimes(1);
         expect(compiled.querySelector('table')).toBeTruthy();
         expect(compiled.querySelectorAll('thead th').length).toBeGreaterThan(0);
         expect(compiled.querySelector('.reports-empty-message')?.textContent).toContain(
@@ -610,59 +514,36 @@ describe('ReportsV2Component', () => {
         TestBed.flushEffects();
         vi.advanceTimersByTime(350);
         expect(component.reportData()).toEqual([]);
-        expect(listReservationsMock).toHaveBeenCalledTimes(1);
+        expect(rowsMock).toHaveBeenCalledTimes(1);
 
         component.studentNumber.set('123');
         TestBed.flushEffects();
         vi.advanceTimersByTime(350);
         expect(component.reportData().map((row) => row.firstName)).toEqual(['Alice']);
-        expect(listReservationsMock).toHaveBeenCalledTimes(2);
-    });
-
-    it('should not cache a failed result and should allow refresh to retry it', () => {
-        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-        listReservationsMock
-            .mockReturnValueOnce(throwError(() => new Error('request failed')))
-            .mockReturnValueOnce(of(mockReservations));
-
-        component.email.set('example.com');
-        TestBed.flushEffects();
-        vi.advanceTimersByTime(350);
-        expect(listReservationsMock).toHaveBeenCalledTimes(1);
-
-        component.email.set('alice@example.com');
-        TestBed.flushEffects();
-        vi.advanceTimersByTime(350);
-        expect(component.reportData()).toEqual([]);
-        expect(listReservationsMock).toHaveBeenCalledTimes(1);
-
-        component.refreshReport();
-        expect(component.reportData().map((row) => row.firstName)).toEqual(['Alice']);
-        expect(listReservationsMock).toHaveBeenCalledTimes(2);
-        consoleError.mockRestore();
+        expect(rowsMock).toHaveBeenCalledTimes(2);
     });
 
     it('should ignore a superseded request when a server filter changes', () => {
-        const staleResponse = new Subject<typeof mockReservations>();
-        const currentResponse = new Subject<typeof mockReservations>();
-        listReservationsMock.mockReturnValueOnce(staleResponse).mockReturnValueOnce(currentResponse);
+        const staleResponse = new Subject<{ total: number; rows: ReportRow[] }>();
+        const currentResponse = new Subject<{ total: number; rows: ReportRow[] }>();
+        rowsMock.mockReturnValueOnce(staleResponse).mockReturnValueOnce(currentResponse);
 
         component.email.set('example.com');
         TestBed.flushEffects();
         vi.advanceTimersByTime(350);
-        expect(listReservationsMock).toHaveBeenCalledTimes(1);
+        expect(rowsMock).toHaveBeenCalledTimes(1);
 
         component.status.set('PUBLISHED');
         TestBed.flushEffects();
         vi.advanceTimersByTime(350);
-        expect(listReservationsMock).toHaveBeenCalledTimes(2);
+        expect(rowsMock).toHaveBeenCalledTimes(2);
 
-        currentResponse.next([mockReservations[0]]);
-        staleResponse.next([mockReservations[1]]);
+        currentResponse.next(result([mockRows[0]]));
+        staleResponse.next(result([mockRows[1]]));
         expect(component.reportData().map((row) => row.firstName)).toEqual(['Alice']);
     });
 
-    it('should filter reservations by selected exam execution type', () => {
+    it('should ask for rows by selected exam execution type', () => {
         component.examTypeChanged({ id: 'PUBLIC', value: 'PUBLIC', label: 'i18n_public_exam' });
         TestBed.flushEffects();
         vi.advanceTimersByTime(350);
@@ -673,7 +554,7 @@ describe('ReportsV2Component', () => {
         expect(data[0].examType).toBe('i18n_public_exam');
     });
 
-    it('should filter reservations by PRIVATE exam execution type', () => {
+    it('should ask for rows by PRIVATE exam execution type', () => {
         component.examTypeChanged({ id: 'PRIVATE', value: 'PRIVATE', label: 'i18n_private_exam' });
         TestBed.flushEffects();
         vi.advanceTimersByTime(350);
@@ -723,7 +604,7 @@ describe('ReportsV2Component', () => {
         ]);
     });
 
-    it('should filter reservations by selected exam method (implementation)', () => {
+    it('should ask for rows by selected exam method (implementation)', () => {
         component.examMethodChanged({
             id: 'AQUARIUM',
             value: 'AQUARIUM',
@@ -738,7 +619,7 @@ describe('ReportsV2Component', () => {
         expect(data[0].examMethod).toBe('i18n_examination_type_aquarium');
     });
 
-    it('should filter reservations by CLIENT_AUTH exam method', () => {
+    it('should ask for rows by CLIENT_AUTH exam method', () => {
         component.examMethodChanged({
             id: 'CLIENT_AUTH',
             value: 'CLIENT_AUTH',
@@ -812,11 +693,11 @@ describe('ReportsV2Component', () => {
         component.email.set('example.com');
         TestBed.flushEffects();
         vi.advanceTimersByTime(350);
-        const requestCount = listReservationsMock.mock.calls.length;
+        const requestCount = rowsMock.mock.calls.length;
 
         const columns = component.columnOptions();
-        const firstRow = Object.fromEntries(columns.map(({ id }) => [id, `first-${id}`])) as unknown as ReportDataRow;
-        const secondRow = Object.fromEntries(columns.map(({ id }) => [id, `second-${id}`])) as unknown as ReportDataRow;
+        const firstRow = Object.fromEntries(columns.map(({ id }) => [id, `first-${id}`])) as unknown as ReportRow;
+        const secondRow = Object.fromEntries(columns.map(({ id }) => [id, `second-${id}`])) as unknown as ReportRow;
         component.reportData.set([firstRow, secondRow]);
 
         for (const { id } of columns) {
@@ -826,13 +707,13 @@ describe('ReportsV2Component', () => {
         }
 
         expect(component.sortedReportData()).toEqual([firstRow, secondRow]);
-        expect(listReservationsMock).toHaveBeenCalledTimes(requestCount);
+        expect(rowsMock).toHaveBeenCalledTimes(requestCount);
     });
 
     it('should combine column searches and restore rows when a search is cleared', () => {
         const columns = component.columnOptions();
-        const firstRow = Object.fromEntries(columns.map(({ id }) => [id, `first-${id}`])) as unknown as ReportDataRow;
-        const secondRow = Object.fromEntries(columns.map(({ id }) => [id, `second-${id}`])) as unknown as ReportDataRow;
+        const firstRow = Object.fromEntries(columns.map(({ id }) => [id, `first-${id}`])) as unknown as ReportRow;
+        const secondRow = Object.fromEntries(columns.map(({ id }) => [id, `second-${id}`])) as unknown as ReportRow;
         component.reportData.set([firstRow, secondRow]);
 
         component.setColumnSearch('firstName', 'first-');
@@ -848,8 +729,8 @@ describe('ReportsV2Component', () => {
 
     it('should suggest distinct nonempty values on focus and while typing', () => {
         const makeRow = () =>
-            Object.fromEntries(component.columnOptions().map(({ id }) => [id, ''])) as unknown as ReportDataRow;
-        const missingValueRow = { ...makeRow(), firstName: undefined } as unknown as ReportDataRow;
+            Object.fromEntries(component.columnOptions().map(({ id }) => [id, ''])) as unknown as ReportRow;
+        const missingValueRow = { ...makeRow(), firstName: undefined } as unknown as ReportRow;
         const rows = [
             { ...makeRow(), firstName: 'Alice' },
             { ...makeRow(), firstName: 'alice' },
@@ -879,7 +760,7 @@ describe('ReportsV2Component', () => {
         const makeRow = (firstName: string, courseCode: string) =>
             Object.fromEntries(
                 columns.map(({ id }) => [id, id === 'firstName' ? firstName : id === 'courseCode' ? courseCode : '']),
-            ) as unknown as ReportDataRow;
+            ) as unknown as ReportRow;
         component.reportData.set([makeRow('Alice', 'CS101'), makeRow('Bob', 'BIO201')]);
         component.setColumnSearch('firstName', 'no matching student');
         component.setColumnSearch('courseCode', 'bio');
@@ -914,7 +795,7 @@ describe('ReportsV2Component', () => {
                 (_, index) =>
                     Object.fromEntries(
                         columns.map(({ id }) => [id, id === 'firstName' ? `Student ${index + 1}` : '']),
-                    ) as unknown as ReportDataRow,
+                    ) as unknown as ReportRow,
             ),
         );
 
@@ -940,7 +821,7 @@ describe('ReportsV2Component', () => {
                 (_, index) =>
                     Object.fromEntries(
                         columns.map(({ id }) => [id, id === 'firstName' ? `Student ${index}` : '']),
-                    ) as unknown as ReportDataRow,
+                    ) as unknown as ReportRow,
             ),
         );
 
@@ -977,7 +858,7 @@ describe('ReportsV2Component', () => {
                         component
                             .columnOptions()
                             .map(({ id }) => [id, id === 'assessmentStatus' ? assessmentStatus : '']),
-                    ) as unknown as ReportDataRow,
+                    ) as unknown as ReportRow,
             ),
         ]);
 
@@ -1003,7 +884,7 @@ describe('ReportsV2Component', () => {
                         component
                             .columnOptions()
                             .map(({ id }) => [id, id === 'assessmentStatus' ? assessmentStatus : '']),
-                    ) as unknown as ReportDataRow,
+                    ) as unknown as ReportRow,
             ),
         );
 
@@ -1032,8 +913,8 @@ describe('ReportsV2Component', () => {
         const makeRow = (firstName: string) =>
             Object.fromEntries(
                 columns.map(({ id }) => [id, id === 'firstName' ? firstName : '']),
-            ) as unknown as ReportDataRow;
-        const requestCount = listReservationsMock.mock.calls.length;
+            ) as unknown as ReportRow;
+        const requestCount = rowsMock.mock.calls.length;
         component.reportData.set([makeRow('Alice')]);
 
         const query = new Subject<string>();
@@ -1055,14 +936,14 @@ describe('ReportsV2Component', () => {
         query.next('B');
         vi.advanceTimersByTime(75);
         expect(suggestions.at(-1)).toEqual(['Bob']);
-        expect(listReservationsMock).toHaveBeenCalledTimes(requestCount);
+        expect(rowsMock).toHaveBeenCalledTimes(requestCount);
     });
 
     it('should render a body-attached column typeahead and open suggestions on focus', () => {
         const columns = component.columnOptions();
         const row = Object.fromEntries(
             columns.map(({ id }) => [id, id === 'firstName' ? 'Alice' : '']),
-        ) as unknown as ReportDataRow;
+        ) as unknown as ReportRow;
         component.reportData.set([row]);
         fixture.detectChanges();
 
@@ -1091,7 +972,7 @@ describe('ReportsV2Component', () => {
 
     it('should keep column search controls available when no rows match', () => {
         const columns = component.columnOptions();
-        const row = Object.fromEntries(columns.map(({ id }) => [id, `value-${id}`])) as unknown as ReportDataRow;
+        const row = Object.fromEntries(columns.map(({ id }) => [id, `value-${id}`])) as unknown as ReportRow;
         component.searched.set(true);
         component.reportData.set([row]);
         component.setColumnSearch('firstName', 'no match');
@@ -1107,7 +988,7 @@ describe('ReportsV2Component', () => {
 
     it('should clear a column search when that column is hidden', () => {
         const columns = component.columnOptions();
-        const row = Object.fromEntries(columns.map(({ id }) => [id, `value-${id}`])) as unknown as ReportDataRow;
+        const row = Object.fromEntries(columns.map(({ id }) => [id, `value-${id}`])) as unknown as ReportRow;
         component.reportData.set([row]);
         component.setColumnSearch('firstName', 'value-firstName');
 
@@ -1122,52 +1003,6 @@ describe('ReportsV2Component', () => {
         expect(
             (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#column-search-firstName')?.value,
         ).toBe('');
-    });
-
-    it('should sort and export only the filtered report rows', () => {
-        component.email.set('example.com');
-        TestBed.flushEffects();
-        vi.advanceTimersByTime(350);
-
-        component.setColumnSearch('firstName', 'a');
-        component.sort('firstName');
-        component.sort('firstName');
-        expect(component.sortedReportData().map((row) => row.firstName)).toEqual(['Charlie', 'Alice']);
-
-        fixture.detectChanges();
-        const exportButton = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).find(
-            (button) => button.textContent?.includes('i18n_export_excel'),
-        );
-        exportButton?.click();
-
-        const exportedRows = downloadMock.mock.calls[0][2].body.rows as string[][];
-        expect(exportedRows.map((row) => row[0])).toEqual(['Charlie', 'Alice']);
-    });
-
-    it('should export all globally sorted matches from every page with selected columns', () => {
-        listReservationsMock.mockReturnValueOnce(of(createLargeResult(1003)));
-        component.email.set('example.com');
-        TestBed.flushEffects();
-        vi.advanceTimersByTime(350);
-
-        component.sort('firstName');
-        component.visibleColumns.set(['firstName', 'examId']);
-        component.pageSelected({ page: 25 });
-        expect(component.paginatedReportData()).toHaveLength(3);
-
-        fixture.detectChanges();
-        const exportButton = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).find(
-            (button) => button.textContent?.includes('i18n_export_excel'),
-        );
-        exportButton?.click();
-
-        const { headers, rows } = downloadMock.mock.calls[0][2].body as { headers: string[]; rows: string[][] };
-        expect(headers).toEqual(['i18n_firstname', 'i18n_exam_id']);
-        expect(rows).toHaveLength(753);
-        expect(rows.every((row) => row.length === 2)).toBe(true);
-        expect(rows[0][0]).toBe('Student0');
-        expect(rows.at(-1)?.[0]).toBe('Student998');
-        expect(component.currentPage()).toBe(25);
     });
 
     it('should render sortable icon when column is unsorted and caret icons when sorted', () => {
@@ -1201,124 +1036,7 @@ describe('ReportsV2Component', () => {
         expect(firstNameTh?.querySelector('i.bi-arrow-down-up')).toBeFalsy();
     });
 
-    it('should populate score from examScore when evaluation is locked', () => {
-        component.email.set('alice@example.com');
-        TestBed.flushEffects();
-        vi.advanceTimersByTime(350);
-
-        const data = component.reportData();
-        expect(data.length).toBe(1);
-        expect(data[0].score).toBe('28.5');
-    });
-
-    it('should not populate score when evaluation is not locked', () => {
-        component.email.set('bob@example.com');
-        TestBed.flushEffects();
-        vi.advanceTimersByTime(350);
-
-        const data = component.reportData();
-        expect(data.length).toBe(1);
-        expect(data[0].score).toBe('');
-    });
-
-    it('should use the enrolled exam assessment dates in the table and Excel export', () => {
-        const gradedTime = '2026-03-02T03:04:05Z';
-        const lockedTime = '2026-03-03T04:05:06Z';
-        const directGradedTime = '2026-03-04T05:06:07Z';
-        const directLockedTime = '2026-03-05T06:07:08Z';
-        const parentGradedTime = '2026-01-01T10:00:00Z';
-        const parentLockedTime = '2026-01-02T11:00:00Z';
-        const parentExam = {
-            ...mockReservations[0].enrolment.exam,
-            gradedTime: parentGradedTime,
-            examRecord: { timeStamp: parentLockedTime },
-        };
-        const completedAttempt = {
-            ...parentExam,
-            id: 201,
-            gradedTime,
-            examRecord: { timeStamp: lockedTime },
-            parent: parentExam,
-        };
-        const directExam = {
-            ...mockReservations[1].enrolment.exam,
-            gradedTime: directGradedTime,
-            examRecord: { timeStamp: directLockedTime },
-        };
-        const ungradedAttempt = {
-            ...parentExam,
-            id: 203,
-            gradedTime: undefined,
-            examRecord: undefined,
-            parent: parentExam,
-        };
-        listReservationsMock.mockReturnValueOnce(
-            of([
-                {
-                    ...mockReservations[0],
-                    enrolment: { ...mockReservations[0].enrolment, exam: completedAttempt },
-                },
-                {
-                    ...mockReservations[1],
-                    enrolment: { ...mockReservations[1].enrolment, exam: directExam },
-                },
-                {
-                    ...mockReservations[2],
-                    enrolment: { ...mockReservations[2].enrolment, exam: ungradedAttempt },
-                },
-            ]),
-        );
-
-        component.email.set('example.com');
-        TestBed.flushEffects();
-        vi.advanceTimersByTime(350);
-
-        const formatted = (value: string) => DateTime.fromISO(value).toFormat('yyyy-MM-dd HH:mm');
-        const expectedDates = [
-            [formatted(gradedTime), formatted(lockedTime)],
-            [formatted(directGradedTime), formatted(directLockedTime)],
-            ['', ''],
-        ];
-        expect(component.reportData().map((row) => [row.assessmentDate, row.assessmentDateLocked])).toEqual(
-            expectedDates,
-        );
-        expect(component.reportData()[0].examName).toBe(parentExam.name);
-
-        fixture.detectChanges();
-        const dateColumnIndexes = ['assessmentDate', 'assessmentDateLocked'].map((column) =>
-            component.visibleColumns().indexOf(column),
-        );
-        const tableDates = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr')).map(
-            (row) => {
-                const cells = Array.from(row.querySelectorAll('td'));
-                return dateColumnIndexes.map((index) => cells[index].textContent?.trim() ?? '');
-            },
-        );
-        expect(tableDates).toEqual(expectedDates);
-
-        component.visibleColumns.set(['assessmentDate', 'assessmentDateLocked']);
-        fixture.detectChanges();
-        const exportButton = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).find(
-            (button) => button.textContent?.includes('i18n_export_excel'),
-        );
-        exportButton?.click();
-        const exportedRows = downloadMock.mock.calls[0][2].body.rows as string[][];
-        expect(exportedRows).toEqual(expectedDates);
-    });
-
-    it('should not display exams with DELETED state in reports', () => {
-        component.examTypeChanged({ id: 'PUBLIC', value: 'PUBLIC', label: 'i18n_public_exam' });
-        TestBed.flushEffects();
-        vi.advanceTimersByTime(350);
-
-        const data = component.reportData();
-        // Alice (PUBLIC) is returned, but David (PUBLIC but DELETED) should be excluded
-        expect(data.length).toBe(1);
-        expect(data[0].firstName).toBe('Alice');
-        expect(data.some((row) => row.firstName === 'David')).toBe(false);
-    });
-
-    it('should offer every filter and send the server ones with the query', () => {
+    it('should offer every filter and send them with the query', () => {
         const root = fixture.nativeElement as HTMLElement;
         for (const id of [
             'student-search',
@@ -1385,14 +1103,14 @@ describe('ReportsV2Component', () => {
         expect(component['isAnyFilterActive']()).toBe(false);
         expect(teacherInput.value).toBe('');
         expect(component.reportData()).toEqual([]);
-        expect(listReservationsMock).toHaveBeenCalledTimes(1);
+        expect(rowsMock).toHaveBeenCalledTimes(1);
         expect(root.querySelector('.reports-empty-message')?.textContent).toContain('i18n_reports_select_filter');
     });
 
     it('should tell that a report is loading, also when it is refreshed or its filters are cleared', () => {
         const root = fixture.nativeElement as HTMLElement;
         const responses = [new Subject(), new Subject(), new Subject()];
-        responses.forEach((response) => listReservationsMock.mockReturnValueOnce(response));
+        responses.forEach((response) => rowsMock.mockReturnValueOnce(response));
         const message = () => root.querySelector('.reports-empty-message')?.textContent;
 
         component.status.set('GRADED');
@@ -1403,7 +1121,7 @@ describe('ReportsV2Component', () => {
         expect(message()).toContain('i18n_loading');
         expect(root.querySelector('.reports-result-count .spinner-border')).toBeTruthy();
 
-        responses[0].next([]);
+        responses[0].next(result([]));
         fixture.detectChanges();
         expect(component.loading()).toBe(false);
         expect(message()).toContain('Valituilla hakuehdoilla ei löytynyt tietoja.');
@@ -1433,7 +1151,7 @@ describe('ReportsV2Component', () => {
 
     it('should tell a failed load from an empty one and retry it with the refresh button', () => {
         const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-        listReservationsMock.mockReturnValueOnce(throwError(() => new Error('request failed')));
+        rowsMock.mockReturnValueOnce(throwError(() => new Error('request failed')));
         component.email.set('example.com');
         TestBed.flushEffects();
         vi.advanceTimersByTime(350);
@@ -1471,7 +1189,7 @@ describe('ReportsV2Component', () => {
     const rowNamed = (firstName: string) =>
         Object.fromEntries(
             component.columnOptions().map(({ id }) => [id, id === 'firstName' ? firstName : '']),
-        ) as unknown as ReportDataRow;
+        ) as unknown as ReportRow;
 
     it('should keep what was typed in a column search on Enter', () => {
         component.reportData.set(['Smith', 'Smirnov'].map(rowNamed));
@@ -1499,273 +1217,120 @@ describe('ReportsV2Component', () => {
         fixture.detectChanges();
         expect(document.body.querySelectorAll('ngb-typeahead-window')).toHaveLength(0);
     });
-});
 
-const enrolledOn = new Date(2026, 5, 1, 9, 30);
+    it('should tell when the table has only the first rows of the report', () => {
+        rowsMock.mockReturnValueOnce(of(result(manyRows(40), 85_714)));
+        TestBed.inject(TranslateService).setTranslation('fi', { i18n_reports_partial: '{{shown}} / {{total}}' }, true);
+        const notice = () => (fixture.nativeElement as HTMLElement).querySelector('.xm-alert')?.textContent?.trim();
+        fixture.detectChanges();
+        expect(notice()).toBeUndefined();
 
-/** A reservation as the backend lists it for the report */
-const reservation = (overrides: Record<string, unknown> = {}, exam: Record<string, unknown> = {}) => ({
-    startAt: '2026-06-12T07:00:00Z',
-    endAt: '2026-06-12T09:00:00Z',
-    machine: { room: { localTimezone: 'Europe/Helsinki' } },
-    user: {
-        firstName: 'Sauli',
-        lastName: 'Student',
-        email: 'sauli@uni.fi',
-        eppn: 'sauli@uni.fi',
-        userIdentifier: 'S1',
-    },
-    participation: { started: '2026-06-12T07:05:00Z', ended: '2026-06-12T08:35:00Z', duration: '1970-01-01T01:30:00Z' },
-    enrolment: {
-        noShow: false,
-        enrolledOn: enrolledOn.toISOString(),
-        exam: {
-            id: 7,
-            name: 'Algebra',
-            implementation: 'AQUARIUM',
-            examType: { type: 'FINAL' },
-            executionType: { type: 'PUBLIC' },
-            course: { code: 'MAT1', name: 'Mathematics' },
-            examOwners: [{ firstName: 'Olli', lastName: 'Opettaja', email: 'olli@uni.fi' }],
-            grade: { name: '5' },
-            examRecord: { timeStamp: '2026-06-20T07:00:00Z', examScore: { examScore: '18' } },
-            examLanguages: [{ name: 'suomi' }, { name: 'English' }],
-            ...exam,
-        },
-    },
-    ...overrides,
-});
+        component.status.set('GRADED');
+        TestBed.flushEffects();
+        vi.advanceTimersByTime(350);
+        fixture.detectChanges();
+        expect(notice()).toBe('40 / 85714');
 
-describe('ReportsV2Component rows and export', () => {
-    const reservations = { listReservations$: vi.fn(), printExamState: vi.fn(() => 'GRADED') };
-    const files = { download: vi.fn() };
-    let c: ReportsV2Component;
+        // The rows left out may match a column search that none of these do
+        component.setColumnSearch('firstName', 'nobody');
+        component['generateReportXlsx']();
+        expect(downloadMock).toHaveBeenCalledTimes(1);
 
-    beforeEach(() => {
-        vi.useFakeTimers();
-        vi.clearAllMocks();
-        reservations.listReservations$.mockReturnValue(of([]));
-        TestBed.configureTestingModule({
-            imports: [TranslateModule.forRoot()],
-            providers: [
-                { provide: ReservationService, useValue: reservations },
-                { provide: FileService, useValue: files },
-                { provide: CoursePickerService, useValue: { getCourses$: vi.fn(() => of([])) } },
-                { provide: ExamService, useValue: { getExecutionTypeTranslation: () => 'i18n_public' } },
-                {
-                    provide: CommonExamService,
-                    useValue: {
-                        getScaleDisplayName: () => '0-5',
-                        getExamGradeDisplayName: (g: string) => `grade ${g}`,
-                        resolveGradeScale: (e?: Partial<Exam> | null) =>
-                            e?.gradeScale ?? e?.parent?.gradeScale ?? e?.course?.gradeScale,
-                        getExamImplementationTranslation: () => 'i18n_aquarium',
-                    },
-                },
+        component.clearFilters();
+        TestBed.flushEffects();
+        vi.advanceTimersByTime(350);
+        fixture.detectChanges();
+        expect(notice()).toBeUndefined();
+    });
+
+    it('should ask for the spreadsheet with the filters, column searches and visible columns', () => {
+        TestBed.inject(TranslateService).setTranslation(
+            'fi',
+            { i18n_firstname: 'Etunimi', i18n_exam_status_graded: 'Arvioitu', i18n_maturity: 'Kypsyysnäyte' },
+            true,
+        );
+        component.email.set('example.com');
+        TestBed.flushEffects();
+        vi.advanceTimersByTime(350);
+        component.hideAllColumns();
+        component.toggleColumn('examName');
+        component.toggleColumn('firstName');
+        component.setColumnSearch('firstName', ' A ');
+
+        component['generateReportXlsx']();
+
+        const [report, filename] = downloadMock.mock.calls[0];
+        expect(report).toMatchObject({
+            filter: { email: 'example.com' },
+            // In the order of the table
+            columns: [
+                { id: 'firstName', label: 'Etunimi' },
+                { id: 'examName', label: 'i18n_exam_name' },
             ],
+            columnSearch: { firstName: 'a' },
+            texts: {
+                i18n_exam_status_graded: 'Arvioitu',
+                i18n_maturity: 'Kypsyysnäyte',
+                i18n_approved: 'i18n_approved',
+            },
         });
-        c = TestBed.runInInjectionContext(() => new ReportsV2Component());
+        expect(filename).toMatch(/^report_.*\.xlsx$/);
     });
 
-    afterEach(() => vi.useRealTimers());
-
-    /** Lets the filters settle and the report load */
-    const settle = () => {
-        TestBed.tick();
-        vi.advanceTimersByTime(300);
-    };
-
-    describe('loading', () => {
-        it('should not ask for anything until a filter is set', () => {
-            settle();
-            expect(reservations.listReservations$).not.toHaveBeenCalled();
-            expect(c.reportData()).toEqual([]);
-        });
-
-        it('should ask for the chosen student, teacher, exam, state and whole days', () => {
-            c.student.set({ id: 3 } as User);
-            c.teacher.set({ id: 2 } as User);
-            c.exam.set({ id: 7 } as Exam);
-            c.status.set('GRADED');
-            c.startDate.set(new Date(2026, 5, 1, 0, 0));
-            c.endDate.set(new Date(2026, 5, 30, 0, 0));
-            settle();
-
-            const params = reservations.listReservations$.mock.calls.at(-1)![0];
-            expect(params).toMatchObject({ studentId: '3', ownerId: '2', examId: '7', state: 'GRADED' });
-            expect(new Date(params.start)).toEqual(new Date(2026, 5, 1, 0, 0));
-            // The end date counts as a whole day
-            expect(new Date(params.end)).toEqual(new Date(2026, 5, 30, 23, 59, 59, 999));
-        });
-
-        it('should turn each reservation into a row, with times on the room clock', () => {
-            reservations.listReservations$.mockReturnValue(of([reservation()]));
-            c.status.set('GRADED');
-            settle();
-
-            expect(c.reportData()).toHaveLength(1);
-            expect(c.reportData()[0]).toMatchObject({
-                firstName: 'Sauli',
-                studentNumber: 'S1',
-                courseCode: 'MAT1',
-                examName: 'Algebra',
-                teachers: 'Olli Opettaja (olli@uni.fi)',
-                // 07:00 UTC is 10:00 in Helsinki in June
-                registrationTime: '2026-06-01 09:30',
-                reservationStart: '2026-06-12 10:00',
-                reservationEnd: '2026-06-12 12:00',
-                participationStart: '2026-06-12 10:05',
-                participationDuration: '01:30:00',
-                assessmentStatus: 'GRADED',
-                grade: 'grade 5',
-                score: '18',
-                language: 'suomi, English',
-            });
-        });
-
-        it("should name the parent's owners for a student's attempt, and a visitor by reference", () => {
-            const attempt = reservation(
-                { user: undefined, externalUserRef: 'visitor@other.fi' },
-                {
-                    examOwners: [],
-                    parent: { examOwners: [{ firstName: 'Arvo', lastName: 'P', email: 'arvo@uni.fi' }] },
-                },
-            );
-            reservations.listReservations$.mockReturnValue(of([attempt]));
-            c.status.set('GRADED');
-            settle();
-            expect(c.reportData()[0].teachers).toBe('Arvo P (arvo@uni.fi)');
-            expect(c.reportData()[0].firstName).toBe('visitor@other.fi');
-        });
-
-        it('should name an owner without an email', () => {
-            const owner = { firstName: 'Olli', lastName: 'Opettaja' };
-            reservations.listReservations$.mockReturnValue(of([reservation({}, { examOwners: [owner] })]));
-            c.status.set('GRADED');
-            settle();
-            expect(c.reportData()[0].teachers).toBe('Olli Opettaja');
-        });
-
-        it("should read a student's attempt from the student's own copy", () => {
-            // The backend sends only this much of the parent
-            const parent = { id: 1, gradeScale: { description: 'ZERO_TO_FIVE' }, examOwners: [] };
-            reservations.listReservations$.mockReturnValue(
-                of([reservation({}, { parent, assessmentInfo: 'Locked info' })]),
-            );
-            c.status.set('GRADED');
-            c.examType.set('PUBLIC');
-            c.examMethod.set('AQUARIUM');
-            settle();
-            expect(c.reportData()).toHaveLength(1);
-            expect(c.reportData()[0]).toMatchObject({
-                examId: '7',
-                examName: 'Algebra',
-                courseCode: 'MAT1',
-                grade: 'grade 5',
-                score: '18',
-                language: 'suomi, English',
-                additionalInfo: 'Locked info',
-                examType: 'i18n_public',
-                examMethod: 'i18n_aquarium',
-            });
-        });
-
-        it('should narrow the rows by exam method, type and student details', () => {
-            reservations.listReservations$.mockReturnValue(
-                of([
-                    reservation(),
-                    reservation({ user: { eppn: 'other@uni.fi', email: 'other@uni.fi', userIdentifier: 'S2' } }),
-                    reservation({}, { implementation: 'CLIENT_AUTH', examType: { type: 'PARTIAL' } }),
-                ]),
-            );
-            const rows = () => c.reportData().length;
-
-            c.examMethod.set('AQUARIUM');
-            settle();
-            expect(rows()).toBe(2);
-            c.examType.set('PUBLIC');
-            settle();
-            expect(rows()).toBe(2);
-            c.eppn.set('SAULI');
-            settle();
-            expect(rows()).toBe(1);
-            c.eppn.set('');
-            c.studentNumber.set('s2');
-            settle();
-            expect(rows()).toBe(1);
-            c.studentNumber.set('');
-            c.email.set('nobody');
-            settle();
-            expect(rows()).toBe(0);
-        });
-
-        it('should show an empty report when loading fails', () => {
-            vi.spyOn(console, 'error').mockImplementation(() => undefined);
-            reservations.listReservations$.mockReturnValue(throwError(() => new Error('down')));
-            c.status.set('GRADED');
-            settle();
-            expect(c.reportData()).toEqual([]);
-        });
+    it('should not ask for a spreadsheet of an empty report', () => {
+        component['generateReportXlsx']();
+        expect(downloadMock).not.toHaveBeenCalled();
     });
 
-    describe('sorting', () => {
-        beforeEach(() => {
-            reservations.listReservations$.mockReturnValue(
-                of(['Bert', 'Anna', 'Cecilia'].map((n) => reservation({ user: { firstName: n } }))),
-            );
-            c.status.set('GRADED');
-            settle();
-        });
+    it('should ask for everything chosen, with whole days', () => {
+        component.student.set({ id: 3 } as User);
+        component.teacher.set({ id: 2 } as User);
+        component.exam.set({ id: 7 } as Exam);
+        component.course.set({ id: 5 } as Course);
+        component.status.set('GRADED');
+        component.examType.set('PUBLIC');
+        component.examMethod.set('AQUARIUM');
+        component.eppn.set('sauli');
+        component.studentNumber.set('S1');
+        component.startDate.set(new Date(2026, 5, 1));
+        component.endDate.set(new Date(2026, 5, 30));
+        TestBed.flushEffects();
+        vi.advanceTimersByTime(350);
 
-        const names = () => c.sortedReportData().map((r) => r.firstName);
-
-        it('should keep the loaded order until a column is chosen', () => {
-            expect(names()).toEqual(['Bert', 'Anna', 'Cecilia']);
+        const filter = rowsMock.mock.calls.at(-1)![0];
+        expect(filter).toMatchObject({
+            studentId: 3,
+            ownerId: 2,
+            examId: 7,
+            courseId: 5,
+            state: 'GRADED',
+            examType: 'PUBLIC',
+            examMethod: 'AQUARIUM',
+            eppn: 'sauli',
+            studentNumber: 'S1',
         });
-
-        it('should sort by a column, and the other way on a second click', () => {
-            c.sort('firstName');
-            expect(names()).toEqual(['Anna', 'Bert', 'Cecilia']);
-            c.sort('firstName');
-            expect(names()).toEqual(['Cecilia', 'Bert', 'Anna']);
-            c.sort('lastName');
-            expect(c.sortDirection()).toBe('asc');
-        });
+        expect(new Date(filter.start)).toEqual(new Date(2026, 5, 1));
+        // The end date counts as a whole day
+        expect(new Date(filter.end)).toEqual(new Date(2026, 5, 30, 23, 59, 59, 999));
     });
 
-    describe('exporting', () => {
-        const exported = () => files.download.mock.calls.at(-1);
+    it('should show the translation keys of rows as text', () => {
+        TestBed.inject(TranslateService).setTranslation(
+            'fi',
+            { i18n_public_exam: 'Yleinen tentti', i18n_approved: 'Hyväksytty' },
+            true,
+        );
+        rowsMock.mockReturnValueOnce(
+            of(result([reportRow({ examType: 'i18n_public_exam', grade: 'i18n_approved', gradeScale: '0-5' })])),
+        );
+        component.status.set('GRADED');
+        TestBed.flushEffects();
+        vi.advanceTimersByTime(350);
 
-        it('should send only the visible columns, in their order', () => {
-            reservations.listReservations$.mockReturnValue(of([reservation()]));
-            c.status.set('GRADED');
-            settle();
-            c.hideAllColumns();
-            c.toggleColumn('examName');
-            c.toggleColumn('firstName');
-
-            c['generateReportXlsx']();
-
-            const [url, , options] = exported()!;
-            expect(url).toBe('/app/reports/generic/xlsx');
-            expect(options).toMatchObject({
-                method: 'POST',
-                body: { headers: ['i18n_firstname', 'i18n_exam_name'], rows: [['Sauli', 'Algebra']] },
-            });
-        });
-
-        it('should toggle a column off and all of them back', () => {
-            const all = c.visibleColumns().length;
-            c.toggleColumn('studentEmail');
-            c.toggleColumn('firstName');
-            expect(c.visibleColumns()).not.toContain('firstName');
-            c.showAllColumns();
-            expect(c.visibleColumns()).toHaveLength(all);
-        });
-
-        it('should export nothing for an empty report', () => {
-            c['generateReportXlsx']();
-            expect(files.download).not.toHaveBeenCalled();
+        expect(component.reportData()[0]).toMatchObject({
+            examType: 'Yleinen tentti',
+            grade: 'Hyväksytty',
+            gradeScale: '0-5',
         });
     });
 });

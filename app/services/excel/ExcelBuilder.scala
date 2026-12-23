@@ -58,8 +58,12 @@ trait ExcelBuilder:
       os: OutputStream
   ): Unit
 
-  /** Streams a generic report with headers and rows. Caller must close the stream. */
-  def streamGenericReport(headers: List[String], rows: List[List[String]])(os: OutputStream): Unit
+  /** Streams a generic report with headers and rows, which are read one at a time. Caller must
+    * close the stream.
+    */
+  def streamGenericReport(headers: List[String], rows: Iterator[List[String]])(
+      os: OutputStream
+  ): Unit
 
 object ExcelBuilder:
   enum CellType:
