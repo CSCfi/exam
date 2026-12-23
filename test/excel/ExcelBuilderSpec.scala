@@ -284,6 +284,7 @@ class ExcelBuilderSpec extends BaseIntegrationSpec:
         val sheet  = wb.getSheetAt(0)
         val header = texts(sheet.getRow(0))
         header must contain allOf ("questionId_100", "questionId_101", "removed", "Kokonaispisteet")
+        byHeader(sheet, 0)("questionId_100").getHyperlink.getAddress must endWith("/questions/100")
 
         val graded = byHeader(sheet, 1)
         graded("questionId_100").getNumericCellValue must be(3.5)
@@ -459,3 +460,38 @@ class ExcelBuilderSpec extends BaseIntegrationSpec:
         ).getSheetAt(0)
 
         rows(sheet) must be(List(List("a", "b"), List("1", "2"), List("3", "4")))
+
+      "go on to a new sheet when one is full" in:
+        val rows3 = List("1", "2", "3").map(List(_))
+        val wb = workbook(builder.streamGenericReport(List("a"), rows3.iterator, rowsPerSheet = 2))
+
+        wb.sheetIterator.asScala.map(s => s.getSheetName -> rows(s).flatten).toList must be(
+          List("Report" -> List("a", "1", "2"), "Report 2" -> List("a", "3"))
+        )
+
+      "send rows while it is still reading them" in:
+        val os       = new ByteArrayOutputStream()
+        var sentOnce = false
+        val rows = Iterator.range(0, 5000).map { i =>
+          if i == 4999 then sentOnce = os.size > 0
+          List(java.util.UUID.randomUUID.toString)
+        }
+        builder.streamGenericReport(List("a"), rows)(os)
+        sentOnce must be(true)
+
+      "not finish the file if reading the rows fails" in:
+        val os   = new ByteArrayOutputStream()
+        val rows = Iterator.range(0, 2000).map(i => List((1000 / (1500 - i)).toString))
+        an[ArithmeticException] must be thrownBy builder.streamGenericReport(List("a"), rows)(os)
+        an[Exception] must be thrownBy
+          new XSSFWorkbook(new ByteArrayInputStream(os.toByteArray))
+
+      "write any text" in:
+        val odd  = List("<b>&\"'", "äö €", "😀", " x ", "a\nb", "=1+1")
+        val long = "x" * 40000
+        val sheet =
+          workbook(builder.streamGenericReport(List("a"), Iterator(odd :+ long, List("\u0000y"))))
+            .getSheetAt(0)
+        texts(sheet.getRow(1)) must be(odd :+ long.take(32767))
+        // Not allowed in the file format
+        texts(sheet.getRow(2)) must be(List("y"))
