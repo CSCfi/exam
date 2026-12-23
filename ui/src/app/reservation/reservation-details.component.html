@@ -4,7 +4,28 @@ SPDX-FileCopyrightText: The members of the EXAM Consortium
 SPDX-License-Identifier: EUPL-1.2
 -->
 
-<table class="xm-table xm-table-striped xm-table-sm xm-data-table reservation-table">
+<div class="xm-split reservation-paging">
+    <div class="xm-cluster">
+        <label for="reservations-page-size" class="xm-label mb-0">{{ 'i18n_reports_page_size' | translate }}</label>
+        <select
+            id="reservations-page-size"
+            class="xm-select xm-select-sm w-auto"
+            [value]="pageSize()"
+            (change)="setPageSize($event)"
+        >
+            @for (size of pageSizes; track size) {
+                <option [value]="size">{{ size }}</option>
+            }
+        </select>
+    </div>
+    <span class="xm-badge xm-badge-neutral xm-text-md" aria-live="polite">
+        {{
+            'i18n_reports_result_count'
+                | translate: { count: fixedReservations().length, visible: pagedReservations().length }
+        }}
+    </span>
+</div>
+<table class="xm-table xm-table-striped xm-table-sm xm-data-table">
     <thead>
         <tr>
             <th class="reservation-search">
@@ -83,7 +104,7 @@ SPDX-License-Identifier: EUPL-1.2
         </tr>
     </thead>
     <tbody>
-        @for (r of fixedReservations() | orderBy: predicate() : reverse(); track r.id) {
+        @for (r of pagedReservations(); track r.id) {
             <tr>
                 <td class="reservation-search">
                     <span>{{ r.userAggregate }}</span>
@@ -249,3 +270,11 @@ SPDX-License-Identifier: EUPL-1.2
         }
     </tbody>
 </table>
+@if (fixedReservations().length > pageSize()) {
+    <xm-paginator
+        [items]="fixedReservations()"
+        [pageSize]="pageSize()"
+        [currentPage]="currentPage()"
+        (pageSelected)="selectedPage.set($event.page)"
+    ></xm-paginator>
+}
