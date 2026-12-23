@@ -368,14 +368,15 @@ class ReservationService @Inject() (
   ): List[ExamEnrolment] =
     val baseQuery = DB
       .find(classOf[ExamEnrolment])
-      .fetch(path[ExamEnrolment]("user"), "id, firstName, lastName, email, userIdentifier")
+      .fetch(path[ExamEnrolment]("user"), "id, firstName, lastName, email, userIdentifier, eppn")
       // duration is what the UI adds to the event start to show when the examination ends.
       // Ebean keeps only the last fetch per path, so all exam props must be listed here.
       .fetch(
         path[ExamEnrolment]("exam"),
-        "id, name, state, trialCount, implementation, duration, gradeScale, anonymous"
+        "id, name, state, trialCount, implementation, duration, gradeScale, grade, gradedTime, assessmentInfo, anonymous"
       )
       .fetch(path[ExamEnrolment]("exam.examLanguages"), "name")
+      .fetch(path[ExamEnrolment]("exam.grade"), "name")
       .fetch(path[ExamEnrolment]("exam.gradeScale"), "description, displayName")
       .fetch(path[ExamEnrolment]("exam.parent"), "gradeScale")
       .fetch(path[ExamEnrolment]("exam.parent.gradeScale"), "description, displayName")
@@ -383,16 +384,18 @@ class ReservationService @Inject() (
       .fetch(path[ExamEnrolment]("exam.course.gradeScale"), "description, displayName")
       .fetch(
         path[ExamEnrolment]("exam.examOwners"),
-        "id, firstName, lastName",
+        "id, firstName, lastName, email",
         FetchConfig.ofQuery()
       )
       .fetch(
         path[ExamEnrolment]("exam.parent.examOwners"),
-        "id, firstName, lastName",
+        "id, firstName, lastName, email",
         FetchConfig.ofQuery()
       )
       .fetch(path[ExamEnrolment]("exam.examInspections.user"), "id, firstName, lastName")
       .fetch(path[ExamEnrolment]("exam.executionType"), "type")
+      .fetch(path[ExamEnrolment]("exam.examRecord"), "timeStamp")
+      .fetch(path[ExamEnrolment]("exam.examRecord.examScore"), "examScore")
       .fetch(path[ExamEnrolment]("examinationEventConfiguration.examinationEvent"))
       .fetch(path[ExamEnrolment]("reservation"))
       .fetch(path[ExamEnrolment]("reservation.participation"), "started, ended, duration")
@@ -547,10 +550,11 @@ class ReservationService @Inject() (
       .fetch(path[Reservation]("participation"), "started, ended, duration")
       .fetch(
         path[Reservation]("enrolment.exam"),
-        "id, name, state, trialCount, implementation, gradeScale, grade, gradedTime, totalScore, maxScore, examLanguages, anonymous"
+        "id, name, state, trialCount, implementation, gradeScale, grade, gradedTime, totalScore, maxScore, examLanguages, assessmentInfo, anonymous"
       )
       .fetch(path[Reservation]("enrolment.exam.examLanguages"), "name")
       .fetch(path[Reservation]("enrolment.exam.examRecord"), "timeStamp")
+      .fetch(path[Reservation]("enrolment.exam.examRecord.examScore"), "examScore")
       .fetch(path[Reservation]("enrolment.exam.grade"), "name")
       .fetch(path[Reservation]("enrolment.exam.gradeScale"), "description, displayName")
       .fetch(path[Reservation]("enrolment.exam.parent"), "gradeScale")
@@ -559,12 +563,12 @@ class ReservationService @Inject() (
       .fetch(path[Reservation]("enrolment.exam.course.gradeScale"), "description, displayName")
       .fetch(
         path[Reservation]("enrolment.exam.examOwners"),
-        "id, firstName, lastName",
+        "id, firstName, lastName, email",
         FetchConfig.ofQuery()
       )
       .fetch(
         path[Reservation]("enrolment.exam.parent.examOwners"),
-        "id, firstName, lastName",
+        "id, firstName, lastName, email",
         FetchConfig.ofQuery()
       )
       .fetch(path[Reservation]("enrolment.exam.examInspections.user"), "id, firstName, lastName")
