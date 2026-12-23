@@ -4,10 +4,10 @@ SPDX-FileCopyrightText: The members of the EXAM Consortium
 SPDX-License-Identifier: EUPL-1.2
 -->
 
-# Exam-day GUI tests
+# GUI tests
 
-Playwright tests of the student's side of an exam, run against the docker compose stack before
-releases:
+Playwright tests, mostly of the student's side of an exam, run against the docker compose stack
+before releases:
 
 - [tests/student-exam-day.spec.ts](tests/student-exam-day.spec.ts): logging in on exam day,
   the exam, submitting, and running out of time.
@@ -20,6 +20,9 @@ releases:
 - [tests/lti-cross-site.spec.ts](tests/lti-cross-site.spec.ts): an LTI question whose tool is on
   another site than EXAM, as a university's Moodle is, in a teacher's preview and a student's home
   exam. Runs in Chromium, Firefox and WebKit, see [LTI](#lti) below.
+- [tests/date-time-picker.spec.ts](tests/date-time-picker.spec.ts): an admin adds an exception to
+  a room's opening hours, choosing one date from the calendar and typing the other, and both are saved with their times.
+  Every date field in EXAM uses the same picker, and unit tests have passed while it was broken.
 
 The exam-day tests cover what unit and integration tests cannot: the redirects driven by the session
 reservation headers (see "Session response headers" in CLAUDE.md). A student with an ongoing
