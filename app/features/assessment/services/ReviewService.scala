@@ -20,6 +20,7 @@ import models.user.{PermissionType, Role, User}
 import play.api.Logging
 import play.api.i18n.{Lang, MessagesApi}
 import play.api.libs.json.*
+import security.ExamAccess
 import services.mail.EmailComposer
 
 import java.time.Instant
@@ -92,10 +93,7 @@ class ReviewService @Inject() (
       .find match
       case Some(participation) =>
         val exam = participation.exam
-        if !exam.isChildInspectedOrCreatedOrOwnedBy(
-            user
-          ) && !isAdmin && !exam.isViewableForLanguageInspector(user)
-        then Left(ReviewError.AccessForbidden)
+        if !ExamAccess.mayReview(exam, user) then Left(ReviewError.AccessForbidden)
         else
           exam.examSections.asScala
             .flatMap(es => es.sectionQuestions.asScala)
