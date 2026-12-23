@@ -77,6 +77,19 @@ const COLUMN_RESIZE_HANDLE_WIDTH = 8;
 const MIN_COLUMN_WIDTH = 80;
 const DEFAULT_COLUMN_WIDTH = 150;
 
+// Colours of the exam states in the table; the others stay grey
+const STATE_CLASSES: Record<string, string> = {
+    PUBLISHED: 'state-info',
+    STUDENT_STARTED: 'state-info',
+    REVIEW: 'state-warning',
+    REVIEW_STARTED: 'state-warning',
+    GRADED: 'state-success',
+    GRADED_LOGGED: 'state-success',
+    REJECTED: 'state-danger',
+    ABORTED: 'state-danger',
+    NO_SHOW: 'state-danger',
+};
+
 @Component({
     selector: 'xm-reports-v2',
     standalone: true,
@@ -100,6 +113,11 @@ export class ReportsV2Component {
     readonly examInput = viewChild.required<ElementRef>('examInput');
     readonly teacherInput = viewChild.required<ElementRef>('teacherInput');
     readonly courseInput = viewChild.required<ElementRef>('courseInput');
+    readonly startPicker = viewChild.required<DatePickerComponent>('startPicker');
+    readonly endPicker = viewChild.required<DatePickerComponent>('endPicker');
+    readonly stageSelect = viewChild.required<DropdownSelectComponent<string, string>>('stageSelect');
+    readonly examTypeSelect = viewChild.required<DropdownSelectComponent<string, string>>('examTypeSelect');
+    readonly examMethodSelect = viewChild.required<DropdownSelectComponent<string, string>>('examMethodSelect');
 
     readonly student = signal<User | undefined>(undefined);
     readonly exam = signal<Exam | CollaborativeExam | undefined>(undefined);
@@ -117,6 +135,14 @@ export class ReportsV2Component {
     readonly columnWidths = signal<Record<string, number>>({});
     readonly resizingColumn = signal(false);
     readonly loadFailed = signal(false);
+    readonly loading = signal(false);
+    // At least one filter was set when the report was last brought up to date
+    readonly searched = signal(false);
+    readonly emptyMessage = computed(() => {
+        if (this.loading()) return 'i18n_loading';
+        if (this.loadFailed()) return 'i18n_reports_load_failed';
+        return this.searched() ? 'i18n_reports_no_data' : 'i18n_reports_select_filter';
+    });
     readonly columnSearchTerms = signal<Record<string, string>>({});
     readonly sortColumn = signal<keyof ReportRow | undefined>(undefined);
     readonly sortDirection = signal<'asc' | 'desc'>('asc');
@@ -306,6 +332,7 @@ export class ReportsV2Component {
                               catchError((err) => {
                                   console.error('Error fetching report data:', err);
                                   this.loadFailed.set(true);
+                                  this.loading.set(false);
                                   return EMPTY;
                               }),
                           )
@@ -316,6 +343,7 @@ export class ReportsV2Component {
             .subscribe(({ snapshot, reservations }) => {
                 if (this.activeQueryKey !== snapshot.queryKey) return;
 
+                this.loading.set(false);
                 this.cachedReservations = reservations;
                 const latestSnapshot = this.latestFilterSnapshot;
                 if (latestSnapshot?.hasAnyFilter && latestSnapshot.queryKey === snapshot.queryKey) {
@@ -350,13 +378,13 @@ export class ReportsV2Component {
         if (!snapshot.hasAnyFilter) return;
 
         this.latestFilterSnapshot = snapshot;
+        this.searched.set(true);
         if (this.activeQueryKey !== snapshot.queryKey) {
             this.activeQueryKey = snapshot.queryKey;
             this.cachedReservations = undefined;
             this.setReportData([]);
         }
-        this.loadFailed.set(false);
-        this.reservationRequests.next(snapshot);
+        this.requestReservations(snapshot);
     }
 
     studentSelected(event: NgbTypeaheadSelectItemEvent<User & { name: string }>) {
@@ -393,6 +421,21 @@ export class ReportsV2Component {
     clearCourse() {
         this.course.set(undefined);
         this.courseInput().nativeElement.value = '';
+    }
+
+    clearFilters() {
+        this.startPicker().dateCleared();
+        this.endPicker().dateCleared();
+        this.clearStudent();
+        this.studentNumber.set('');
+        this.eppn.set('');
+        this.email.set('');
+        this.clearExam();
+        this.clearCourse();
+        this.clearTeacher();
+        this.stageSelect().clearSelection();
+        this.examTypeSelect().clearSelection();
+        this.examMethodSelect().clearSelection();
     }
 
     startDateChanged(event: { date: Date | null }) {
@@ -544,6 +587,10 @@ export class ReportsV2Component {
         this.examMethod.set(event?.value ?? '');
     }
 
+    protected stateClass(state: string) {
+        return STATE_CLASSES[state] ?? '';
+    }
+
     protected nameFormatter(item: { name: string }) {
         return item.name;
     }
@@ -671,8 +718,10 @@ export class ReportsV2Component {
 
     private applyFilterSnapshot(snapshot: ReportFilterSnapshot) {
         this.latestFilterSnapshot = snapshot;
+        this.searched.set(snapshot.hasAnyFilter);
         if (!snapshot.hasAnyFilter) {
             this.loadFailed.set(false);
+            this.loading.set(false);
             this.activeQueryKey = undefined;
             this.cachedReservations = undefined;
             this.setReportData([]);
@@ -684,14 +733,19 @@ export class ReportsV2Component {
             this.activeQueryKey = snapshot.queryKey;
             this.cachedReservations = undefined;
             this.setReportData([]);
-            this.loadFailed.set(false);
-            this.reservationRequests.next(snapshot);
+            this.requestReservations(snapshot);
             return;
         }
 
         if (this.cachedReservations) {
             this.setReportData(this.toReportRows(this.cachedReservations, snapshot));
         }
+    }
+
+    private requestReservations(snapshot: ReportFilterSnapshot) {
+        this.loadFailed.set(false);
+        this.loading.set(true);
+        this.reservationRequests.next(snapshot);
     }
 
     private setReportData(rows: ReportRow[]) {
