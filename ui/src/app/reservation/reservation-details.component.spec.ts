@@ -5,10 +5,13 @@
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { TranslateService } from '@ngx-translate/core';
+import { provideRouter } from '@angular/router';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { of } from 'rxjs';
 import { ToastService } from 'src/app/shared/toast/toast.service';
 import { vi } from 'vitest';
 import { ReservationDetailsComponent } from './reservation-details.component';
+import type { AnyReservation } from './reservation.model';
 import { ReservationService } from './reservation.service';
 
 describe('ReservationDetailsComponent', () => {
@@ -94,5 +97,110 @@ describe('ReservationDetailsComponent', () => {
             expect(component.canRemoveReservation(r)).toBe(true);
             expect(component.canChangeMachine(r)).toBe(false);
         });
+    });
+});
+
+describe('ReservationDetailsComponent paging', () => {
+    const cancelReservation = vi.fn(() => of({}));
+    const rows = (count: number) =>
+        Array.from({ length: count }, (_, i) => ({
+            id: i + 1,
+            startAt: '2026-05-01T09:00:00Z',
+            endAt: '2026-05-01T10:00:00Z',
+            startOrd: count - i,
+            userAggregate: `Student ${String(i).padStart(3, '0')}`,
+            enrolment: {
+                exam: { name: 'Exam', state: 'PUBLISHED', implementation: 'AQUARIUM', examOwners: [], course: null },
+            },
+        })) as unknown as AnyReservation[];
+
+    const setup = (count: number) => {
+        TestBed.configureTestingModule({
+            imports: [ReservationDetailsComponent, TranslateModule.forRoot()],
+            providers: [
+                provideHttpClient(withXhr()),
+                provideHttpClientTesting(),
+                provideRouter([]),
+                {
+                    provide: ReservationService,
+                    useValue: { printExamState: () => 'PUBLISHED', cancelReservation$: cancelReservation },
+                },
+                { provide: ToastService, useValue: { info: vi.fn(), error: vi.fn() } },
+            ],
+        });
+        const fixture = TestBed.createComponent(ReservationDetailsComponent);
+        fixture.componentRef.setInput('reservations', rows(count));
+        fixture.detectChanges();
+        const element = fixture.nativeElement as HTMLElement;
+        const names = () =>
+            Array.from(element.querySelectorAll('tbody tr td:first-child span:first-child'), (td) =>
+                td.textContent?.trim(),
+            );
+        const press = (label: string) => {
+            element.querySelector<HTMLButtonElement>(`xm-paginator button[aria-label="${label}"]`)?.click();
+            fixture.detectChanges();
+        };
+        return { fixture, component: fixture.componentInstance, element, names, press };
+    };
+
+    afterEach(() => TestBed.resetTestingModule());
+
+    it('should sort all reservations and show them a page at a time', () => {
+        const { fixture, component, names, press } = setup(61);
+        // Earliest first
+        expect(names()).toHaveLength(30);
+        expect(names()[0]).toBe('Student 060');
+
+        press('i18n_next_page');
+        press('i18n_next_page');
+        expect(names()).toEqual(['Student 000']);
+
+        component.setPredicate('userAggregate');
+        fixture.detectChanges();
+        expect(component.currentPage()).toBe(0);
+        expect(names()[0]).toBe('Student 000');
+    });
+
+    it('should have no pages when everything fits on one', () => {
+        const { element, names } = setup(30);
+        expect(names()).toHaveLength(30);
+        expect(element.querySelector('xm-paginator')).toBeNull();
+    });
+
+    it('should let more reservations be shown at a time', () => {
+        const { fixture, element, names, press } = setup(61);
+        press('i18n_next_page');
+        const select = element.querySelector('#reservations-page-size') as HTMLSelectElement;
+        select.value = '100';
+        select.dispatchEvent(new Event('change'));
+        fixture.detectChanges();
+        expect(names()).toHaveLength(61);
+        expect(element.querySelector('xm-paginator')).toBeNull();
+    });
+
+    it('should stay on the page after a removal unless the page goes away', () => {
+        const { fixture, component, names, press } = setup(62);
+        press('i18n_next_page');
+        press('i18n_next_page');
+        expect(names()).toHaveLength(2);
+
+        component.removeReservation(component.pagedReservations()[0]);
+        fixture.detectChanges();
+        expect(component.currentPage()).toBe(2);
+        expect(names()).toHaveLength(1);
+
+        component.removeReservation(component.pagedReservations()[0]);
+        fixture.detectChanges();
+        expect(component.currentPage()).toBe(1);
+        expect(names()).toHaveLength(30);
+    });
+
+    it('should start another search from the first page', () => {
+        const { fixture, component, press } = setup(61);
+        press('i18n_next_page');
+        expect(component.currentPage()).toBe(1);
+        fixture.componentRef.setInput('reservations', rows(90));
+        fixture.detectChanges();
+        expect(component.currentPage()).toBe(0);
     });
 });

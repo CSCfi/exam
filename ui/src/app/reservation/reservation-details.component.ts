@@ -4,13 +4,14 @@
 
 import { LowerCasePipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, inject, input, linkedSignal, signal } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { NgbDropdownModule } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { ExamEnrolment } from 'src/app/enrolment/enrolment.model';
 import { RoomTimePipe } from 'src/app/reservation/room-time.pipe';
 import { CourseCodeComponent } from 'src/app/shared/miscellaneous/course-code.component';
+import { PaginatorComponent } from 'src/app/shared/paginator/paginator.component';
 import { OrderByPipe } from 'src/app/shared/sorting/order-by.pipe';
 import { TableSortComponent } from 'src/app/shared/sorting/table-sort.component';
 import { ToastService } from 'src/app/shared/toast/toast.service';
@@ -31,15 +32,15 @@ type ReservationDetail = Reservation & { org: { name: string; code: string }; us
         LowerCasePipe,
         RoomTimePipe,
         TranslateModule,
-        OrderByPipe,
         NgbDropdownModule,
+        PaginatorComponent,
     ],
     styles: `
         .wrap {
             white-space: wrap !important;
         }
-        .reservation-table {
-            margin-top: var(--xm-space-4);
+        .reservation-paging {
+            margin-block: var(--xm-space-4);
         }
     `,
 })
@@ -53,6 +54,23 @@ export class ReservationDetailsComponent {
     readonly reverse = signal(false);
     readonly fixedReservations = linkedSignal<ReservationDetail[]>(() => this.reservations() as ReservationDetail[]);
 
+    readonly pageSizes = [30, 50, 100, 250];
+    readonly pageSize = signal(this.pageSizes[0]);
+    readonly sortedReservations = computed(() =>
+        this.orderBy.transform(this.fixedReservations(), this.predicate(), this.reverse()),
+    );
+    // Another search starts from the first page, removing a reservation or changing its machine does not
+    readonly selectedPage = linkedSignal({ source: this.reservations, computation: () => 0 });
+    // The last page may go away along with its last reservation
+    readonly currentPage = computed(() =>
+        Math.min(this.selectedPage(), Math.max(0, Math.ceil(this.fixedReservations().length / this.pageSize()) - 1)),
+    );
+    readonly pagedReservations = computed(() => {
+        const start = this.currentPage() * this.pageSize();
+        return this.sortedReservations().slice(start, start + this.pageSize());
+    });
+
+    private readonly orderBy = new OrderByPipe();
     private readonly http = inject(HttpClient);
     private readonly translate = inject(TranslateService);
     private readonly toast = inject(ToastService);
@@ -136,7 +154,13 @@ export class ReservationDetailsComponent {
         return this.canRemoveReservation(r) || this.canPermitRetrial(r) || this.canChangeMachine(r);
     }
 
+    setPageSize(event: Event) {
+        this.pageSize.set(Number((event.target as HTMLSelectElement).value));
+        this.selectedPage.set(0);
+    }
+
     setPredicate(predicate: string) {
+        this.selectedPage.set(0);
         if (this.predicate() === predicate) {
             this.reverse.update((v) => !v);
         } else {
