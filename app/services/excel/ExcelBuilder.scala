@@ -9,20 +9,13 @@ import models.assessment.ExamRecord
 import models.enrolment.{ExamEnrolment, ExamParticipation}
 import models.exam.Exam
 import models.user.User
-import org.apache.poi.ss.usermodel.Workbook
+import org.dhatim.fastexcel.Worksheet
 import play.i18n.MessagesApi
 
 import java.io.OutputStream
 
 @ImplementedBy(classOf[ExcelBuilderImpl])
 trait ExcelBuilder:
-
-  /** Streams an Excel workbook to the given output stream using a row-windowed (SXSSF) workbook.
-    * Caller must close the stream.
-    */
-  def streamTo(os: OutputStream, rowWindowSize: Int = 100)(build: Workbook => Unit): Unit
-
-  // --- Assessment reports ---
 
   /** Streams the student score report. Caller must close the stream. */
   def streamStudentReport(exam: Exam, student: User, messages: MessagesApi)(os: OutputStream): Unit
@@ -58,13 +51,15 @@ trait ExcelBuilder:
       os: OutputStream
   ): Unit
 
-  /** Streams a generic report with headers and rows, which are read one at a time. Caller must
-    * close the stream.
+  /** Streams a generic report with headers and rows, which are read and sent a few at a time. A
+    * sheet holds about a million rows, the rest go to further sheets. Caller must close the stream.
     */
-  def streamGenericReport(headers: List[String], rows: Iterator[List[String]])(
-      os: OutputStream
-  ): Unit
+  def streamGenericReport(
+      headers: List[String],
+      rows: Iterator[List[String]],
+      rowsPerSheet: Int = ExcelBuilder.MaxRowsPerSheet
+  )(os: OutputStream): Unit
 
 object ExcelBuilder:
-  enum CellType:
-    case DECIMAL, STRING
+  /** Excel's limit, less the header */
+  val MaxRowsPerSheet: Int = Worksheet.MAX_ROWS - 1

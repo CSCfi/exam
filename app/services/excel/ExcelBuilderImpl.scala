@@ -4,7 +4,6 @@
 
 package services.excel
 
-import models.assessment
 import models.assessment.{ExamRecord, ExamScore}
 import models.enrolment.{ExamEnrolment, ExamParticipation}
 import models.exam.Exam
@@ -13,11 +12,7 @@ import models.questions.QuestionEvaluationType
 import models.questions.QuestionType
 import models.sections.{ExamSection, ExamSectionQuestion}
 import models.user.User
-import org.apache.poi.common.usermodel.HyperlinkType
-import org.apache.poi.ss.SpreadsheetVersion.EXCEL2007 as excel
-import org.apache.poi.ss.usermodel.*
-import org.apache.poi.ss.util.WorkbookUtil
-import org.apache.poi.xssf.streaming.{SXSSFSheet, SXSSFWorkbook}
+import org.dhatim.fastexcel.{HyperLink, Workbook, Worksheet}
 import play.api.Logging
 import play.i18n.{Lang, MessagesApi}
 import services.config.ConfigReader
@@ -28,18 +23,16 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.concurrent.Semaphore
 import javax.inject.Inject
+import scala.annotation.tailrec
 import scala.jdk.CollectionConverters.*
 import scala.util.Try
 
-import ExcelBuilder.CellType
+import ExcelBuilderImpl.*
 
 class ExcelBuilderImpl @Inject() (configReader: ConfigReader) extends ExcelBuilder with Logging:
 
   // Limit the number of concurrent workbook builds to prevent memory exhaustion
   private val buildSemaphore = new Semaphore(3)
-
-  // How many rows of a long report decide the column widths
-  private val RowsToMeasure = 100
 
   private val ScoreReportDefaultHeaders = Array(
     "studentInternalId",
@@ -56,23 +49,13 @@ class ExcelBuilderImpl @Inject() (configReader: ConfigReader) extends ExcelBuild
     streamTo(os)(wb => buildExamRecordsSheet(wb, examRecords))
 
   private def buildExamRecordsSheet(wb: Workbook, examRecords: List[ExamRecord]): Unit =
-    val sheet = wb.createSheet("Exam records").asInstanceOf[SXSSFSheet]
-    sheet.trackAllColumnsForAutoSizing()
-    val headers   = ExamScore.getHeaders
-    val headerRow = sheet.createRow(0)
-    headers.indices.foreach(i => headerRow.createCell(i).setCellValue(headers(i)))
-    examRecords.zipWithIndex.foreach { case (record, index) =>
-      val data    = record.examScore.asCells(record.student, record.teacher, record.exam)
-      val dataRow = sheet.createRow(index + 1)
-      data.zipWithIndex.foreach { case ((value, scoreType), cellIndex) =>
-        val cell = dataRow.createCell(cellIndex)
-        val cellType = scoreType match
-          case assessment.ExamScore.CellType.DECIMAL => CellType.DECIMAL
-          case assessment.ExamScore.CellType.STRING  => CellType.STRING
-        setValue(cell, value, cellType)
+    val rows = examRecords.map(record =>
+      record.examScore.asCells(record.student, record.teacher, record.exam).map {
+        case (value, ExamScore.CellType.DECIMAL) => value.toDouble
+        case (value, ExamScore.CellType.STRING)  => value
       }
-    }
-    headers.indices.foreach(i => sheet.autoSizeColumn(i, true))
+    )
+    addSheet(wb, "Exam records", ExamScore.getHeaders.toList, rows.iterator)
 
   override def streamStudentReport(
       exam: Exam,
@@ -92,19 +75,12 @@ class ExcelBuilderImpl @Inject() (configReader: ConfigReader) extends ExcelBuild
       .map(Lang.forCode)
       .getOrElse(Lang.forCode("en"))
 
-    val sheet = wb.createSheet(messages.get(lang, "reports.scores")).asInstanceOf[SXSSFSheet]
-    sheet.trackAllColumnsForAutoSizing()
-    val defaultHeaders = getStudentReportHeaderMap(student)
-    val headerRow      = sheet.createRow(0)
-    val valueRow       = sheet.createRow(sheet.getLastRowNum + 1)
+    // Header -> value, in this order in the sheet
+    val studentCells: List[(String, Cell)] =
+      getStudentReportHeaders(student).map((header, value) => messages.get(lang, header) -> value)
 
-    defaultHeaders.foreach { case (header, value) =>
-      appendCell(headerRow, messages.get(lang, header))
-      appendCell(valueRow, value)
-    }
-
-    exam.examSections.asScala.toList.sorted.foreach { es =>
-      es.sectionQuestions.asScala.toList.sorted.zipWithIndex.foreach {
+    val scoreCells = exam.examSections.asScala.toList.sorted.flatMap { es =>
+      val questionCells = es.sectionQuestions.asScala.toList.sorted.zipWithIndex.map {
         case (esq, questionIndex) =>
           val questionNumber = questionIndex + 1
           val questionType = esq.question.`type` match
@@ -119,38 +95,24 @@ class ExcelBuilderImpl @Inject() (configReader: ConfigReader) extends ExcelBuild
               messages.get(lang, "reports.question.type.claim")
             case QuestionType.LtiQuestion => messages.get(lang, "reports.question.type.lti")
 
-          appendCell(
-            headerRow,
-            s"${messages.get(lang, "reports.question")} $questionNumber: $questionType"
+          s"${messages.get(lang, "reports.question")} $questionNumber: $questionType" -> getScore(
+            esq
           )
-
-          val (scoreValue, scoreType) = getScoreTuple(esq)
-          val valueCell               = valueRow.createCell(valueRow.getLastCellNum)
-          setValue(valueCell, scoreValue, scoreType)
       }
-
-      appendCell(headerRow, messages.get(lang, "reports.scores.sectionScore", es.name))
-      appendCell(valueRow, es.getTotalScore)
+      val sectionHeader = messages.get(lang, "reports.scores.sectionScore", es.name)
+      questionCells :+ (sectionHeader -> (es.getTotalScore: Cell))
     }
 
-    appendCell(headerRow, messages.get(lang, "reports.scores.totalScore"))
-    appendCell(valueRow, exam.getTotalScore)
-
-    autosizeColumns(headerRow, sheet)
+    val totalCell: (String, Cell) =
+      messages.get(lang, "reports.scores.totalScore") -> exam.getTotalScore
+    val (headers, values) = (studentCells ++ scoreCells :+ totalCell).unzip
+    addSheet(wb, messages.get(lang, "reports.scores"), headers, Iterator(values))
 
   override def streamScores(parentExam: Exam, childExams: List[Exam])(os: OutputStream): Unit =
     streamTo(os)(wb => buildScoreSheetContent(wb, parentExam, childExams))
 
   private def buildScoreSheetContent(wb: Workbook, parentExam: Exam, childExams: List[Exam]): Unit =
-    val sheet = wb.createSheet("Question scores").asInstanceOf[SXSSFSheet]
-    sheet.trackAllColumnsForAutoSizing()
     val hostname = configReader.getHostName
-
-    val linkStyle = wb.createCellStyle()
-    val linkFont  = wb.createFont()
-    linkFont.setColor(IndexedColors.BLUE.getIndex)
-    linkFont.setUnderline(Font.U_SINGLE)
-    linkStyle.setFont(linkFont)
 
     val deletedQuestionIds = getDeletedQuestionIds(parentExam, childExams)
 
@@ -167,10 +129,13 @@ class ExcelBuilderImpl @Inject() (configReader: ConfigReader) extends ExcelBuild
       }
     }
 
-    val headerRow = sheet.createRow(0)
-    ScoreReportDefaultHeaders.indices.foreach(i =>
-      headerRow.createCell(i).setCellValue(ScoreReportDefaultHeaders(i))
-    )
+    val headers = ScoreReportDefaultHeaders.to(collection.mutable.ListBuffer)
+    val links   = collection.mutable.Map[Int, String]()
+
+    /** Adds a column and tells its index */
+    def addColumn(header: String): Int =
+      headers += header
+      headers.size - 1
 
     val questionColumnIndexesBySectionName = collection.mutable.Map[String, Map[Long, Int]]()
     val sectionTotalIndexesBySectionName   = collection.mutable.Map[String, Int]()
@@ -179,74 +144,92 @@ class ExcelBuilderImpl @Inject() (configReader: ConfigReader) extends ExcelBuild
       val columnIndexesByQuestionIds = collection.mutable.Map[Long, Int]()
       questionIds.foreach { questionId =>
         if deletedQuestionIds.contains(questionId) then
-          val columnIndex = appendCell(headerRow, "removed")
-          columnIndexesByQuestionIds(questionId) = columnIndex
+          columnIndexesByQuestionIds(questionId) = addColumn("removed")
         else
-          val link        = wb.getCreationHelper.createHyperlink(HyperlinkType.URL)
-          val columnIndex = headerRow.getLastCellNum
-          link.setAddress(s"$hostname/questions/$questionId")
-          val cell = headerRow.createCell(columnIndex)
-          cell.setCellStyle(linkStyle)
-          cell.setHyperlink(link)
-          cell.setCellValue(s"questionId_$questionId")
+          val columnIndex = addColumn(s"questionId_$questionId")
+          links(columnIndex) = s"$hostname/questions/$questionId"
           columnIndexesByQuestionIds(questionId) = columnIndex
       }
       questionColumnIndexesBySectionName(sectionName) = columnIndexesByQuestionIds.toMap
-      val sectionTotalIdx = appendCell(headerRow, s"Aihealueen $sectionName pisteet")
+      val sectionTotalIdx = addColumn(s"Aihealueen $sectionName pisteet")
       sectionTotalIndexesBySectionName(sectionName) = sectionTotalIdx
     }
 
-    val totalScoreIndex = appendCell(headerRow, "Kokonaispisteet")
+    val totalScoreIndex = addColumn("Kokonaispisteet")
 
-    childExams.foreach { exam =>
-      Option(exam.examParticipation).flatMap(p => Option(p.user)).foreach { student =>
+    val rows = childExams.flatMap { exam =>
+      Option(exam.examParticipation).flatMap(p => Option(p.user)).map { student =>
         val examScore = Option(exam.examRecord).map(_.examScore)
         val isGraded = exam.state match
           case ExamState.GRADED | ExamState.GRADED_LOGGED | ExamState.ARCHIVED => true
           case _                                                               => false
+        def ifGraded(score: => Cell): Cell = if isGraded then score else "-"
+
+        val scoresByColumn = exam.examSections.asScala.toList.flatMap { es =>
+          val sectionName = es.name
+          val questionScores = es.sectionQuestions.asScala.toList.map(esq =>
+            questionColumnIndexesBySectionName(sectionName)(getQuestionId(esq)) ->
+              ifGraded(getScore(esq))
+          )
+          questionScores :+
+            (sectionTotalIndexesBySectionName(sectionName) -> ifGraded(es.getTotalScore))
+        }.toMap + (totalScoreIndex -> ifGraded(exam.getTotalScore))
 
         val defaultCells = getScoreReportDefaultCells(student, exam, examScore)
-        val currentRow   = sheet.createRow(sheet.getLastRowNum + 1)
-        appendCellsToRow(currentRow, defaultCells)
-
-        exam.examSections.asScala.foreach { es =>
-          val sectionName = es.name
-          es.sectionQuestions.asScala.foreach { esq =>
-            val questionId          = getQuestionId(esq)
-            val questionColumnIndex = questionColumnIndexesBySectionName(sectionName)(questionId)
-            if isGraded then
-              val (scoreValue, scoreType) = getScoreTuple(esq)
-              val currentCell             = currentRow.createCell(questionColumnIndex)
-              setValue(currentCell, scoreValue, scoreType)
-            else currentRow.createCell(questionColumnIndex).setCellValue("-")
-          }
-          val sectionIndex = sectionTotalIndexesBySectionName(sectionName)
-          if isGraded then currentRow.createCell(sectionIndex).setCellValue(es.getTotalScore)
-          else currentRow.createCell(sectionIndex).setCellValue("-")
-        }
-
-        if isGraded then currentRow.createCell(totalScoreIndex).setCellValue(exam.getTotalScore)
-        else currentRow.createCell(totalScoreIndex).setCellValue("-")
+        // Empty for questions the student didn't have
+        defaultCells ++ (defaultCells.size to totalScoreIndex).map(scoresByColumn.getOrElse(
+          _,
+          null
+        ))
       }
     }
+    addSheet(wb, "Question scores", headers.toList, rows.iterator, links.toMap)
 
-    autosizeColumns(headerRow, sheet)
-
-  override def streamTo(os: OutputStream, rowWindowSize: Int = 100)(build: Workbook => Unit): Unit =
+  private def streamTo(os: OutputStream)(build: Workbook => Unit): Unit =
     // Use semaphore to limit the number of concurrent workbook builds
     buildSemaphore.acquire()
-    val wb = new SXSSFWorkbook(rowWindowSize)
     try
+      val wb = new Workbook(os, "EXAM", null)
       build(wb)
-      wb.write(os)
-    finally
-      wb.close()
-      buildSemaphore.release()
+      // Not in finally: finishing a workbook that failed would make an incomplete file look whole
+      wb.finish()
+    finally buildSemaphore.release()
+
+  /** Adds a sheet and writes it out as it goes, so only a few of the rows are in memory at a time
+    */
+  private def addSheet(
+      wb: Workbook,
+      name: String,
+      headers: List[String],
+      rows: Iterator[List[Cell]],
+      headerLinks: Map[Int, String] = Map.empty
+  ): Unit =
+    val sheet = wb.newWorksheet(name)
+    headers.zipWithIndex.foreach { (header, column) =>
+      headerLinks.get(column) match
+        case Some(url) =>
+          sheet.hyperlink(0, column, new HyperLink(url, header))
+          sheet.style(0, column).fontColor(LinkColor).underlined().set()
+        case None => addCell(sheet, 0, column, header)
+    }
+    rows.zip(Iterator.from(1)).foreach { (cells, row) =>
+      cells.zipWithIndex.foreach((cell, column) => addCell(sheet, row, column, cell))
+      // The first rows written decide the column widths
+      if row % RowsToWrite == 0 then sheet.flush()
+    }
+    sheet.finish()
+
+  private def addCell(sheet: Worksheet, row: Int, column: Int, cell: Cell): Unit =
+    cell match
+      case number: Double => sheet.value(row, column, number)
+      // Shared strings, the alternative, would all be kept in memory until the end
+      case text: String => sheet.inlineString(row, column, text.take(MaxTextLength))
+      case null         => ()
 
   // Private helper methods
 
-  private def getStudentReportHeaderMap(student: User): Map[String, String] =
-    Map(
+  private def getStudentReportHeaders(student: User): List[(String, String)] =
+    List(
       "reports.studentFirstName" -> student.firstName,
       "reports.studentLastName"  -> student.lastName,
       "reports.studentEmail"     -> student.email,
@@ -257,46 +240,22 @@ class ExcelBuilderImpl @Inject() (configReader: ConfigReader) extends ExcelBuild
       student: User,
       exam: Exam,
       examScore: Option[ExamScore]
-  ): List[(String, CellType)] =
+  ): List[Cell] =
     List(
-      (student.id.toString, CellType.STRING),
-      (student.eppn, CellType.STRING),
-      (student.firstName, CellType.STRING),
-      (student.lastName, CellType.STRING),
-      (student.email, CellType.STRING),
-      (student.identifier, CellType.STRING),
-      (exam.state.name(), CellType.STRING),
-      (examScore.map(_.id.toString).getOrElse(""), CellType.STRING)
+      student.id.toString,
+      student.eppn,
+      student.firstName,
+      student.lastName,
+      student.email,
+      student.identifier,
+      exam.state.name(),
+      examScore.map(_.id.toString).getOrElse("")
     )
 
-  private def setValue(cell: Cell, value: String, cellType: CellType): Unit =
-    cellType match
-      case CellType.DECIMAL => cell.setCellValue(value.toDouble)
-      case CellType.STRING  => cell.setCellValue(value)
-
-  private def appendCell(row: Row, value: String): Int =
-    val cellIndex = if row.getLastCellNum < 0 then 0 else row.getLastCellNum.toInt
-    val cell      = row.createCell(cellIndex)
-    cell.setCellValue(value)
-    cellIndex
-
-  private def appendCell(row: Row, value: Double): Unit =
-    val cellIndex = if row.getLastCellNum < 0 then 0 else row.getLastCellNum.toInt
-    val cell      = row.createCell(cellIndex)
-    cell.setCellValue(value)
-
-  private def getScoreTuple(esq: ExamSectionQuestion): (String, CellType) =
+  private def getScore(esq: ExamSectionQuestion): Cell =
     if esq.evaluationType == QuestionEvaluationType.Selection then
-      if esq.isApproved && !esq.isRejected then ("APPROVED", CellType.STRING)
-      else ("REJECTED", CellType.STRING)
-    else (esq.getAssessedScore.toString, CellType.DECIMAL)
-
-  private def appendCellsToRow(row: Row, cells: List[(String, CellType)]): Unit =
-    val startIndex = if row.getLastCellNum > 0 then row.getLastCellNum.toInt else 0
-    cells.zipWithIndex.foreach { case ((value, cellType), offset) =>
-      val cell = row.createCell(startIndex + offset)
-      setValue(cell, value, cellType)
-    }
+      if esq.isApproved && !esq.isRejected then "APPROVED" else "REJECTED"
+    else esq.getAssessedScore
 
   private def extractQuestionIdsFromSection(es: ExamSection): Set[Long] =
     es.sectionQuestions.asScala.map(getQuestionId).toSet
@@ -325,9 +284,6 @@ class ExcelBuilderImpl @Inject() (configReader: ConfigReader) extends ExcelBuild
       .flatMap(q => Option(q.parent).map(p => !parentIds.contains(p.id.longValue())))
       .getOrElse(true)
 
-  private def autosizeColumns(header: Row, sheet: SXSSFSheet): Unit =
-    (0 until header.getLastCellNum).foreach(i => sheet.autoSizeColumn(i, true))
-
   // --- Statistics / admin report implementations ---
 
   override def streamExam(exam: Exam)(os: OutputStream): Unit =
@@ -353,23 +309,21 @@ class ExcelBuilderImpl @Inject() (configReader: ConfigReader) extends ExcelBuild
   ): Unit =
     streamTo(os)(wb => buildStudentActivitySheets(wb, student, participations))
 
-  override def streamGenericReport(headers: List[String], rows: Iterator[List[String]])(
-      os: OutputStream
-  ): Unit =
+  override def streamGenericReport(
+      headers: List[String],
+      rows: Iterator[List[String]],
+      rowsPerSheet: Int
+  )(os: OutputStream): Unit =
     streamTo(os) { wb =>
-      val sheet = wb.createSheet("Report").asInstanceOf[SXSSFSheet]
-      def fitColumns(): Unit =
-        headers.indices.foreach(i => sheet.autoSizeColumn(i, true))
-        sheet.untrackAllColumnsForAutoSizing()
+      @tailrec
+      def addSheets(number: Int): Unit =
+        val name = if number == 1 then "Report" else s"Report $number"
+        val onSheet =
+          Iterator.range(0, rowsPerSheet).takeWhile(_ => rows.hasNext).map(_ => rows.next())
+        addSheet(wb, name, headers, onSheet)
+        if rows.hasNext then addSheets(number + 1)
 
-      sheet.trackAllColumnsForAutoSizing()
-      addSheetHeader(sheet, headers.toArray)
-      rows.zipWithIndex.foreach { (row, i) =>
-        addSheetRow(sheet, row.map(_.take(excel.getMaxTextLength)).toArray, i + 1)
-        // Measuring every row would take longer than writing them
-        if i + 1 == RowsToMeasure then fitColumns()
-      }
-      if sheet.getLastRowNum < RowsToMeasure then fitColumns()
+      addSheets(1)
     }
 
   private def buildExamSheet(wb: Workbook, exam: Exam): Unit =
@@ -394,34 +348,25 @@ class ExcelBuilderImpl @Inject() (configReader: ConfigReader) extends ExcelBuild
       "Instructions" -> forceNotNull(exam.instruction),
       "Shared"       -> exam.shared.toString
     )
-    // Sheet names are limited to 31 characters, without / \ ? * [ ] or :
-    val sheet     = wb.createSheet(WorkbookUtil.createSafeSheetName(exam.name))
-    val headerRow = sheet.createRow(0)
-    values.zipWithIndex.foreach { case ((key, _), i) => headerRow.createCell(i).setCellValue(key) }
-    val dataRow = sheet.createRow(1)
-    values.zipWithIndex.foreach { case ((_, value), i) =>
-      dataRow.createCell(i).setCellValue(value)
-    }
+    val (headers, cells) = values.unzip
+    // Sheet names can't be empty or start or end with an apostrophe. The library sees to the rest.
+    val name = Option(exam.name).map(_.replace("'", " ").trim).filter(_.nonEmpty).getOrElse("exam")
+    addSheet(wb, name, headers, Iterator(cells))
 
   private def buildTeacherExamsSheet(wb: Workbook, exams: List[Exam]): Unit =
-    val sheet = wb.createSheet("teacher's exams").asInstanceOf[SXSSFSheet]
-    sheet.trackAllColumnsForAutoSizing()
-    addSheetHeader(
-      sheet,
-      Array(
-        "exam",
-        "created",
-        "state",
-        "course code",
-        "active during",
-        "credits",
-        "exam type",
-        "in review",
-        "graded",
-        "logged"
-      )
+    val headers = List(
+      "exam",
+      "created",
+      "state",
+      "course code",
+      "active during",
+      "credits",
+      "exam type",
+      "in review",
+      "graded",
+      "logged"
     )
-    exams.zipWithIndex.foreach { case (parent, idx) =>
+    val rows = exams.iterator.map { parent =>
       val (inReview, graded, logged) =
         parent.children.asScala.foldLeft((0, 0, 0)) { case ((ir, g, l), child) =>
           child.state match
@@ -430,100 +375,79 @@ class ExcelBuilderImpl @Inject() (configReader: ConfigReader) extends ExcelBuild
             case ExamState.GRADED_LOGGED                     => (ir, g, l + 1)
             case _                                           => (ir, g, l)
         }
-      addSheetRow(
-        sheet,
-        Array(
-          parent.name,
-          DateTimeFormatter.ISO_LOCAL_DATE.format((parent.created).atZone(ZoneOffset.UTC)),
-          parent.state.toString,
-          parent.course.code,
-          s"${DateTimeFormatter.ISO_LOCAL_DATE.format((parent.periodStart).atZone(ZoneOffset.UTC))} - " +
-            DateTimeFormatter.ISO_LOCAL_DATE.format((parent.periodEnd).atZone(ZoneOffset.UTC)),
-          Option(parent.course.credits).map(_.toString).getOrElse(""),
-          parent.examType.`type`,
-          inReview.toString,
-          graded.toString,
-          logged.toString
-        ),
-        idx + 1
+      List(
+        parent.name,
+        DateTimeFormatter.ISO_LOCAL_DATE.format((parent.created).atZone(ZoneOffset.UTC)),
+        parent.state.toString,
+        parent.course.code,
+        s"${DateTimeFormatter.ISO_LOCAL_DATE.format((parent.periodStart).atZone(ZoneOffset.UTC))} - " +
+          DateTimeFormatter.ISO_LOCAL_DATE.format((parent.periodEnd).atZone(ZoneOffset.UTC)),
+        Option(parent.course.credits).map(_.toString).getOrElse(""),
+        parent.examType.`type`,
+        inReview.toString,
+        graded.toString,
+        logged.toString
       )
     }
-    (0 to 9).foreach(i => sheet.autoSizeColumn(i, true))
+    addSheet(wb, "teacher's exams", headers, rows)
 
   private def buildEnrolmentsSheet(wb: Workbook, proto: Exam): Unit =
-    val sheet = wb.createSheet("enrolments").asInstanceOf[SXSSFSheet]
-    sheet.trackAllColumnsForAutoSizing()
-    addSheetHeader(
-      sheet,
-      Array("student name", "student ID", "student EPPN", "reservation time", "enrolment time")
-    )
-    proto.examEnrolments.asScala.zipWithIndex.foreach { case (e, idx) =>
-      addSheetRow(
-        sheet,
-        Array(
-          s"${e.user.firstName} ${e.user.lastName}",
-          forceNotNull(e.user.identifier),
-          e.user.eppn,
-          Option(e.reservation)
-            .map(r =>
-              DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(
-                r.startAt.atZone(ZoneOffset.UTC).truncatedTo(ChronoUnit.SECONDS)
-              )
+    val headers =
+      List("student name", "student ID", "student EPPN", "reservation time", "enrolment time")
+    val rows = proto.examEnrolments.asScala.iterator.map { e =>
+      List(
+        s"${e.user.firstName} ${e.user.lastName}",
+        forceNotNull(e.user.identifier),
+        e.user.eppn,
+        Option(e.reservation)
+          .map(r =>
+            DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(
+              r.startAt.atZone(ZoneOffset.UTC).truncatedTo(ChronoUnit.SECONDS)
             )
-            .getOrElse(""),
-          DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(
-            e.enrolledOn.atZone(ZoneOffset.UTC).truncatedTo(ChronoUnit.SECONDS)
           )
-        ),
-        idx + 1
+          .getOrElse(""),
+        DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(
+          e.enrolledOn.atZone(ZoneOffset.UTC).truncatedTo(ChronoUnit.SECONDS)
+        )
       )
     }
-    (0 to 4).foreach(i => sheet.autoSizeColumn(i, true))
+    addSheet(wb, "enrolments", headers, rows)
 
   private def buildReviewsSheet(wb: Workbook, exams: List[Exam]): Unit =
-    val sheet = wb.createSheet("graded exams").asInstanceOf[SXSSFSheet]
-    sheet.trackAllColumnsForAutoSizing()
-    addSheetHeader(
-      sheet,
-      Array(
-        "student",
-        "exam",
-        "course",
-        "taken on",
-        "graded on",
-        "graded by",
-        "credits",
-        "grade",
-        "exam type",
-        "answer language"
-      )
+    val headers = List(
+      "student",
+      "exam",
+      "course",
+      "taken on",
+      "graded on",
+      "graded by",
+      "credits",
+      "grade",
+      "exam type",
+      "answer language"
     )
-    exams.zipWithIndex.foreach { case (e, idx) =>
-      addSheetRow(
-        sheet,
-        Array(
-          s"${e.creator.firstName} ${e.creator.lastName}",
-          e.name,
-          e.course.code,
-          DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(
-            (e.created).atZone(ZoneOffset.UTC).truncatedTo(ChronoUnit.SECONDS)
-          ),
-          DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(
-            e.gradedTime.atZone(ZoneOffset.UTC).truncatedTo(ChronoUnit.SECONDS)
-          ),
-          safeParse(() => s"${e.gradedByUser.firstName} ${e.gradedByUser.lastName}"),
-          Option(e.course.credits).map(_.toString).getOrElse(""),
-          safeParse(() => e.grade.name),
-          safeParse(() => e.creditType.`type`),
-          e.answerLanguage
+    val rows = exams.iterator.map { e =>
+      List(
+        s"${e.creator.firstName} ${e.creator.lastName}",
+        e.name,
+        e.course.code,
+        DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(
+          (e.created).atZone(ZoneOffset.UTC).truncatedTo(ChronoUnit.SECONDS)
         ),
-        idx + 1
+        DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(
+          e.gradedTime.atZone(ZoneOffset.UTC).truncatedTo(ChronoUnit.SECONDS)
+        ),
+        safeParse(() => s"${e.gradedByUser.firstName} ${e.gradedByUser.lastName}"),
+        Option(e.course.credits).map(_.toString).getOrElse(""),
+        safeParse(() => e.grade.name),
+        safeParse(() => e.creditType.`type`),
+        e.answerLanguage
       )
     }
-    (0 to 9).foreach(i => sheet.autoSizeColumn(i, true))
+    addSheet(wb, "graded exams", headers, rows)
 
   private def buildReservationsSheet(wb: Workbook, enrolments: List[ExamEnrolment]): Unit =
-    val headers = Array(
+    val headers = List(
       "enrolment id",
       "enrolled on",
       "user id",
@@ -541,50 +465,47 @@ class ExcelBuilderImpl @Inject() (configReader: ConfigReader) extends ExcelBuild
       "room name",
       "room code"
     )
-    val sheet = wb.createSheet("reservations").asInstanceOf[SXSSFSheet]
-    sheet.trackAllColumnsForAutoSizing()
-    addSheetHeader(sheet, headers)
-    enrolments.zipWithIndex.foreach { case (e, idx) =>
-      addSheetRow(
-        sheet,
-        Array(
-          e.id.toString,
-          DateTimeFormatter.ISO_LOCAL_DATE.format(e.enrolledOn.atZone(ZoneOffset.UTC)),
-          e.user.id.toString,
-          e.user.firstName,
-          e.user.lastName,
-          e.exam.id.toString,
-          e.exam.name,
-          e.reservation.id.toString,
-          DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(
-            e.reservation.startAt.atZone(ZoneOffset.UTC)
-          ),
-          DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(e.reservation.endAt.atZone(ZoneOffset.UTC)),
-          e.reservation.machine.id.toString,
-          e.reservation.machine.name,
-          e.reservation.machine.ipAddress,
-          e.reservation.machine.room.id.toString,
-          e.reservation.machine.room.name,
-          e.reservation.machine.room.roomCode
+    val rows = enrolments.iterator.map { e =>
+      List(
+        e.id.toString,
+        DateTimeFormatter.ISO_LOCAL_DATE.format(e.enrolledOn.atZone(ZoneOffset.UTC)),
+        e.user.id.toString,
+        e.user.firstName,
+        e.user.lastName,
+        e.exam.id.toString,
+        e.exam.name,
+        e.reservation.id.toString,
+        DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(
+          e.reservation.startAt.atZone(ZoneOffset.UTC)
         ),
-        idx + 1
+        DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(e.reservation.endAt.atZone(ZoneOffset.UTC)),
+        e.reservation.machine.id.toString,
+        e.reservation.machine.name,
+        e.reservation.machine.ipAddress,
+        e.reservation.machine.room.id.toString,
+        e.reservation.machine.room.name,
+        e.reservation.machine.room.roomCode
       )
     }
-    headers.indices.foreach(i => sheet.autoSizeColumn(i, true))
+    addSheet(wb, "reservations", headers, rows)
 
   private def buildStudentActivitySheets(
       wb: Workbook,
       student: User,
       participations: List[ExamParticipation]
   ): Unit =
-    val studentSheet = wb.createSheet("student")
-    addSheetHeader(studentSheet, Array("id", "first name", "last name", "email", "language"))
-    val dataRow = studentSheet.createRow(1)
-    dataRow.createCell(0).setCellValue(student.id.toDouble)
-    dataRow.createCell(1).setCellValue(student.firstName)
-    dataRow.createCell(2).setCellValue(student.lastName)
-    dataRow.createCell(3).setCellValue(student.email)
-    dataRow.createCell(4).setCellValue(Option(student.language).map(_.code).getOrElse(""))
+    addSheet(
+      wb,
+      "student",
+      List("id", "first name", "last name", "email", "language"),
+      Iterator(List(
+        student.id.toDouble,
+        student.firstName,
+        student.lastName,
+        student.email,
+        Option(student.language).map(_.code).getOrElse("")
+      ))
+    )
     buildParticipationsSheet(wb, participations, includeStudentInfo = false)
 
   private def buildParticipationsSheet(
@@ -592,8 +513,6 @@ class ExcelBuilderImpl @Inject() (configReader: ConfigReader) extends ExcelBuild
       participations: List[ExamParticipation],
       includeStudentInfo: Boolean
   ): Unit =
-    val sheet = wb.createSheet("participations").asInstanceOf[SXSSFSheet]
-    sheet.trackAllColumnsForAutoSizing()
     val headers =
       (if includeStudentInfo then
          List("student id", "student first name", "student last name", "student email")
@@ -625,8 +544,7 @@ class ExcelBuilderImpl @Inject() (configReader: ConfigReader) extends ExcelBuild
           "graded on",
           "credit type"
         )
-    addSheetHeader(sheet, headers.toArray)
-    participations.zipWithIndex.foreach { case (p, idx) =>
+    val rows = participations.iterator.map { p =>
       val studentInfo =
         if includeStudentInfo then
           List(p.user.id.toString, p.user.firstName, p.user.lastName, p.user.email)
@@ -636,7 +554,7 @@ class ExcelBuilderImpl @Inject() (configReader: ConfigReader) extends ExcelBuild
       val machine     = reservation.flatMap(r => Option(r.machine))
       val external    = reservation.flatMap(r => Option(r.externalReservation))
       val notLocal    = if external.isDefined then "external" else ""
-      val data = studentInfo ++ List(
+      studentInfo ++ List(
         Option(p.exam.gradedByUser).map(_.id.toString).getOrElse(""),
         Option(p.exam.gradedByUser).map(_.firstName).getOrElse(""),
         Option(p.exam.gradedByUser).map(_.lastName).getOrElse(""),
@@ -671,19 +589,8 @@ class ExcelBuilderImpl @Inject() (configReader: ConfigReader) extends ExcelBuild
           ).getOrElse(""),
         Option(p.exam.creditType).map(_.`type`).getOrElse("")
       )
-      addSheetRow(sheet, data.toArray, idx + 1)
     }
-    headers.indices.foreach(i => sheet.autoSizeColumn(i, true))
-
-  private def addSheetHeader(sheet: Sheet, headers: Array[String]): Unit =
-    val headerRow = sheet.createRow(0)
-    headers.zipWithIndex.foreach { case (header, i) =>
-      headerRow.createCell(i).setCellValue(header)
-    }
-
-  private def addSheetRow(sheet: Sheet, data: Array[String], rowIndex: Int): Unit =
-    val dataRow = sheet.createRow(rowIndex)
-    data.zipWithIndex.foreach { case (value, i) => dataRow.createCell(i).setCellValue(value) }
+    addSheet(wb, "participations", headers, rows)
 
   private def safeParse(supplier: () => String): String =
     Try(supplier()).getOrElse {
@@ -692,3 +599,14 @@ class ExcelBuilderImpl @Inject() (configReader: ConfigReader) extends ExcelBuild
     }
 
   private def forceNotNull(src: String): String = Option(src).getOrElse("")
+
+object ExcelBuilderImpl:
+  private type Cell = String | Double
+
+  private val LinkColor = "0000FF"
+
+  /** Excel's limit for the text of a cell */
+  private val MaxTextLength = 32767
+
+  /** How many rows are written out at a time */
+  private val RowsToWrite = 500
