@@ -819,28 +819,13 @@ SPDX-License-Identifier: EUPL-1.2
                 </tbody>
             </table>
         </div>
-        @if (sortedReportData().length > 0) {
-            <nav class="pagination-row" [attr.aria-label]="'i18n_reports_pagination' | translate">
-                <button
-                    class="xm-btn xm-btn-secondary"
-                    type="button"
-                    [disabled]="currentPage() <= 1"
-                    (click)="previousPage()"
-                >
-                    {{ 'i18n_reports_previous_page' | translate }}
-                </button>
-                <span class="xm-badge xm-bg-info xm-text-md px-3 py-2" aria-live="polite">
-                    {{ 'i18n_reports_page_indicator' | translate: { current: currentPage(), total: totalPages() } }}
-                </span>
-                <button
-                    class="xm-btn xm-btn-secondary"
-                    type="button"
-                    [disabled]="currentPage() >= totalPages()"
-                    (click)="nextPage()"
-                >
-                    {{ 'i18n_reports_next_page' | translate }}
-                </button>
-            </nav>
+        @if (sortedReportData().length > pageSize()) {
+            <xm-paginator
+                [items]="sortedReportData()"
+                [pageSize]="pageSize()"
+                [currentPage]="currentPage()"
+                (pageSelected)="pageSelected($event)"
+            />
         }
     </div>
 </ng-template>
