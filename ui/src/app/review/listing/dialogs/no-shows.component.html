@@ -14,7 +14,7 @@ SPDX-License-Identifier: EUPL-1.2
             <span>{{ 'i18n_exam_no_shows' | translate }}</span>
         </div>
     } @else {
-        <table class="table table-striped xm-data-table dialog-table">
+        <table class="xm-table xm-table-striped xm-data-table dialog-table">
             <thead>
                 <tr>
                     <th>
@@ -83,7 +83,7 @@ SPDX-License-Identifier: EUPL-1.2
                                 }}
                             </td>
                         }
-                        <td class="text-danger">
+                        <td class="xm-text-danger">
                             {{ 'i18n_exam_status_no_show' | translate }}
                         </td>
                     </tr>
@@ -93,7 +93,7 @@ SPDX-License-Identifier: EUPL-1.2
     }
 </div>
 <div class="modal-footer">
-    <button class="btn btn-success" (click)="cancel()">
+    <button class="xm-btn xm-btn-primary" (click)="cancel()">
         {{ 'i18n_close' | translate }}
     </button>
 </div>

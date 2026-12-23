@@ -10,18 +10,18 @@ SPDX-License-Identifier: EUPL-1.2
 <div class="modal-body xm-stack xm-gap-2">
     <div>
         @if (!outOfService()) {
-            <div class="text-success">
+            <div class="xm-text-success">
                 {{ 'i18n_making_room_available' | translate }}
             </div>
         } @else {
-            <div class="text-danger">
+            <div class="xm-text-danger">
                 {{ 'i18n_making_room_out_of_service' | translate }}
             </div>
         }
-        <div class="form-check whole-day">
+        <div class="xm-check whole-day">
             <label>
                 <input
-                    class="form-check-input"
+                    class="xm-check-input"
                     type="checkbox"
                     [checked]="wholeDay()"
                     (change)="toggleWholeDay()"
@@ -34,7 +34,7 @@ SPDX-License-Identifier: EUPL-1.2
     <div>
         {{ 'i18n_repeating_info' | translate }}
         <div ngbDropdown>
-            <button ngbDropdownToggle class="btn btn-outline-secondary" type="button" id="dropDownMenu1">
+            <button ngbDropdownToggle class="xm-btn xm-btn-secondary" type="button" id="dropDownMenu1">
                 {{ 'i18n_' + repeats().toLowerCase() | translate }}
             </button>
             <div ngbDropdownMenu aria-labelledby="dropDownMenu1">
@@ -49,10 +49,10 @@ SPDX-License-Identifier: EUPL-1.2
     <xm-repetition-options [mode]="repeats()" [wholeDay]="wholeDay()" (optionChanged)="optionChanged($event)" />
 </div>
 <div class="modal-footer">
-    <button class="btn btn-outline-secondary" (click)="cancel()">
+    <button class="xm-btn xm-btn-secondary" (click)="cancel()">
         {{ 'i18n_button_cancel' | translate }}
     </button>
-    <button class="btn btn-success" (click)="ok()">
+    <button class="xm-btn xm-btn-primary" (click)="ok()">
         {{ 'i18n_button_save' | translate }}
     </button>
 </div>

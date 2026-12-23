@@ -24,7 +24,7 @@ import { FixedPrecisionValidatorDirective } from 'src/app/shared/validation/fixe
 @Component({
     selector: 'xm-r-lti-question',
     templateUrl: './lti-question.component.html',
-    styleUrls: ['../assessment.shared.scss'],
+    styleUrls: ['../assessment.shared.scss', './essay-question.component.scss'],
     imports: [
         RichTextDirective,
         NgbCollapse,
@@ -36,9 +36,9 @@ import { FixedPrecisionValidatorDirective } from 'src/app/shared/validation/fixe
     styles: [
         `
             .warning-no-hover {
-                background-color: white;
-                border: #e3162e 1px solid;
-                color: #e3162e;
+                background-color: var(--xm-color-surface);
+                border: var(--xm-color-danger) 1px solid;
+                color: var(--xm-color-danger);
             }
         `,
     ],

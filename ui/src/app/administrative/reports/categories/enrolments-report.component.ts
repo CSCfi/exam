@@ -23,8 +23,8 @@ import { ToastService } from 'src/app/shared/toast/toast.service';
                         placeholder="{{ 'i18n_select' | translate }}"
                     ></xm-dropdown-select>
                 </div>
-                <button class="btn btn-success btn-sm xm-fields-action" (click)="getExamEnrolments()">
-                    <i class="bi-file-earmark-excel text-white pe-2"></i>{{ 'i18n_download' | translate }}
+                <button class="xm-btn xm-btn-primary xm-btn-sm xm-fields-action" (click)="getExamEnrolments()">
+                    <i class="bi-file-earmark-excel xm-text-inverse pe-2"></i>{{ 'i18n_download' | translate }}
                 </button>
             </div>
         </section>

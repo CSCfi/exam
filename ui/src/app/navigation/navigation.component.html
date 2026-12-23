@@ -41,7 +41,7 @@ SPDX-License-Identifier: EUPL-1.2
                         @for (link of links(); track link.route) {
                             <li [hidden]="!link.visible">
                                 <a
-                                    class="btn important-clear-focus menu-link"
+                                    class="xm-btn important-clear-focus menu-link"
                                     [routerLink]="link.route"
                                     routerLinkActive="selected"
                                     #rla="routerLinkActive"
@@ -63,7 +63,7 @@ SPDX-License-Identifier: EUPL-1.2
                                         @for (subitem of link.submenu.items; track subitem.name) {
                                             <li [hidden]="!subitem.visible">
                                                 <a
-                                                    class="btn important-clear-focus menu-link"
+                                                    class="xm-btn important-clear-focus menu-link"
                                                     [routerLink]="subitem.route"
                                                     routerLinkActive="selected"
                                                     #subRla="routerLinkActive"

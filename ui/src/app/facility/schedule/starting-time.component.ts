@@ -17,10 +17,10 @@ import { RoomService } from 'src/app/facility/rooms/room.service';
         </div>
         <form>
             <div class="offset-row">
-                <label class="col-form-label" for="hourOffset">{{ 'i18n_minutes_on_the_hour' | translate }}:</label>
+                <label class="xm-label-inline" for="hourOffset">{{ 'i18n_minutes_on_the_hour' | translate }}:</label>
                 <div>
                     <input
-                        class="form-control"
+                        class="xm-input"
                         id="hourOffset"
                         type="number"
                         lang="en"
@@ -34,8 +34,8 @@ import { RoomService } from 'src/app/facility/rooms/room.service';
         <div class="xm-cluster">
             @for (hour of examStartingHours(); track hour) {
                 <span
-                    class="badge pointer"
-                    [class.bg-success]="hour.selected"
+                    class="xm-badge pointer"
+                    [class.xm-bg-success]="hour.selected"
                     [class.bg-secondary]="!hour.selected"
                     (click)="toggleHourSelected(hour)"
                     >{{ hour.startingHour }}</span
@@ -45,20 +45,20 @@ import { RoomService } from 'src/app/facility/rooms/room.service';
         <div class="starting-actions">
             <div>
                 <button
-                    class="btn btn-sm btn-outline-dark"
+                    class="xm-btn xm-btn-sm xm-btn-secondary"
                     (click)="updateStartingHours()"
                     [disabled]="!anyStartingHoursSelected()"
                 >
                     {{ 'i18n_save' | translate }}
                 </button>
                 <i
-                    class="bi-exclamation-triangle-fill text-warning ms-3"
+                    class="bi-exclamation-triangle-fill xm-text-warning ms-3"
                     triggers="mouseenter:mouseleave"
                     ngbPopover="{{ 'i18n_unsaved_changes' | translate }}"
                     [hidden]="!unsavedProgress()"
                 ></i>
             </div>
-            <button class="btn btn-outline-dark" (click)="toggleAllExamStartingHours()">
+            <button class="xm-btn xm-btn-secondary" (click)="toggleAllExamStartingHours()">
                 {{ 'i18n_add_remove_all' | translate }}
             </button>
         </div>

@@ -13,12 +13,12 @@ SPDX-License-Identifier: EUPL-1.2
 <ng-template #content>
     <div class="xm-stack">
         @if (delayCounter() !== undefined) {
-            <div class="alert alert-info">
+            <div class="xm-alert xm-alert-info">
                 <i class="bi bi-exclamation-circle-fill me-2"></i>
                 {{ delayCounter() }} {{ 'i18n_seconds_until_examination_starts' | translate }}
             </div>
         } @else if (isUpcoming()) {
-            <div class="alert alert-secondary" [ariaLive]="'polite'">
+            <div class="xm-alert xm-alert-neutral" [ariaLive]="'polite'">
                 <i class="bi bi-exclamation-circle-fill me-2"></i>
                 <span [ariaLive]="'polite'">{{ 'i18n_redirect_to_exam_notice' | translate }}</span>
             </div>
@@ -52,13 +52,13 @@ SPDX-License-Identifier: EUPL-1.2
                             }}</span>
                         </div>
                     }
-                    <strong class="fs-5">
+                    <strong class="xm-text-xl">
                         {{ enrolment()?.exam?.name }}
                         @if (enrolment()?.exam?.anonymous) {
                             <span>({{ 'i18n_anonymous_review' | translate }})</span>
                         }
                         <br />
-                        <span class="text-success">{{ 'i18n_state_ready' | translate }}</span>
+                        <span class="xm-text-success">{{ 'i18n_state_ready' | translate }}</span>
                     </strong>
                 </header>
                 <dl class="xm-details">
@@ -102,11 +102,11 @@ SPDX-License-Identifier: EUPL-1.2
                         <dd>{{ enrolment()!.exam.duration }} {{ 'i18n_minutes' | translate }}</dd>
                     }
                     @if (enrolment()?.reservation?.machine?.room?.roomInstruction) {
-                        <dt class="fw-bold">{{ 'i18n_room_guidance' | translate }}:</dt>
+                        <dt class="xm-text-bold">{{ 'i18n_room_guidance' | translate }}:</dt>
                         <dd>{{ getRoomInstructions() }}</dd>
                     }
                     @if (enrolment()?.exam?.enrollInstruction) {
-                        <dt class="fw-bold">{{ 'i18n_view_instructions' | translate }}:</dt>
+                        <dt class="xm-text-bold">{{ 'i18n_view_instructions' | translate }}:</dt>
                         <dd [xmRichText]="enrolment()!.exam.enrollInstruction"></dd>
                     }
                 </dl>

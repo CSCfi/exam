@@ -8,8 +8,8 @@
 @use '../shared/grid';
 
 .reservation-search-form-label {
-    font-size: 0.75rem;
-    color: #777777;
+    font-size: var(--xm-font-size-xs);
+    color: var(--xm-color-text-subtle);
     text-transform: uppercase;
 }
 
@@ -17,7 +17,7 @@ label.reservation-search-form-label {
     display: block;
 }
 
-.search-row > div > .input-group,
+.search-row > div > .xm-input-group,
 .search-row > div > xm-dropdown-select,
 .search-row > div > xm-date-picker {
     width: 100%;

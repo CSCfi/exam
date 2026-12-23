@@ -24,7 +24,7 @@ SPDX-License-Identifier: EUPL-1.2
             @for (examType of examTypes(); track examType) {
                 <button
                     [disabled]="examTypes().length < 2"
-                    class="btn btn-sm selection-button-narrow"
+                    class="xm-btn xm-btn-sm selection-button-narrow"
                     [class]="exam().examType.type === examType.type ? 'btn-primary' : ''"
                     (click)="setExamType(examType.type)"
                 >
@@ -49,7 +49,7 @@ SPDX-License-Identifier: EUPL-1.2
         <div class="xm-cluster">
             @for (gradeScale of getSelectableScales(); track gradeScale) {
                 <button
-                    class="btn btn-sm selection-button-narrow"
+                    class="xm-btn xm-btn-sm selection-button-narrow"
                     [class]="checkScale(gradeScale)"
                     (click)="setScale(gradeScale)"
                     [disabled]="checkScaleDisabled(gradeScale)"
@@ -81,13 +81,13 @@ SPDX-License-Identifier: EUPL-1.2
     }
     <!-- Buttons -->
     <div class="editor-actions">
-        <button class="btn btn-success" (click)="updateExam(false)">{{ 'i18n_save' | translate }}</button>
+        <button class="xm-btn xm-btn-primary" (click)="updateExam(false)">{{ 'i18n_save' | translate }}</button>
     </div>
     <div class="editor-footer">
-        <button class="btn btn-outline-secondary" (click)="previousTab()">
+        <button class="xm-btn xm-btn-secondary" (click)="previousTab()">
             &#171; {{ 'i18n_questions' | translate }}
         </button>
-        <button class="btn btn-outline-secondary next" (click)="nextTab()">
+        <button class="xm-btn xm-btn-secondary next" (click)="nextTab()">
             {{ 'i18n_exam_publish_tab' | translate }} &#187;
         </button>
     </div>

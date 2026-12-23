@@ -7,10 +7,10 @@ SPDX-License-Identifier: EUPL-1.2
 <xm-page-header text="i18n_exam_rooms_administration" [appendWide]="true" [appendTemplate]="buttons" />
 <xm-page-content [content]="content" />
 <ng-template #buttons>
-    <a class="bi-plus-square btn btn-success" (click)="createExamRoom()">
+    <a class="bi-plus-square xm-btn xm-btn-primary" (click)="createExamRoom()">
         <span class="ps-3">{{ 'i18n_add' | translate }}</span>
     </a>
-    <a class="bi-building btn btn-success" (click)="editMultipleRooms()">
+    <a class="bi-building xm-btn xm-btn-primary" (click)="editMultipleRooms()">
         <span class="ps-3">{{ 'i18n_edit_all_rooms' | translate }}</span>
     </a>
 </ng-template>

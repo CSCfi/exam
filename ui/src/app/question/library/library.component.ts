@@ -28,10 +28,10 @@ type FileResult = { errorCount: number; successCount: number };
         <xm-page-header text="i18n_library_new" [appendWide]="true" [appendTemplate]="buttons" />
         <xm-page-content [content]="content" />
         <ng-template #buttons>
-            <button (click)="import()" class="btn btn-success">
+            <button (click)="import()" class="xm-btn xm-btn-primary">
                 {{ 'i18n_toolbar_import_questions' | translate }}
             </button>
-            <button [routerLink]="['new']" [queryParams]="{ nextState: 'questions' }" class="btn btn-success">
+            <button [routerLink]="['new']" [queryParams]="{ nextState: 'questions' }" class="xm-btn xm-btn-primary">
                 {{ 'i18n_toolbar_new_question' | translate }}
             </button>
         </ng-template>
@@ -53,12 +53,7 @@ type FileResult = { errorCount: number; successCount: number };
                     <xm-library-search (updated)="resultsUpdated($event)"></xm-library-search>
                     <div class="xm-cluster library-actions">
                         <span ngbDropdown [autoClose]="'outside'">
-                            <button
-                                class="btn btn-outline-secondary"
-                                type="button"
-                                id="dropDownMenu1"
-                                ngbDropdownToggle
-                            >
+                            <button class="xm-btn xm-btn-secondary" type="button" id="dropDownMenu1" ngbDropdownToggle>
                                 {{ 'i18n_actions' | translate }}
                             </button>
                             <ul class="pointer" role="menu" aria-labelledby="dropDownMenu1" ngbDropdownMenu>
@@ -101,7 +96,7 @@ type FileResult = { errorCount: number; successCount: number };
                             </ul>
                         </span>
                         @if (selections().length === 0) {
-                            <small class="text-muted">{{ 'i18n_choose_atleast_one' | translate }}</small>
+                            <small class="xm-text-muted">{{ 'i18n_choose_atleast_one' | translate }}</small>
                         } @else {
                             <small>{{ selections().length }} {{ 'i18n_questions_selected' | translate }}</small>
                         }

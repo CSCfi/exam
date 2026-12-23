@@ -27,6 +27,11 @@
             "polyfills": ["@angular/localize/init"],
             "tsConfig": "ui/tsconfig.app.json",
             "inlineStyleLanguage": "scss",
+            "stylePreprocessorOptions": {
+              "sass": {
+                "silenceDeprecations": ["import"]
+              }
+            },
             "assets": [
               "ui/src/favicon.ico", 
               "ui/src/assets",

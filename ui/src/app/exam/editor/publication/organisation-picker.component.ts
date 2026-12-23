@@ -35,7 +35,7 @@ type Organisation = {
                 <button
                     ngbDropdownToggle
                     [disabled]="exam().state === 'PUBLISHED'"
-                    class="btn btn-outline-dark"
+                    class="xm-btn xm-btn-secondary"
                     type="button"
                     id="dd1"
                     aria-haspopup="true"
@@ -64,7 +64,7 @@ type Organisation = {
                         <span>
                             {{ org.name }} ({{ org.code }})
                             <button
-                                class="btn btn-sm btn-link px-0"
+                                class="xm-btn xm-btn-sm xm-btn-link px-0"
                                 [disabled]="exam().state === 'PUBLISHED'"
                                 (click)="removeOrganisation(org)"
                                 [ariaLabel]="'i18n_remove' | translate"
@@ -72,8 +72,8 @@ type Organisation = {
                             >
                                 <i
                                     class="bi bi-x-lg"
-                                    [class.text-danger]="exam().state === 'PUBLISHED'"
-                                    [class.text-success]="exam().state !== 'PUBLISHED'"
+                                    [class.xm-text-danger]="exam().state === 'PUBLISHED'"
+                                    [class.xm-text-success]="exam().state !== 'PUBLISHED'"
                                     aria-hidden="true"
                                 ></i>
                             </button>

@@ -18,17 +18,17 @@ import { TranslateModule } from '@ngx-translate/core';
             <textarea
                 id="enrolment-information"
                 rows="10"
-                class="form-control"
+                class="xm-input"
                 [value]="information"
                 (input)="information = $any($event.target).value"
             >
             </textarea>
         </div>
         <div class="modal-footer">
-            <button class="btn btn-outline-secondary" (click)="cancel()">
+            <button class="xm-btn xm-btn-secondary" (click)="cancel()">
                 {{ 'i18n_button_cancel' | translate }}
             </button>
-            <button class="btn btn-success" (click)="ok()">
+            <button class="xm-btn xm-btn-primary" (click)="ok()">
                 {{ 'i18n_button_save' | translate }}
             </button>
         </div>

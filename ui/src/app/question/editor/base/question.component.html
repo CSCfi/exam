@@ -26,11 +26,16 @@ SPDX-License-Identifier: EUPL-1.2
         }
     </form>
     <div class="xm-cluster question-actions">
-        <button (click)="cancel()" type="button" class="btn btn-secondary">
+        <button (click)="cancel()" type="button" class="xm-btn xm-btn-secondary">
             {{ 'i18n_button_cancel' | translate }}
         </button>
         @if (currentQuestion()) {
-            <button [disabled]="questionForm.invalid" (click)="saveQuestion()" type="submit" class="btn btn-success">
+            <button
+                [disabled]="questionForm.invalid"
+                (click)="saveQuestion()"
+                type="submit"
+                class="xm-btn xm-btn-primary"
+            >
                 {{ 'i18n_save' | translate }}
             </button>
         }

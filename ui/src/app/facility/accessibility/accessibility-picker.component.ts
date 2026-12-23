@@ -16,7 +16,7 @@ import { AccessibilityService } from './accessibility.service';
         <span class="dropdown" ngbDropdown>
             <button
                 ngbDropdownToggle
-                class="btn btn-outline-secondary"
+                class="xm-btn xm-btn-secondary"
                 type="button"
                 id="dropDownMenu1"
                 aria-expanded="true"

@@ -16,7 +16,7 @@ import { LtiLaunchQueueService, LtiLaunchTicket } from './lti-launch-queue.servi
     selector: 'xm-examination-lti-question',
     template: `
         @if (unavailable()) {
-            <div class="text-muted">{{ 'i18n_lti_not_available' | translate }}</div>
+            <div class="xm-text-muted">{{ 'i18n_lti_not_available' | translate }}</div>
         } @else if (frameSrc(); as src) {
             <iframe
                 width="100%"
@@ -35,7 +35,7 @@ import { LtiLaunchQueueService, LtiLaunchTicket } from './lti-launch-queue.servi
         @if (windowUrl(); as url) {
             <!-- For a tool that cannot work in the frame: an SSO login page refusing to be framed, or a browser
                  blocking the tool's cookies there (Safari). In a window of its own the tool is first-party. -->
-            <div class="small text-muted mt-2">
+            <div class="small xm-text-muted mt-2">
                 {{ 'i18n_lti_open_in_window_hint' | translate }}
                 <a [href]="url" target="_blank" rel="noopener">{{ 'i18n_lti_open_in_window' | translate }}</a>
             </div>

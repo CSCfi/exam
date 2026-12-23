@@ -12,7 +12,7 @@ import { Option } from './select.model';
     template: `<div ngbDropdown #d="ngbDropdown" autoClose="outside" (openChange)="dropdownOpenChange.emit($event)">
         <button
             ngbDropdownToggle
-            class="btn btn-outline-secondary"
+            class="xm-btn xm-btn-secondary"
             [class.dropdown-select-full-width]="fullWidth()"
             type="button"
             [ariaHasPopup]="true"
@@ -23,20 +23,20 @@ import { Option } from './select.model';
         </button>
         <div ngbDropdownMenu class="xm-scrollable-menu" role="menu" [attr.aria-labelledby]="buttonId()">
             @if (!noSearch()) {
-                <div class="input-group p-1">
+                <div class="xm-input-group p-1">
                     <input
                         type="text"
                         [value]="searchFilter()"
                         (input)="onSearchFilterInput($event)"
-                        class="form-control"
+                        class="xm-input"
                         placeholder="{{ placeholder() | translate }}"
                     />
-                    <div class="input-group-append bi-search search-append"></div>
+                    <div class="bi-search search-append"></div>
                 </div>
             }
             @if (allowClearing()) {
                 <button type="button" ngbDropdownItem (click)="clearSelection(); d.close()">
-                    <i class="bi-x text text-danger"></i>
+                    <i class="bi-x text xm-text-danger"></i>
                 </button>
             }
             @for (opt of filteredOptions(); track $index) {

@@ -22,17 +22,20 @@ type SelectableRoom = ExamRoom & { selected: boolean; showBreaks: boolean };
         <ng-template #content>
             <div class="xm-stack xm-gap-2">
                 <div class="xm-cluster">
-                    <button (click)="addMultiRoomException(true)" class="btn btn-sm btn-outline-dark">
+                    <button (click)="addMultiRoomException(true)" class="xm-btn xm-btn-sm xm-btn-secondary">
                         {{ 'i18n_add_out_of_service_time' | translate }}
                     </button>
-                    <button (click)="addMultiRoomException(false)" class="btn btn-sm btn-outline-success">
+                    <button
+                        (click)="addMultiRoomException(false)"
+                        class="xm-btn xm-btn-sm xm-btn-primary xm-btn-outline"
+                    >
                         {{ 'i18n_add_extra_working_hour' | translate }}
                     </button>
                 </div>
-                <div class="form-check select-all">
+                <div class="xm-check select-all">
                     <input
                         type="checkbox"
-                        class="form-check-input"
+                        class="xm-check-input"
                         name="select_all"
                         [checked]="allSelected()"
                         (change)="onSelectAllChange($event)"
@@ -40,21 +43,21 @@ type SelectableRoom = ExamRoom & { selected: boolean; showBreaks: boolean };
                         ngbPopover="{{ 'i18n_check_uncheck_all' | translate }}"
                         popoverTitle="{{ 'i18n_instructions' | translate }}"
                     />
-                    <label class="form-check-label ms-1" for="flexCheckIndeterminate">
+                    <label class="xm-check-label ms-1" for="flexCheckIndeterminate">
                         <strong>{{ 'i18n_select_all_rooms' | translate }}</strong>
                     </label>
                 </div>
                 @for (room of rooms(); track room.id) {
                     <div>
-                        <div class="form-check">
+                        <div class="xm-check">
                             <input
                                 type="checkbox"
-                                class="form-check-input"
+                                class="xm-check-input"
                                 name="select_room"
                                 [checked]="room.selected"
                                 (change)="onRoomSelectedChange(room, $event)"
                             />
-                            <label class="form-check-label" for="room"
+                            <label class="xm-check-label" for="room"
                                 ><strong>{{ room.name || 'i18n_no_name' | translate }}</strong></label
                             >
                             @if (room.calendarExceptionEvents.length > 0) {
@@ -81,10 +84,13 @@ type SelectableRoom = ExamRoom & { selected: boolean; showBreaks: boolean };
                 }
 
                 <div class="xm-cluster">
-                    <button (click)="addMultiRoomException(true)" class="btn btn-sm btn-outline-dark">
+                    <button (click)="addMultiRoomException(true)" class="xm-btn xm-btn-sm xm-btn-secondary">
                         {{ 'i18n_add_out_of_service_time' | translate }}
                     </button>
-                    <button (click)="addMultiRoomException(false)" class="btn btn-sm btn-outline-success">
+                    <button
+                        (click)="addMultiRoomException(false)"
+                        class="xm-btn xm-btn-sm xm-btn-primary xm-btn-outline"
+                    >
                         {{ 'i18n_add_extra_working_hour' | translate }}
                     </button>
                 </div>

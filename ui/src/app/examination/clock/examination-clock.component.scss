@@ -16,7 +16,7 @@
         top: 0;
     }
     .header-wrapper {
-        background-color: #212121;
+        background-color: var(--xm-color-surface-inverse);
         min-width: 20em;
         min-height: 57px;
         display: flex;
@@ -33,22 +33,22 @@
     }
 
     .exam-clock {
-        font-size: 1.75rem;
+        font-size: var(--xm-font-size-3xl);
         letter-spacing: 1.5px;
-        color: #e7e7e7;
+        color: var(--xm-grey-100);
         font-weight: bold;
         margin-left: 10px;
         font-variant-numeric: tabular-nums;
     }
     .exam-clock-text {
-        font-size: 1.125rem;
+        font-size: var(--xm-font-size-lg);
         letter-spacing: 1.5px;
-        color: #e7e7e7;
+        color: var(--xm-grey-100);
         margin-left: 20px;
     }
 
     .clock-hide {
-        font-size: 0.875rem;
+        font-size: var(--xm-font-size-sm);
         white-space: nowrap;
     }
 }

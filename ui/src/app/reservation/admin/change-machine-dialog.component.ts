@@ -70,10 +70,10 @@ interface MachineChoice {
             </div>
 
             <div class="xm-dialog-actions">
-                <button class="btn btn-outline-secondary" (click)="cancel()">
+                <button class="xm-btn xm-btn-secondary" (click)="cancel()">
                     {{ 'i18n_button_cancel' | translate }}
                 </button>
-                <button class="btn btn-success" (click)="ok()" [disabled]="!choice()">
+                <button class="xm-btn xm-btn-primary" (click)="ok()" [disabled]="!choice()">
                     {{ 'i18n_button_save' | translate }}
                 </button>
             </div>

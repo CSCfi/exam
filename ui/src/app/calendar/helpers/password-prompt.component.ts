@@ -26,19 +26,19 @@ import { TranslateModule } from '@ngx-translate/core';
     template: `
         @if (visible()) {
             <form class="xm-stack" role="form" (submit)="submit()" aria-labelledby="password-prompt-title">
-                <div class="alert alert-warning" role="alert" aria-live="polite">
+                <div class="xm-alert xm-alert-warning" role="alert" aria-live="polite">
                     <i class="bi bi-lock me-2" aria-hidden="true"></i>
                     <span id="password-prompt-title">{{ 'i18n_room_password_required_message' | translate }}</span>
                 </div>
                 <div class="password-row">
                     <div>
-                        <label for="password" class="form-label visually-hidden">
+                        <label for="password" class="xm-label visually-hidden">
                             {{ 'i18n_password' | translate }}
                         </label>
                         <input
                             #passwordInput
                             type="password"
-                            class="form-control"
+                            class="xm-input"
                             id="password"
                             autocomplete="current-password"
                             [formField]="passwordForm.password"
@@ -51,11 +51,11 @@ import { TranslateModule } from '@ngx-translate/core';
                             [ariaInvalid]="passwordForm.password().invalid() && passwordForm.password().touched()"
                             placeholder="{{ 'i18n_enter_password' | translate }}"
                         />
-                        <div id="password-help" class="form-text visually-hidden">
+                        <div id="password-help" class="xm-hint visually-hidden">
                             {{ 'i18n_enter_password' | translate }}
                         </div>
                         @if (passwordForm.password().invalid() && passwordForm.password().touched()) {
-                            <div id="password-error" class="invalid-feedback" role="alert" aria-live="polite">
+                            <div id="password-error" class="xm-field-error" role="alert" aria-live="polite">
                                 {{ 'i18n_password_required' | translate }}
                             </div>
                         }
@@ -63,7 +63,7 @@ import { TranslateModule } from '@ngx-translate/core';
                     <div>
                         <button
                             type="submit"
-                            class="btn btn-success"
+                            class="xm-btn xm-btn-primary"
                             [disabled]="passwordForm.password().invalid()"
                             [attr.aria-describedby]="passwordForm.password().invalid() ? 'password-error' : null"
                         >

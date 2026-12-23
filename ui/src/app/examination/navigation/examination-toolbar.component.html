@@ -20,18 +20,21 @@ SPDX-License-Identifier: EUPL-1.2
     <div class="xm-stack xm-gap-2">
         @if (exam().attachment) {
             <div class="xm-stack xm-gap-1 attachment">
-                <button class="btn btn-success btn-sm" (click)="downloadExamAttachment()">
+                <button class="xm-btn xm-btn-primary xm-btn-sm" (click)="downloadExamAttachment()">
                     {{ 'i18n_open_it' | translate }} {{ 'i18n_exam_attachment' | translate }}
                     <i class="bi bi-paperclip ps-2"></i>
                 </button>
-                <small class="text-truncate text-muted" [title]="$safeNavigationMigration(exam().attachment?.fileName)">
+                <small
+                    class="text-truncate xm-text-muted"
+                    [title]="$safeNavigationMigration(exam().attachment?.fileName)"
+                >
                     {{ $safeNavigationMigration(exam().attachment?.fileName) | uppercase | slice: 0 : 50 }}
                 </small>
             </div>
         }
         <div class="xm-cluster">
             <button
-                class="btn btn-success btn-sm"
+                class="xm-btn xm-btn-primary xm-btn-sm"
                 [class.notactive]="!activeSection()"
                 (click)="selectGuidePage()"
                 (keydown.enter)="selectGuidePage()"
@@ -41,7 +44,7 @@ SPDX-License-Identifier: EUPL-1.2
             </button>
             @if (displayRoomInstructions()) {
                 <button
-                    class="btn btn-success btn-sm"
+                    class="xm-btn xm-btn-primary xm-btn-sm"
                     ngbPopover="{{ displayRoomInstructions() }}"
                     popoverTitle="{{ 'i18n_instructions' | translate }}"
                 >
@@ -50,7 +53,7 @@ SPDX-License-Identifier: EUPL-1.2
                 </button>
             }
             @if (exam().executionType.type === 'MATURITY') {
-                <button class="btn btn-success btn-sm" (click)="showMaturityInstructions()">
+                <button class="xm-btn xm-btn-primary xm-btn-sm" (click)="showMaturityInstructions()">
                     {{ 'i18n_maturity_instructions' | translate }}
                     <i class="bi bi-info-square ps-2"></i>
                 </button>
@@ -87,10 +90,10 @@ SPDX-License-Identifier: EUPL-1.2
                     }
                 </div>
                 <div class="phase-text">
-                    <div class="fw-semibold text-truncate">
+                    <div class="xm-text-bold text-truncate">
                         {{ 'i18n_exam_section' | translate }} {{ i + 1 }}: {{ section.name }}
                     </div>
-                    <div class="small text-muted">
+                    <div class="small xm-text-muted">
                         {{ 'i18n_number_of_answered_questions' | translate }}
                         {{ sectionAnswerCounts().get(section.id)?.answered }} /
                         {{ sectionAnswerCounts().get(section.id)?.total }}
@@ -98,7 +101,7 @@ SPDX-License-Identifier: EUPL-1.2
                 </div>
                 <div>
                     <button
-                        class="btn btn-success btn-sm"
+                        class="xm-btn xm-btn-primary xm-btn-sm"
                         (click)="selectSection(section)"
                         (keydown.enter)="selectSection(section)"
                         [ariaCurrent]="activeSection()?.sequenceNumber === i"
@@ -115,7 +118,7 @@ SPDX-License-Identifier: EUPL-1.2
         <div>
             <button
                 tabindex="0"
-                class="btn btn-outline-secondary"
+                class="xm-btn xm-btn-secondary"
                 (click)="exitPreview()"
                 (keydown.enter)="exitPreview()"
             >
@@ -128,10 +131,10 @@ SPDX-License-Identifier: EUPL-1.2
     <!-- RETURN / ABORT -->
     @if (!isPreview()) {
         <div id="exam-actions" tabindex="-1" class="toolbar-actions xm-stack xm-gap-2">
-            <button class="btn btn-success" (click)="turnExam()">
+            <button class="xm-btn xm-btn-primary" (click)="turnExam()">
                 {{ 'i18n_save_and_return_exam' | translate }}
             </button>
-            <button class="btn btn-outline-secondary" (click)="abortExam()">
+            <button class="xm-btn xm-btn-secondary" (click)="abortExam()">
                 {{ 'i18n_abort_exam' | translate }}
                 <i class="bi bi-x ps-2"></i>
             </button>

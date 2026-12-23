@@ -11,7 +11,7 @@ SPDX-License-Identifier: EUPL-1.2
             <div [xmRichText]="sectionQuestion().question.question"></div>
             <!-- points + toggle grouped on the right -->
             <div class="question-score">
-                <span class="text-nowrap text-muted small">
+                <span class="text-nowrap xm-text-muted small">
                     <strong>{{ 'i18n_multiplechoice_question_correct' | translate }}:</strong>
                     {{ sectionQuestion().clozeTestAnswer?.score?.correctAnswers }} /
                     {{
@@ -23,11 +23,15 @@ SPDX-License-Identifier: EUPL-1.2
                         {{ displayAchievedScore() }}
                     </span>
                     @if (hasForcedScore()) {
-                        <span class="text-danger">{{ sectionQuestion().forcedScore }}</span>
+                        <span class="xm-text-danger">{{ sectionQuestion().forcedScore }}</span>
                     }
                     / {{ sectionQuestion().maxScore }}
                 </span>
-                <button class="btn btn-link p-0" (click)="toggleReviewExpanded()" [ariaExpanded]="reviewExpanded()">
+                <button
+                    class="xm-btn xm-btn-link p-0"
+                    (click)="toggleReviewExpanded()"
+                    [ariaExpanded]="reviewExpanded()"
+                >
                     @if (!reviewExpanded()) {
                         <img src="/assets/images/icon_list_show_right.svg" alt="" />
                     }
@@ -44,7 +48,7 @@ SPDX-License-Identifier: EUPL-1.2
                 {{ 'i18n_question_attachment' | translate }}:
                 <button
                     type="button"
-                    class="btn btn-link"
+                    class="xm-btn xm-btn-link"
                     (click)="downloadQuestionAttachment()"
                     [ariaLabel]="'i18n_download_attachment' | translate"
                 >
@@ -75,14 +79,14 @@ SPDX-License-Identifier: EUPL-1.2
                 <div [xmRichText]="$safeNavigationMigration(sectionQuestion().clozeTestAnswer?.question)"></div>
                 @if (participation().exam.executionType.type !== 'MATURITY') {
                     <div class="make-inline question-grade">
-                        <span class="text text-danger"
+                        <span class="text xm-text-danger"
                             >{{ 'i18n_set_forced_score' | translate | uppercase }}&nbsp;
                             <small>[0 &hellip; {{ sectionQuestion().maxScore.toFixed(2) }}]</small></span
                         >
                         <input
                             type="number"
                             lang="en"
-                            class="form-control"
+                            class="xm-input"
                             [formControl]="scoreControl"
                             xmFixedPrecision
                             onclick="this.focus()"
@@ -90,7 +94,7 @@ SPDX-License-Identifier: EUPL-1.2
                             [max]="sectionQuestion().maxScore"
                         />
                         @if (scoreControl.invalid) {
-                            <small class="alert-danger">
+                            <small class="xm-text-danger">
                                 <i class="bi-exclamation-circle"></i>&nbsp;{{ 'i18n_error_score_input' | translate }}
                             </small>
                         }

@@ -30,7 +30,7 @@ import type { User } from 'src/app/session/session.model';
                 align-items: center;
                 overflow-wrap: anywhere;
             }
-            .btn {
+            .xm-btn {
                 justify-self: start;
             }
         }

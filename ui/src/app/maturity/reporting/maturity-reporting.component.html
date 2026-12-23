@@ -9,7 +9,7 @@ SPDX-License-Identifier: EUPL-1.2
 <ng-template #print>
     <div class="report-actions">
         <span class="print-only compact-header-text">{{ getMonthDate() | date: 'MM/yyyy' }}</span>
-        <button (click)="printReport()" class="btn btn-success no-print">
+        <button (click)="printReport()" class="xm-btn xm-btn-primary no-print">
             {{ 'i18n_print' | translate }}<i class="bi bi-printer ps-2"></i>
         </button>
     </div>
@@ -35,7 +35,7 @@ SPDX-License-Identifier: EUPL-1.2
     <h4>{{ 'i18n_processed_language_inspections' | translate }}</h4>
 
     <div class="report-table">
-        <table class="table table-striped">
+        <table class="xm-table xm-table-striped">
             <thead>
                 <tr>
                     <th>{{ 'i18n_course_code' | translate }}</th>
@@ -89,11 +89,15 @@ SPDX-License-Identifier: EUPL-1.2
                             </td>
                         }
                         <td>{{ inspection.finishedAt | date: 'dd.MM.yyyy' }}</td>
-                        <td [class.text-success]="inspection.approved" [class.text-danger]="!inspection.approved">
+                        <td [class.xm-text-success]="inspection.approved" [class.xm-text-danger]="!inspection.approved">
                             <strong>{{ (inspection.approved ? 'i18n_approved' : 'i18n_rejected') | translate }}</strong>
                         </td>
                         <td class="no-print">
-                            <button type="button" class="btn btn-link" (click)="showStatement(inspection.statement)">
+                            <button
+                                type="button"
+                                class="xm-btn xm-btn-link"
+                                (click)="showStatement(inspection.statement)"
+                            >
                                 {{ 'i18n_view' | translate }}
                             </button>
                         </td>

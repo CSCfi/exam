@@ -25,7 +25,7 @@ import { ToastService } from 'src/app/shared/toast/toast.service';
             <div class="xm-stack xm-gap-2 picker-tools">
                 <xm-library-search (updated)="resultsUpdated($event)"></xm-library-search>
                 <div>
-                    <button class="btn btn-success" (click)="addQuestions()">
+                    <button class="xm-btn xm-btn-primary" (click)="addQuestions()">
                         {{ 'i18n_add_chosen' | translate }} ({{ selections().length }})
                     </button>
                 </div>
@@ -42,10 +42,10 @@ import { ToastService } from 'src/app/shared/toast/toast.service';
 
         <!-- Buttons -->
         <div class="xm-cluster picker-actions">
-            <button class="btn btn-outline-secondary" (click)="cancel()">
+            <button class="xm-btn xm-btn-secondary" (click)="cancel()">
                 {{ 'i18n_button_cancel' | translate }}
             </button>
-            <button class="btn btn-success" (click)="addQuestions()">
+            <button class="xm-btn xm-btn-primary" (click)="addQuestions()">
                 {{ 'i18n_add_chosen' | translate }} ({{ selections().length }})
             </button>
         </div>

@@ -4,7 +4,7 @@ SPDX-FileCopyrightText: The members of the EXAM Consortium
 SPDX-License-Identifier: EUPL-1.2
 -->
 
-<table class="table table-striped table-sm xm-data-table reservation-table">
+<table class="xm-table xm-table-striped xm-table-sm xm-data-table reservation-table">
     <thead>
         <tr>
             <th class="reservation-search">
@@ -139,7 +139,7 @@ SPDX-License-Identifier: EUPL-1.2
                     </td>
                 }
                 @if (r.enrolment.exam.external) {
-                    <td class="reservation-search text-primary">
+                    <td class="reservation-search xm-text-info">
                         {{ 'i18n_exam_status_external' | translate }}
                     </td>
                 }
@@ -151,7 +151,7 @@ SPDX-License-Identifier: EUPL-1.2
                     </td>
                 }
                 @if (r.enrolment.exam.external) {
-                    <td class="reservation-search text-primary">
+                    <td class="reservation-search xm-text-info">
                         {{ 'i18n_exam_status_external' | translate }}
                     </td>
                 }
@@ -168,7 +168,7 @@ SPDX-License-Identifier: EUPL-1.2
                     </td>
                 }
                 @if (r.enrolment.exam.external) {
-                    <td class="reservation-search text-primary">
+                    <td class="reservation-search xm-text-info">
                         {{ 'i18n_exam_status_external' | translate }}
                     </td>
                 }
@@ -196,7 +196,7 @@ SPDX-License-Identifier: EUPL-1.2
                         <br />{{ r.machine?.name }}
                     }
                     @if (!r.externalUserRef && r.enrolment.exam.implementation !== 'AQUARIUM') {
-                        <span><strong class="text text-primary">BYOD</strong></span>
+                        <span><strong class="text xm-text-info">BYOD</strong></span>
                     }
                 </td>
                 <td class="reservation-search" [class]="getStateClass(r)">
@@ -208,7 +208,7 @@ SPDX-License-Identifier: EUPL-1.2
                             <div ngbDropdown>
                                 <button
                                     #actionsTrigger
-                                    class="btn btn-sm btn-outline-secondary"
+                                    class="xm-btn xm-btn-sm xm-btn-secondary"
                                     type="button"
                                     ngbDropdownToggle
                                 >
@@ -216,7 +216,7 @@ SPDX-License-Identifier: EUPL-1.2
                                 </button>
                                 <div ngbDropdownMenu [ariaLabelledByElements]="[actionsTrigger]">
                                     @if (isAdminView() && canRemoveReservation(r)) {
-                                        <button ngbDropdownItem class="text-danger" (click)="removeReservation(r)">
+                                        <button ngbDropdownItem class="xm-text-danger" (click)="removeReservation(r)">
                                             {{ 'i18n_remove_reservation' | translate }}
                                         </button>
                                     }
@@ -241,7 +241,7 @@ SPDX-License-Identifier: EUPL-1.2
                                 </div>
                             </div>
                         } @else {
-                            <span class="text-muted">&ndash;</span>
+                            <span class="xm-text-muted">&ndash;</span>
                         }
                     </td>
                 }

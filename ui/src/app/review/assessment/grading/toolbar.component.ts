@@ -18,7 +18,7 @@ import { ToastService } from 'src/app/shared/toast/toast.service';
     template: `<!-- Buttons, the main action last -->
         <div class="xm-cluster toolbar">
             <button
-                class="btn btn-secondary"
+                class="xm-btn xm-btn-secondary"
                 [routerLink]="getExitState().fragments"
                 [queryParams]="getExitState().params"
                 [hidden]="(!isReadOnly() && isOwnerOrAdmin()) || (!isReadOnly() && !isGraded())"
@@ -27,7 +27,7 @@ import { ToastService } from 'src/app/shared/toast/toast.service';
             </button>
             @if (isMaturityRejection()) {
                 <button
-                    class="btn btn-outline-danger"
+                    class="xm-btn xm-btn-danger xm-btn-outline"
                     [hidden]="isReadOnly()"
                     [disabled]="!isOwnerOrAdmin() || !valid()"
                     (click)="rejectMaturity()"
@@ -36,7 +36,7 @@ import { ToastService } from 'src/app/shared/toast/toast.service';
                 </button>
             }
             <button
-                class="btn btn-success"
+                class="xm-btn xm-btn-primary"
                 [hidden]="isReadOnly()"
                 [disabled]="isReadOnly()"
                 (click)="saveAssessment()"
@@ -55,7 +55,7 @@ import { ToastService } from 'src/app/shared/toast/toast.service';
                     triggers="mouseenter:mouseleave"
                 >
                     <button
-                        class="btn btn-success"
+                        class="xm-btn xm-btn-primary"
                         [disabled]="!isOwnerOrAdmin() || !valid()"
                         (click)="createExamRecord()"
                     >

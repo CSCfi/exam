@@ -19,10 +19,10 @@ import { TranslateModule } from '@ngx-translate/core';
             </p>
         </div>
         <div class="modal-footer">
-            <button class="btn btn-outline-secondary" (click)="activeModal.dismiss()">
+            <button class="xm-btn xm-btn-secondary" (click)="activeModal.dismiss()">
                 {{ 'i18n_close' | translate }}
             </button>
-            <button class="btn btn-success" (click)="activeModal.close()" autofocus>
+            <button class="xm-btn xm-btn-primary" (click)="activeModal.close()" autofocus>
                 {{ 'i18n_unpublish_exam' | translate }}
             </button>
         </div>

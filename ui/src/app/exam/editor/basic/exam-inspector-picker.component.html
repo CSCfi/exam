@@ -18,7 +18,7 @@ SPDX-License-Identifier: EUPL-1.2
         <input
             id="new-inspector"
             type="text"
-            class="form-control editor-field"
+            class="xm-input editor-field"
             [(ngModel)]="inspectorName"
             [ngbTypeahead]="listInspectors$"
             (selectItem)="setInspector($event)"
@@ -38,13 +38,13 @@ SPDX-License-Identifier: EUPL-1.2
     </div>
     <div class="xm-cluster xm-gap-3 inspector-message">
         <textarea
-            class="form-control editor-field"
+            class="xm-input editor-field"
             placeholder="{{ 'i18n_message' | translate }}"
             [value]="newInspector().comment || ''"
             (input)="onCommentInput($event)"
             [disabled]="!newInspector().sendMessage"
         ></textarea>
-        <button (click)="addInspector()" class="btn btn-success">
+        <button (click)="addInspector()" class="xm-btn xm-btn-primary">
             {{ 'i18n_add' | translate }}
         </button>
     </div>
@@ -56,7 +56,7 @@ SPDX-License-Identifier: EUPL-1.2
                         {{ inspection.user.firstName }} {{ inspection.user.lastName }} ({{ inspection.user.email }})
                     </small>
                     <button
-                        class="btn btn-outline-danger btn-sm"
+                        class="xm-btn xm-btn-danger xm-btn-outline xm-btn-sm"
                         (click)="removeInspector(inspection.id)"
                         [ariaLabel]="inspection.user.firstName + ' ' + inspection.user.lastName"
                     >
