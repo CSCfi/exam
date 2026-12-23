@@ -4,13 +4,19 @@
 
 import { CommonModule, DatePipe } from '@angular/common';
 import { Component, computed, ElementRef, HostListener, inject, signal, viewChild } from '@angular/core';
-import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { NgbDropdownModule, NgbTypeaheadModule, NgbTypeaheadSelectItemEvent } from '@ng-bootstrap/ng-bootstrap';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { DateTime } from 'luxon';
 import { combineLatest, EMPTY, forkJoin, merge, Observable, of, Subject } from 'rxjs';
 import { catchError, debounceTime, distinctUntilChanged, filter, map, switchMap } from 'rxjs/operators';
-import { ReportsService, type ReportFilter, type ReportRow } from 'src/app/administrative/reports/reports.service';
+import {
+    ReportsService,
+    type ReportFilter,
+    type ReportPage,
+    type ReportQuery,
+    type ReportRow,
+} from 'src/app/administrative/reports/reports.service';
 import { CoursePickerService } from 'src/app/exam/editor/common/course-picker.service';
 import {
     type CollaborativeExam,
@@ -48,7 +54,20 @@ const STATE_CLASSES: Record<string, string> = {
 };
 
 // Texts that rows have as translation keys, besides the states and the options of the filters
-const ROW_TEXTS = ['i18n_evaluation_select', 'i18n_point_graded', 'i18n_no_grading', 'i18n_rejected', 'i18n_approved'];
+const ROW_TEXTS = [
+    'i18n_exam_status_initialized',
+    'i18n_evaluation_select',
+    'i18n_point_graded',
+    'i18n_no_grading',
+    'i18n_rejected',
+    'i18n_approved',
+];
+
+interface PageRequest {
+    query: ReportQuery;
+    page: ReportPage;
+    countKey: string;
+}
 
 @Component({
     selector: 'xm-reports-v2',
@@ -113,9 +132,8 @@ export class ReportsV2Component {
     readonly examMethodOptions = signal<Option<string, string>[]>([]);
     readonly columnOptions = signal<Option<string, string>[]>([]);
     readonly reportData = signal<ReportRow[]>([]);
-    // Rows matching the filters, of which only the first ones are in the table if there are very many
+    // On all pages, of which reportData has the current one
     readonly totalRows = signal(0);
-    readonly isPartial = computed(() => this.totalRows() > this.reportData().length);
     readonly currentPage = signal(0);
     readonly pageSize = signal(30);
     readonly pageSizes: number[] = [30, 50, 100, 250];
@@ -130,38 +148,6 @@ export class ReportsV2Component {
         return displayedColumns.reduce((total, columnId) => total + (widths[columnId] ?? DEFAULT_COLUMN_WIDTH), 0);
     });
 
-    readonly sortedReportData = computed(() => {
-        const data = this.reportData();
-        const searchTerms = this.normalizedColumnSearchTerms();
-        const filteredData = data.filter((row) =>
-            searchTerms.every(([column, term]) => this.displayValue(row, column).toLowerCase().includes(term)),
-        );
-        const column = this.sortColumn();
-        const direction = this.sortDirection();
-
-        if (!column) {
-            return filteredData;
-        }
-
-        return [...filteredData].sort((a, b) => {
-            const valA = a[column] ?? '';
-            const valB = b[column] ?? '';
-
-            if (valA < valB) {
-                return direction === 'asc' ? -1 : 1;
-            }
-            if (valA > valB) {
-                return direction === 'asc' ? 1 : -1;
-            }
-            return 0;
-        });
-    });
-
-    readonly paginatedReportData = computed(() => {
-        const start = this.currentPage() * this.pageSize();
-        return this.sortedReportData().slice(start, start + this.pageSize());
-    });
-
     private readonly normalizedColumnSearchTerms = computed(() =>
         Object.entries(this.columnSearchTerms()).flatMap(([column, term]) => {
             const normalizedTerm = term.trim().toLowerCase();
@@ -171,8 +157,11 @@ export class ReportsV2Component {
 
     private readonly columnSearchFocus = new Map<string, Subject<string>>();
     private readonly columnSearchTypeaheads = new Map<string, (text$: Observable<string>) => Observable<string[]>>();
-    private readonly rowRequests = new Subject<ReportFilter | null>();
-    private activeQueryKey: string | undefined;
+    private readonly pageRequests = new Subject<PageRequest | null>();
+    // The last request made. Refreshing the report makes it again, also if it failed.
+    private requestKey: string | undefined;
+    // What the total is of. Changing the page or the order doesn't change it.
+    private countedKey: string | undefined;
     private activeColumnResize: { id: string; startX: number; startWidth: number; pointerId: number } | undefined;
     private ignoreNextHeaderClick = false;
     private focusedColumnSearch: string | undefined;
@@ -182,11 +171,6 @@ export class ReportsV2Component {
     private readonly CoursePicker = inject(CoursePickerService);
     private readonly Reports = inject(ReportsService);
     private readonly translate = inject(TranslateService);
-    private readonly activeLanguage = toSignal(this.translate.onLangChange.pipe(map(({ lang }) => lang)), {
-        initialValue: this.translate.getCurrentLang(),
-    });
-    private readonly translatedStatusValues = new Map<string, string>();
-    private translatedStatusLanguage: string | undefined;
 
     constructor() {
         const statuses = [
@@ -278,18 +262,29 @@ export class ReportsV2Component {
             toObservable(this.email),
         ]).pipe(
             debounceTime(300),
-            map(() => this.createFilter()),
+            map(() => JSON.stringify(this.createFilter())),
+            distinctUntilChanged(),
         );
+        filterChanges$.pipe(takeUntilDestroyed()).subscribe(() => {
+            this.setReportData([], 0);
+            this.loadPage();
+        });
 
-        filterChanges$.pipe(takeUntilDestroyed()).subscribe((reportFilter) => this.applyFilter(reportFilter));
+        const searchChanges$ = toObservable(this.normalizedColumnSearchTerms).pipe(debounceTime(300));
+        // Rows come in the user's language
+        merge(searchChanges$, this.translate.onLangChange)
+            .pipe(takeUntilDestroyed())
+            .subscribe(() => this.loadPage());
 
-        this.rowRequests
+        this.pageRequests
             .pipe(
-                switchMap((reportFilter) =>
-                    reportFilter
-                        ? this.Reports.rows$(reportFilter).pipe(
+                switchMap((request) =>
+                    request
+                        ? this.Reports.page$(request.query, request.page).pipe(
+                              map((page) => ({ ...page, countKey: request.countKey })),
                               catchError((err) => {
                                   console.error('Error fetching report data:', err);
+                                  this.setReportData([], 0);
                                   this.loadFailed.set(true);
                                   this.loading.set(false);
                                   return EMPTY;
@@ -299,12 +294,13 @@ export class ReportsV2Component {
                 ),
                 takeUntilDestroyed(),
             )
-            .subscribe(({ rows, total }) => {
+            .subscribe(({ rows, total, countKey }) => {
                 this.loading.set(false);
-                this.setReportData(
-                    rows.map((row) => this.translated(row)),
-                    total,
-                );
+                this.reportData.set(rows);
+                if (total !== undefined) {
+                    this.totalRows.set(total);
+                    this.countedKey = countKey;
+                }
             });
     }
 
@@ -330,14 +326,9 @@ export class ReportsV2Component {
     }
 
     refreshReport() {
-        if (!this.isAnyFilterActive()) return;
-
-        const reportFilter = this.createFilter();
-        const queryKey = JSON.stringify(reportFilter);
-        if (this.activeQueryKey !== queryKey) {
-            this.setReportData([], 0);
-        }
-        this.requestRows(reportFilter, queryKey);
+        this.requestKey = undefined;
+        this.countedKey = undefined;
+        this.loadPage();
     }
 
     studentSelected(event: NgbTypeaheadSelectItemEvent<User & { name: string }>) {
@@ -438,10 +429,10 @@ export class ReportsV2Component {
             );
             this.columnSearchFocus.set(columnId, focus$);
             typeahead = (text$) =>
-                merge(text$.pipe(debounceTime(75)), focus$, languageChange$).pipe(
-                    map((term) => {
+                merge(text$.pipe(debounceTime(200)), focus$, languageChange$).pipe(
+                    switchMap((term) => {
                         lastTerm = term;
-                        return this.columnSearchSuggestions(columnId, term);
+                        return this.columnSearchSuggestions$(columnId, term);
                     }),
                 );
             this.columnSearchTypeaheads.set(columnId, typeahead);
@@ -471,6 +462,7 @@ export class ReportsV2Component {
             this.sortColumn.set(col);
             this.sortDirection.set('asc');
         }
+        this.loadPage();
     }
 
     sortHeader(event: MouseEvent) {
@@ -510,6 +502,7 @@ export class ReportsV2Component {
 
     pageSelected(event: { page: number }) {
         this.currentPage.set(event.page);
+        this.loadPage();
     }
 
     pageSizeChanged(event: Event) {
@@ -517,6 +510,7 @@ export class ReportsV2Component {
         if (this.pageSizes.includes(selectedPageSize)) {
             this.pageSize.set(selectedPageSize);
             this.currentPage.set(0);
+            this.loadPage();
         }
     }
 
@@ -564,26 +558,14 @@ export class ReportsV2Component {
     }
 
     protected generateReportXlsx(): void {
-        // Rows outside a partial table may match even if none in it do
-        if (this.sortedReportData().length === 0 && !this.isPartial()) return;
+        if (this.totalRows() === 0) return;
 
         const selectedColumnIds = new Set(this.visibleColumns());
-        const keys = [
-            ...ROW_TEXTS,
-            ...[this.statusOptions(), this.examTypeOptions(), this.examMethodOptions()]
-                .flat()
-                .map(({ label }) => label ?? ''),
-        ];
-
         this.Reports.downloadSpreadsheet(
-            {
-                filter: this.createFilter(),
-                columns: this.columnOptions().flatMap(({ id, label }) =>
-                    id && selectedColumnIds.has(id) ? [{ id, label: this.translate.instant(label || '') }] : [],
-                ),
-                columnSearch: Object.fromEntries(this.normalizedColumnSearchTerms()),
-                texts: Object.fromEntries(keys.map((key) => [key, this.translate.instant(key)])),
-            },
+            this.createQuery(),
+            this.columnOptions().flatMap(({ id, label }) =>
+                id && selectedColumnIds.has(id) ? [{ id, label: this.translate.instant(label || '') }] : [],
+            ),
             `report_${DateTime.now().toFormat('yyyy-MM-dd')}.xlsx`,
         );
     }
@@ -658,27 +640,50 @@ export class ReportsV2Component {
         };
     }
 
-    private applyFilter(reportFilter: ReportFilter) {
-        const queryKey = JSON.stringify(reportFilter);
+    private createQuery(): ReportQuery {
+        const keys = [
+            ...ROW_TEXTS,
+            ...[this.statusOptions(), this.examTypeOptions(), this.examMethodOptions()]
+                .flat()
+                .map(({ label }) => label ?? ''),
+        ];
+        const column = this.sortColumn();
+        return {
+            filter: this.createFilter(),
+            columnSearch: Object.fromEntries(this.normalizedColumnSearchTerms()),
+            texts: Object.fromEntries(keys.map((key) => [key, this.translate.instant(key)])),
+            sort: column && { column, descending: this.sortDirection() === 'desc' },
+        };
+    }
+
+    /** Loads the current page, unless it was the last one asked for */
+    private loadPage() {
         if (!this.isAnyFilterActive()) {
             this.searched.set(false);
             this.loadFailed.set(false);
             this.loading.set(false);
-            this.activeQueryKey = undefined;
+            this.requestKey = undefined;
+            this.countedKey = undefined;
             this.setReportData([], 0);
-            this.rowRequests.next(null);
-        } else if (this.activeQueryKey !== queryKey) {
-            this.setReportData([], 0);
-            this.requestRows(reportFilter, queryKey);
+            this.pageRequests.next(null);
+            return;
         }
-    }
 
-    private requestRows(reportFilter: ReportFilter, queryKey: string) {
-        this.activeQueryKey = queryKey;
+        const query = this.createQuery();
+        const countKey = JSON.stringify({ ...query, sort: undefined });
+        const requestKey = JSON.stringify([query, this.currentPage(), this.pageSize()]);
+        if (this.requestKey === requestKey) return;
+
+        this.requestKey = requestKey;
         this.searched.set(true);
         this.loadFailed.set(false);
         this.loading.set(true);
-        this.rowRequests.next(reportFilter);
+        const page = {
+            page: this.currentPage(),
+            pageSize: this.pageSize(),
+            counted: this.countedKey !== countKey,
+        };
+        this.pageRequests.next({ query, page, countKey });
     }
 
     private setReportData(rows: ReportRow[], total: number) {
@@ -687,61 +692,13 @@ export class ReportsV2Component {
         this.totalRows.set(total);
     }
 
-    // The state is translated when shown, as its colour depends on it
-    private translated(row: ReportRow): ReportRow {
-        const text = (value: string) => (value.startsWith('i18n_') ? this.translate.instant(value) : value);
-        return {
-            ...row,
-            gradeScale: text(row.gradeScale),
-            grade: text(row.grade),
-            examType: text(row.examType),
-            examMethod: text(row.examMethod),
-        };
-    }
+    private columnSearchSuggestions$(columnId: string, term: string): Observable<string[]> {
+        if (!this.isAnyFilterActive()) return of([]);
 
-    private displayValue(row: ReportRow, columnId: string): string {
-        const value = row[columnId as keyof ReportRow] ?? '';
-        if (columnId !== 'assessmentStatus') return value;
-
-        const language = this.activeLanguage();
-        if (this.translatedStatusLanguage !== language) {
-            this.translatedStatusValues.clear();
-            this.translatedStatusLanguage = language;
-        }
-
-        const cachedValue = this.translatedStatusValues.get(value);
-        if (cachedValue !== undefined) return cachedValue;
-
-        const translatedValue = this.translate.instant(`i18n_exam_status_${value.toLowerCase()}`);
-        this.translatedStatusValues.set(value, translatedValue);
-        return translatedValue;
-    }
-
-    private columnSearchSuggestions(columnId: string, term: string): string[] {
-        const normalizedTerm = term.trim().toLowerCase();
-        const otherSearchTerms = this.normalizedColumnSearchTerms().filter(([column]) => column !== columnId);
-        const seen = new Set<string>();
-        const suggestions: string[] = [];
-
-        for (const row of this.reportData()) {
-            const value = this.displayValue(row, columnId).trim();
-            const normalizedValue = value.toLowerCase();
-            if (
-                !value ||
-                seen.has(normalizedValue) ||
-                !normalizedValue.includes(normalizedTerm) ||
-                !otherSearchTerms.every(([column, searchTerm]) =>
-                    this.displayValue(row, column).toLowerCase().includes(searchTerm),
-                )
-            ) {
-                continue;
-            }
-
-            seen.add(normalizedValue);
-            suggestions.push(value);
-            if (suggestions.length === 10) break;
-        }
-
-        return suggestions;
+        const query = this.createQuery();
+        const columnSearch = { ...query.columnSearch, [columnId]: term.trim().toLowerCase() };
+        return this.Reports.suggestions$({ ...query, columnSearch, sort: undefined }, columnId).pipe(
+            catchError(() => of([])),
+        );
     }
 }

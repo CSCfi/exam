@@ -195,7 +195,6 @@
     "i18n_previous_page": "Edellinen sivu",
     "i18n_next_page": "Seuraava sivu",
     "i18n_reports_page_size": "Tuloksia sivulla",
-    "i18n_reports_partial": "Taulukossa on ensimmäiset {{shown}} riviä, kun rivejä on kaikkiaan {{total}}. Järjestäminen ja sarakehaut koskevat näitä rivejä. Rajaa hakua tai vie raportti Exceliin, niin saat kaikki rivit.",
     "i18n_reports_result_count": "Hakutuloksia: {{count}} (näytetään {{visible}})",
     "i18n_registration_time": "Ilmoittautumisaika",
     "i18n_reservation_start": "Tenttivarauksen alkamisaika",

@@ -25,23 +25,35 @@ describe('ReportsService', () => {
         service = TestBed.inject(ReportsService);
     });
 
-    it('should ask for the rows matching the filter', () => {
+    const query = { filter: { email: 'uni.fi' }, columnSearch: { lastName: 'vir' }, texts: {} };
+
+    it('should ask for a page of rows', () => {
         const received = vi.fn();
-        service.rows$({ email: 'uni.fi' }).subscribe(received);
+        service.page$(query, { page: 2, pageSize: 30, counted: true }).subscribe(received);
 
         const call = TestBed.inject(HttpTestingController).expectOne('/app/reports/generic');
         expect(call.request.method).toBe('POST');
-        expect(call.request.body).toEqual({ email: 'uni.fi' });
+        expect(call.request.body).toEqual({ ...query, page: 2, pageSize: 30, counted: true });
         call.flush({ total: 0, rows: [] });
         expect(received).toHaveBeenCalledWith({ total: 0, rows: [] });
     });
 
+    it('should ask for the texts of a column', () => {
+        const received = vi.fn();
+        service.suggestions$(query, 'lastName').subscribe(received);
+
+        const call = TestBed.inject(HttpTestingController).expectOne('/app/reports/generic/suggestions');
+        expect(call.request.body).toEqual({ ...query, column: 'lastName' });
+        call.flush(['Virtanen']);
+        expect(received).toHaveBeenCalledWith(['Virtanen']);
+    });
+
     it('should download the spreadsheet of a report', () => {
-        const report = { filter: {}, columns: [], columnSearch: {}, texts: {} };
-        service.downloadSpreadsheet(report, 'report.xlsx');
+        const columns = [{ id: 'lastName', label: 'Sukunimi' }];
+        service.downloadSpreadsheet(query, columns, 'report.xlsx');
         expect(download).toHaveBeenCalledWith('/app/reports/generic/xlsx', 'report.xlsx', {
             method: 'POST',
-            body: report,
+            body: { ...query, columns },
         });
     });
 });
