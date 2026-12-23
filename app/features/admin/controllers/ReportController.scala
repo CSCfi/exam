@@ -7,17 +7,15 @@ package features.admin.controllers
 import database.EbeanJsonExtensions
 import features.admin.services.*
 import models.user.Role
-import org.apache.pekko.stream.scaladsl.StreamConverters
-import play.api.Logging
 import play.api.libs.json.*
 import play.api.mvc.*
 import security.Auth.{AuthenticatedAction, authorized}
 import security.BlockingIOExecutionContext
+import services.file.StreamedFile
 
-import java.io.{OutputStream, PipedInputStream, PipedOutputStream}
+import java.io.OutputStream
 import javax.inject.Inject
 import scala.concurrent.Future
-import scala.util.control.NonFatal
 
 class ReportController @Inject() (
     val controllerComponents: ControllerComponents,
@@ -26,23 +24,12 @@ class ReportController @Inject() (
     private val genericReportService: GenericReportService,
     implicit val ec: BlockingIOExecutionContext
 ) extends BaseController
-    with EbeanJsonExtensions
-    with Logging:
+    with EbeanJsonExtensions:
 
   private val XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
-  /** Streams the workbook as it is written. The response has started by the time writing fails, so
-    * the download is cut short and the log is the only trace of the error.
-    */
   private def excel(filename: String)(write: OutputStream => Unit): Result =
-    val pos = new PipedOutputStream()
-    val pis = new PipedInputStream(pos)
-    Future {
-      try write(pos)
-      catch case NonFatal(e) => logger.error(s"Failed to write report $filename", e)
-      finally pos.close()
-    }(using ec)
-    Ok.chunked(StreamConverters.fromInputStream(() => pis))
+    Ok.chunked(StreamedFile.source(filename)(write))
       .as(XLSX_MIME)
       .withHeaders("Content-Disposition" -> s"attachment; filename=\"$filename\"")
 
