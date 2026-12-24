@@ -13,3 +13,10 @@ overrides:
   glob@>=13.0.5 <14.0.6: ^14.0.6
   minimatch@>=7.4.0 <11.0.10: ^11.0.12
   css-what@<8.1.0: ^8.1.0
+  domutils@<4.1.0: ^4.1.0
+  hono@<4.13.26: ^4.13.26
+  http-cache-semantics@<4.3.0: ^4.3.0
+  parse5@>=7.0.0 <8.1.1: ^8.1.1
+  semver@>=7.0.0 <7.8.6: ^7.8.6
+  # Runtime: CKEditor pins 1.52.0 exactly.
+  es-toolkit@>=1.26.0 <1.53.1: ^1.53.1
