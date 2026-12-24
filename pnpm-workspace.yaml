@@ -5,3 +5,14 @@
 # Refuse package versions published less than 3 days ago (in minutes).
 # Hijacked npm releases are usually caught and pulled within hours.
 minimumReleaseAge: 4320
+
+# Security fixes for transitive deps whose parents still pin an older
+# version (Dependabot). Drop once the parents catch up.
+overrides:
+  css-what@<8.1.0: ^8.1.0
+  vite@>=8.3.0 <8.3.7: ~8.3.7
+  domutils@<4.1.0: ^4.1.0
+  parse5@>=7.0.0 <8.1.1: ^8.1.1
+  semver@>=7.0.0 <7.8.6: ^7.8.6
+  # Runtime: CKEditor pins 1.52.0 exactly.
+  es-toolkit@>=1.26.0 <1.53.1: ^1.53.1
