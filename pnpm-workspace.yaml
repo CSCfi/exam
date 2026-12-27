@@ -5,3 +5,10 @@
 # Refuse package versions published less than 3 days ago (in minutes).
 # Hijacked npm releases are usually caught and pulled within hours.
 minimumReleaseAge: 4320
+
+# Never run install scripts of dependencies. pnpm 11+ reads this only from here, not from .npmrc.
+ignoreScripts: true
+
+# Leave the pinned pnpm version (packageManager in package.json) to corepack and CI. Otherwise pnpm
+# adds a second YAML document to the lockfile, and Trivy and Dependabot then miss our dependencies.
+pmOnFail: ignore
